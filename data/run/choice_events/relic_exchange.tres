@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="NeutralEventDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/neutral_event_definition.gd" id="1_event"]
+
+[resource]
+script = ExtResource("1_event")
+id = &"relic_exchange"
+display_name = "遗物易所"
+description = "一位旅人认出了你旅途中拾得的遗物。他展示了自己携带的另一件，愿意在收取少量路费后与你交换。是让队伍尝试新的方向，还是保留已经熟悉的力量？"
+gold_reward = 0
+choice_kind = &"relic_exchange"
+offer_price = 8

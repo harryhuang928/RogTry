@@ -1,0 +1,92 @@
+{
+  "date": "2026-11-25",
+  "suites": [
+    {
+      "suite": "ADVENTURE_TESTS",
+      "cases": 5,
+      "checks": 614,
+      "failures": 0
+    },
+    {
+      "suite": "AMY_PROMOTION_TESTS",
+      "cases": 10,
+      "checks": 132,
+      "failures": 0
+    },
+    {
+      "suite": "BATTLE_TESTS",
+      "cases": 23,
+      "checks": 163,
+      "failures": 0
+    },
+    {
+      "suite": "EXTRA_ACTION_TESTS",
+      "cases": 11,
+      "checks": 98,
+      "failures": 0
+    },
+    {
+      "suite": "FIRST_ACT_TESTS",
+      "cases": 4,
+      "checks": 12821,
+      "failures": 0
+    },
+    {
+      "suite": "RUN_FLOW_TESTS",
+      "cases": 13,
+      "checks": 282,
+      "failures": 0
+    },
+    {
+      "suite": "RUN_MAP_TESTS",
+      "cases": 5,
+      "checks": 8036,
+      "failures": 0
+    },
+    {
+      "suite": "PROMOTION_TESTS",
+      "cases": 19,
+      "checks": 870,
+      "failures": 0
+    },
+    {
+      "suite": "RECRUITMENT_TESTS",
+      "cases": 12,
+      "checks": 262,
+      "failures": 0
+    },
+    {
+      "suite": "SPIRIT_TESTS",
+      "cases": 20,
+      "checks": 134,
+      "failures": 0
+    },
+    {
+      "suite": "STARTER_ROSTER_TESTS",
+      "cases": 10,
+      "checks": 154,
+      "failures": 0
+    },
+    {
+      "suite": "UNIT_MODEL_TESTS",
+      "cases": 12,
+      "checks": 71,
+      "failures": 0
+    },
+    {
+      "suite": "EQUIPMENT_TESTS",
+      "cases": 12,
+      "checks": 1816,
+      "failures": 0
+    }
+  ],
+  "cases": 156,
+  "checks": 25453,
+  "runtime_items": 48,
+  "shop_candidates": 44,
+  "visual_renderer": "D3D12 Forward+",
+  "visual_sizes": [
+    "1280x720",
+    "1920x1080"
+  ]
+}

@@ -1,0 +1,203 @@
+[gd_scene format=3 uid="uid://dvgvj8mdidda4"]
+
+[ext_resource type="Script" uid="uid://dfr6pyso10jnl" path="res://scripts/demo/unit_model_demo.gd" id="1_demo"]
+[ext_resource type="Resource" path="res://data/characters/sample_guard.tres" id="2_character"]
+
+[sub_resource type="StyleBoxFlat" id="CardStyle"]
+content_margin_left = 16.0
+content_margin_top = 16.0
+content_margin_right = 16.0
+content_margin_bottom = 16.0
+bg_color = Color(0.1, 0.13, 0.19, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.23, 0.31, 0.43, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[node name="UnitModelDemo" type="Control" unique_id=488914017]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_demo")
+character = ExtResource("2_character")
+
+[node name="Background" type="ColorRect" parent="." unique_id=502183262]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.045, 0.065, 0.1, 1)
+
+[node name="Margin" type="MarginContainer" parent="." unique_id=1067990422]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="Layout" type="VBoxContainer" parent="Margin" unique_id=763755737]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Margin/Layout" unique_id=206772740]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.82, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 28
+text = "角色数值实验室"
+
+[node name="Subtitle" type="Label" parent="Margin/Layout" unique_id=93997332]
+layout_mode = 2
+text = "一个角色定义 → 两个冒险个体 → 独立战斗状态。样例数值用于验证模型，可在角色资源中编辑。"
+autowrap_mode = 2
+
+[node name="Cards" type="HBoxContainer" parent="Margin/Layout" unique_id=1724808867]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="Definition" type="PanelContainer" parent="Margin/Layout/Cards" unique_id=1486497367]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("CardStyle")
+
+[node name="Column" type="VBoxContainer" parent="Margin/Layout/Cards/Definition" unique_id=1218336682]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Heading" type="Label" parent="Margin/Layout/Cards/Definition/Column" unique_id=828360904]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 0.79, 1, 1)
+theme_override_font_sizes/font_size = 21
+text = "01  角色定义"
+
+[node name="DefinitionValues" type="Label" parent="Margin/Layout/Cards/Definition/Column" unique_id=38189360]
+unique_name_in_owner = true
+layout_mode = 2
+text = "角色配置"
+autowrap_mode = 2
+
+[node name="Run" type="PanelContainer" parent="Margin/Layout/Cards" unique_id=1083248702]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("CardStyle")
+
+[node name="Column" type="VBoxContainer" parent="Margin/Layout/Cards/Run" unique_id=23355084]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Heading" type="Label" parent="Margin/Layout/Cards/Run/Column" unique_id=906107609]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.57, 0.88, 0.64, 1)
+theme_override_font_sizes/font_size = 21
+text = "02  冒险个体"
+
+[node name="RunValues" type="Label" parent="Margin/Layout/Cards/Run/Column" unique_id=184508005]
+unique_name_in_owner = true
+layout_mode = 2
+text = "冒险强化"
+autowrap_mode = 2
+
+[node name="Battle" type="PanelContainer" parent="Margin/Layout/Cards" unique_id=549028612]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("CardStyle")
+
+[node name="Column" type="VBoxContainer" parent="Margin/Layout/Cards/Battle" unique_id=1714144095]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Heading" type="Label" parent="Margin/Layout/Cards/Battle/Column" unique_id=491508068]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.77, 0.43, 1)
+theme_override_font_sizes/font_size = 21
+text = "03  战斗实体"
+
+[node name="BattleValues" type="Label" parent="Margin/Layout/Cards/Battle/Column" unique_id=1603505920]
+unique_name_in_owner = true
+layout_mode = 2
+text = "本场状态"
+autowrap_mode = 2
+
+[node name="Status" type="Label" parent="Margin/Layout" unique_id=400854160]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.72, 0.8, 0.9, 1)
+text = "准备模型…"
+autowrap_mode = 2
+
+[node name="Actions" type="HFlowContainer" parent="Margin/Layout" unique_id=1623897666]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+
+[node name="UpgradeHp" type="Button" parent="Margin/Layout/Actions" unique_id=1971569113]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "A 冒险生命 +20000"
+
+[node name="UpgradeAttack" type="Button" parent="Margin/Layout/Actions" unique_id=807765913]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "A 冒险物攻 +2000"
+
+[node name="Rebuild" type="Button" parent="Margin/Layout/Actions" unique_id=1768328431]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "重建战斗"
+
+[node name="Damage" type="Button" parent="Margin/Layout/Actions" unique_id=924989422]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "A 本场伤害 10000"
+
+[node name="Heal" type="Button" parent="Margin/Layout/Actions" unique_id=375654335]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "A 本场治疗 10000"
+
+[node name="Morale" type="Button" parent="Margin/Layout/Actions" unique_id=192593310]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "A 气势 +25"
+
+[node name="Buff" type="Button" parent="Margin/Layout/Actions" unique_id=406542615]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "A 临时物攻 +20%"
+
+[node name="RemoveBuff" type="Button" parent="Margin/Layout/Actions" unique_id=1676044742]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "移除临时效果"
+
+[node name="Reset" type="Button" parent="Margin/Layout/Actions" unique_id=1780471763]
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "全部重置"
+
+[connection signal="pressed" from="Margin/Layout/Actions/UpgradeHp" to="." method="_upgrade_hp"]
+[connection signal="pressed" from="Margin/Layout/Actions/UpgradeAttack" to="." method="_upgrade_attack"]
+[connection signal="pressed" from="Margin/Layout/Actions/Rebuild" to="." method="_rebuild_battles"]
+[connection signal="pressed" from="Margin/Layout/Actions/Damage" to="." method="_damage"]
+[connection signal="pressed" from="Margin/Layout/Actions/Heal" to="." method="_heal"]
+[connection signal="pressed" from="Margin/Layout/Actions/Morale" to="." method="_gain_morale"]
+[connection signal="pressed" from="Margin/Layout/Actions/Buff" to="." method="_add_buff"]
+[connection signal="pressed" from="Margin/Layout/Actions/RemoveBuff" to="." method="_remove_buff"]
+[connection signal="pressed" from="Margin/Layout/Actions/Reset" to="." method="_reset"]

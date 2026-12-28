@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="NeutralEventDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/neutral_event_definition.gd" id="1_event"]
+
+[resource]
+script = ExtResource("1_event")
+id = &"event_traces"
+display_name = "旧路痕迹"
+description = "岔路边留下了旧时行人的标记。这里只记录本次到访，阅读后继续前进。"
+

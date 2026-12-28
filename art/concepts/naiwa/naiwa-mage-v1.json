@@ -1,0 +1,25 @@
+{
+  "tool": "built-in image_gen",
+  "identity_reference": "naiwa-base-v2.png",
+  "size": [
+    1254,
+    1254
+  ],
+  "mode": "RGBA",
+  "alpha_extrema": [
+    0,
+    255
+  ],
+  "fully_transparent_pixels": 897051,
+  "alpha_128_bbox": [
+    186,
+    11,
+    1029,
+    1225
+  ],
+  "approval": "mage_concept_pending_user_review",
+  "base_v2_approval": "user_approved",
+  "appearance_rule": "profession_only; inventory_equipment_does_not_change_character_appearance",
+  "runtime_integrated": false,
+  "source": "C:\\Users\\xinhai\\.codex\\generated_images\\01a18ba9-2391-79c0-8614-4be08156ff9f\\exec-f4ea4258-40fd-4c4f-a838-ef081b35795f.png"
+}

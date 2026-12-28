@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-25",
+  "tool": "built-in image_gen",
+  "approved_references": [
+    "../approved-paper-ui/components-v1.png",
+    "../approved-paper-ui/formation-v1.png"
+  ],
+  "generated_sources": {
+    "source-sheet.png": "C:/Users/xinhai/.codex/generated_images/01a18ba9-2391-79c0-8614-4be08156ff9f/exec-4f5633e2-a416-457d-8c20-d9cc34126328.png",
+    "woodland.png": "C:/Users/xinhai/.codex/generated_images/01a18ba9-2391-79c0-8614-4be08156ff9f/exec-b3d270c3-52c8-4e4a-b346-4c98d2110905.png"
+  },
+  "production_prompt_summary": "以认可图为参考，生成三态无字青绿胶囊、无内分隔的浅深面板、正常与选中阵位、装备槽、姓名底板；保持哑光纸艺与细线。另从认可布阵图去除全部UI和角色，补全安静林地背景。组件透明请求未实现，离线按测量圆角轮廓规范alpha；不是直接信任生成结果。",
+  "normalization": "Godot Image region extraction, measured rounded-rectangle edge alpha, Lanczos density normalization; exact source coordinates in slices.json",
+  "item_icons_source": "../approved-paper-ui/formation-v1.png",
+  "runtime": "Godot 4.7.2, StyleBoxTexture 9-slice, 1280x720 canvas reference, 1920x1080 checked",
+  "status": "integrated; original style user-approved, runtime feel pending user playtest"
+}

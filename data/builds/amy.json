@@ -1,0 +1,59 @@
+{
+  "growth": [
+    {"max_hp": 4000, "physical_attack": 0, "magic_attack": 3000, "physical_defense": 200, "magic_defense": 200, "speed": 50},
+    {"max_hp": 10000, "physical_attack": 0, "magic_attack": 7500, "physical_defense": 500, "magic_defense": 500, "speed": 100}
+  ],
+  "base": {},
+  "A": [
+    {
+      "name": "回响艾米",
+      "spirit_name": "通灵·回响艾米",
+      "skills": {
+        "ultimate": {"extra": 0, "target": {"mode": "enemy", "count": 1}},
+        "spirit_ultimate": {"extra": 0, "target": {"mode": "enemy", "count": 1}}
+      },
+      "bindings": {
+        "double_ultimate": {
+          "trigger": "after", "skill": "ultimate", "target": {"mode": "self"},
+          "effect": {"kind": "extra", "amount": 2},
+          "limit": {"scope": "chain", "count": 1, "id": "double_combo"}
+        }
+      }
+    },
+    {
+      "name": "万象回响·艾米",
+      "spirit_name": "通灵·万象回响艾米",
+      "soul": "chain", "first_death_souls": 2, "soul_chain_cap": 4,
+      "bindings": {
+        "double_spirit_basic": {
+          "trigger": "after", "skill": "basic", "form": "spirit", "target": {"mode": "self"},
+          "effect": {"kind": "extra", "amount": 2},
+          "limit": {"scope": "chain", "count": 1, "id": "double_combo"}
+        }
+      }
+    }
+  ],
+  "B": [
+    {
+      "name": "裂隙艾米",
+      "spirit_name": "通灵·裂隙艾米",
+      "bindings": {
+        "rift": {
+          "trigger": "damage", "target": {"mode": "recipient"},
+          "effect": {"kind": "followup", "magic": 0.25}
+        }
+      }
+    },
+    {
+      "name": "逆界行者·艾米",
+      "spirit_name": "通灵·逆界行者艾米",
+      "bindings": {
+        "rift": {"effect": {"kind": "followup", "magic": 0.35}},
+        "outnumbered_spirit": {
+          "trigger": "spirit", "condition": {"outnumbered": true}, "target": {"mode": "self"},
+          "effect": {"kind": "extra", "amount": 1}, "limit": {"scope": "battle", "count": 3}
+        }
+      }
+    }
+  ]
+}

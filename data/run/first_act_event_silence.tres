@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="NeutralEventDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/neutral_event_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"first_act_silence"
+display_name = "守望者的谢礼"
+description = "你帮助守望者检查了营地。他赠送金币，祝你平安抵达幕底。"
+gold_reward = 18

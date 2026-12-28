@@ -1,0 +1,133 @@
+{
+  "background": "woodland.png",
+  "slices": {
+    "button_hover": {
+      "radius": 60.0,
+      "scale": 0.34,
+      "size": [
+        156,
+        41
+      ],
+      "source_rect": [
+        538,
+        75,
+        460,
+        122
+      ]
+    },
+    "button_normal": {
+      "radius": 60.0,
+      "scale": 0.34,
+      "size": [
+        156,
+        41
+      ],
+      "source_rect": [
+        54,
+        75,
+        458,
+        122
+      ]
+    },
+    "button_pressed": {
+      "radius": 60.0,
+      "scale": 0.34,
+      "size": [
+        156,
+        41
+      ],
+      "source_rect": [
+        1024,
+        75,
+        460,
+        122
+      ]
+    },
+    "equipment_slot": {
+      "radius": 35.0,
+      "scale": 0.125,
+      "size": [
+        32,
+        32
+      ],
+      "source_rect": [
+        812,
+        693,
+        252,
+        253
+      ]
+    },
+    "nameplate": {
+      "radius": 35.0,
+      "scale": 0.125,
+      "size": [
+        32,
+        32
+      ],
+      "source_rect": [
+        1151,
+        693,
+        256,
+        253
+      ]
+    },
+    "panel_dark": {
+      "radius": 24.0,
+      "scale": 0.5,
+      "size": [
+        349,
+        177
+      ],
+      "source_rect": [
+        788,
+        269,
+        698,
+        353
+      ]
+    },
+    "panel_light": {
+      "radius": 24.0,
+      "scale": 0.5,
+      "size": [
+        348,
+        177
+      ],
+      "source_rect": [
+        52,
+        269,
+        695,
+        353
+      ]
+    },
+    "slot_normal": {
+      "radius": 35.0,
+      "scale": 0.5,
+      "size": [
+        126,
+        127
+      ],
+      "source_rect": [
+        132,
+        693,
+        252,
+        253
+      ]
+    },
+    "slot_selected": {
+      "radius": 35.0,
+      "scale": 0.5,
+      "size": [
+        126,
+        127
+      ],
+      "source_rect": [
+        472,
+        693,
+        252,
+        253
+      ]
+    }
+  },
+  "source": "source-sheet.png",
+  "tool": "built-in image_gen + Godot Image slicing"
+}

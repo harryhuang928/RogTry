@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="NeutralEventDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/neutral_event_definition.gd" id="1_event"]
+
+[resource]
+script = ExtResource("1_event")
+id = &"field_reforge"
+display_name = "战地锻坊"
+description = "路边锻坊的炉火正旺。锻师愿意收走一件普通旧装备，补上差价便能换走他打造好的稀有装备。若你想保留旧物，也可以帮忙搬运几箱材料，领取报酬后离开。"
+gold_reward = 0
+choice_kind = &"field_reforge"
+offer_price = 8
+fallback_gold = 6

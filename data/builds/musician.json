@@ -1,0 +1,135 @@
+{
+  "growth": [
+    {
+      "max_hp": 5000,
+      "physical_attack": 1500,
+      "magic_attack": 1500,
+      "physical_defense": 300,
+      "magic_defense": 300,
+      "speed": 50
+    },
+    {
+      "max_hp": 12000,
+      "physical_attack": 3600,
+      "magic_attack": 3600,
+      "physical_defense": 800,
+      "magic_defense": 800,
+      "speed": 100
+    }
+  ],
+  "base": {},
+  "A": [
+    {
+      "bindings": {
+        "morale": {
+          "trigger": "after",
+          "target": {
+            "mode": "front",
+            "count": 1
+          },
+          "effect": {
+            "kind": "morale",
+            "amount": 15
+          },
+          "skill": "ultimate"
+        }
+      },
+      "name": "战歌乐师"
+    },
+    {
+      "bindings": {
+        "morale": {
+          "effect": {
+            "kind": "morale",
+            "amount": 25
+          }
+        },
+        "feedback": {
+          "trigger": "grant_completed",
+          "target": {
+            "mode": "self",
+            "count": 1
+          },
+          "effect": {
+            "kind": "morale",
+            "amount": 15
+          },
+          "limit": {
+            "scope": "round",
+            "count": 1
+          }
+        }
+      },
+      "name": "命弦指挥"
+    }
+  ],
+  "B": [
+    {
+      "bindings": {
+        "cleanse": {
+          "trigger": "after",
+          "target": {
+            "mode": "front",
+            "count": 1
+          },
+          "effect": {
+            "kind": "cleanse",
+            "amount": 1,
+            "control": true
+          },
+          "skill": "ultimate"
+        },
+        "guard": {
+          "trigger": "after",
+          "target": {
+            "mode": "front",
+            "count": 1
+          },
+          "effect": {
+            "kind": "control_guard",
+            "amount": 1
+          },
+          "skill": "ultimate"
+        }
+      },
+      "name": "安魂乐师"
+    },
+    {
+      "bindings": {
+        "ward": {
+          "trigger": "after",
+          "target": {
+            "mode": "front",
+            "count": 1
+          },
+          "effect": {
+            "kind": "ward",
+            "amount": 1
+          },
+          "skill": "ultimate"
+        },
+        "heal": {
+          "trigger": "after",
+          "target": {
+            "mode": "front",
+            "count": 1
+          },
+          "effect": {
+            "kind": "heal",
+            "amount": 0,
+            "hp": 0.1
+          },
+          "skill": "ultimate",
+          "condition": {
+            "previous_success": true
+          },
+          "limit": {
+            "scope": "round",
+            "count": 1
+          }
+        }
+      },
+      "name": "圣咏乐师"
+    }
+  ]
+}

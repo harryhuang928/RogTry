@@ -1,0 +1,10 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Local installer artifacts; the installed addon under addons/ is versioned.
+/godot-ai-v4.3.1-plugin/
+/godot-ai-v4.3.1-plugin.zip
+
+# Generated test output.
+/tests/.*.log

@@ -1,0 +1,185 @@
+{
+  "growth": [
+    {
+      "max_hp": 4000,
+      "physical_attack": 0,
+      "magic_attack": 3000,
+      "physical_defense": 200,
+      "magic_defense": 200,
+      "speed": 50
+    },
+    {
+      "max_hp": 10000,
+      "physical_attack": 0,
+      "magic_attack": 7500,
+      "physical_defense": 500,
+      "magic_defense": 500,
+      "speed": 100
+    }
+  ],
+  "base": {
+    "skills": {
+      "basic": {
+        "multiplier": 0.5,
+        "scaling": 2,
+        "target": {
+          "mode": "enemy",
+          "count": 1
+        }
+      },
+      "ultimate": {
+        "multiplier": 0.6,
+        "scaling": 2,
+        "target": {
+          "mode": "enemy",
+          "count": 2
+        }
+      }
+    },
+    "bindings": {
+      "basic_erosion": {
+        "trigger": "hit",
+        "target": {
+          "mode": "recipient",
+          "count": 1
+        },
+        "effect": {
+          "kind": "magic_down",
+          "amount": 0.1
+        },
+        "skill": "basic"
+      },
+      "ult_erosion": {
+        "trigger": "hit",
+        "target": {
+          "mode": "recipient",
+          "count": 1
+        },
+        "effect": {
+          "kind": "magic_down",
+          "amount": 0.1
+        },
+        "skill": "ultimate"
+      },
+      "erosion_bonus": {
+        "trigger": "damage",
+        "target": {
+          "mode": "self",
+          "count": 1
+        },
+        "effect": {
+          "kind": "damage_bonus",
+          "amount": 0.1
+        },
+        "condition": {
+          "target_status": "magic_down"
+        }
+      }
+    }
+  },
+  "A": [
+    {
+      "skills": {
+        "ultimate": {
+          "multiplier": 0.65,
+          "scaling": 2,
+          "target": {
+            "mode": "enemy",
+            "count": 3
+          }
+        }
+      },
+      "bindings": {
+        "ult_erosion": {
+          "effect": {
+            "kind": "magic_down",
+            "amount": 0.15
+          }
+        }
+      },
+      "name": "瘟咒使"
+    },
+    {
+      "skills": {
+        "ultimate": {
+          "multiplier": 0.7,
+          "scaling": 2,
+          "target": {
+            "mode": "enemy",
+            "count": 0
+          }
+        }
+      },
+      "bindings": {
+        "basic_erosion": {
+          "effect": {
+            "kind": "magic_down",
+            "amount": 0.25
+          }
+        },
+        "ult_erosion": {
+          "effect": {
+            "kind": "magic_down",
+            "amount": 0.25
+          }
+        }
+      },
+      "name": "万蚀术士"
+    }
+  ],
+  "B": [
+    {
+      "bindings": {
+        "stun": {
+          "trigger": "hit",
+          "target": {
+            "mode": "recipient",
+            "count": 1
+          },
+          "effect": {
+            "kind": "stun",
+            "amount": 1
+          },
+          "skill": "ultimate",
+          "condition": {
+            "primary": true
+          }
+        }
+      },
+      "name": "缚咒使"
+    },
+    {
+      "skills": {
+        "ultimate": {
+          "target": {
+            "mode": "enemy",
+            "count": 2,
+            "uncontrolled_first": true
+          }
+        }
+      },
+      "bindings": {
+        "erosion_bonus": {
+          "condition": {
+            "target_controlled": false
+          }
+        },
+        "control_bonus": {
+          "trigger": "damage",
+          "target": {
+            "mode": "self",
+            "count": 1
+          },
+          "effect": {
+            "kind": "damage_bonus",
+            "amount": 0.25
+          },
+          "condition": {
+            "target_controlled": true
+          }
+        }
+      },
+      "name": "缄默司祭"
+    }
+  ]
+}

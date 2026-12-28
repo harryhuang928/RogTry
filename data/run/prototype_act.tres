@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="ActDefinition" load_steps=27 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/act_definition.gd" id="1_act"]
+[ext_resource type="Script" path="res://scripts/run/encounter_definition.gd" id="2_encounter"]
+[ext_resource type="Script" path="res://scripts/run/neutral_event_definition.gd" id="3_event"]
+[ext_resource type="Resource" path="res://data/battle/block_formation.tres" id="4_formation"]
+[ext_resource type="Resource" path="res://data/battle/prototype_battle_rules.tres" id="5_rules"]
+[ext_resource type="Resource" path="res://data/run/weak_sentries.tres" id="6_weak_sentries"]
+[ext_resource type="Resource" path="res://data/run/weak_flank.tres" id="7_weak_flank"]
+[ext_resource type="Resource" path="res://data/run/weak_rearguard.tres" id="8_weak_rearguard"]
+[ext_resource type="Resource" path="res://data/run/weak_pair.tres" id="9_weak_pair"]
+[ext_resource type="Resource" path="res://data/run/weak_wings.tres" id="10_weak_wings"]
+[ext_resource type="Resource" path="res://data/run/weak_line.tres" id="11_weak_line"]
+[ext_resource type="Resource" path="res://data/run/regular_center.tres" id="12_regular_center"]
+[ext_resource type="Resource" path="res://data/run/regular_front.tres" id="13_regular_front"]
+[ext_resource type="Resource" path="res://data/run/regular_rear.tres" id="14_regular_rear"]
+[ext_resource type="Resource" path="res://data/run/regular_guard.tres" id="15_regular_guard"]
+[ext_resource type="Resource" path="res://data/run/regular_ranger.tres" id="16_regular_ranger"]
+[ext_resource type="Resource" path="res://data/run/regular_mage.tres" id="17_regular_mage"]
+[ext_resource type="Resource" path="res://data/run/elite_front.tres" id="18_elite_front"]
+[ext_resource type="Resource" path="res://data/run/elite_guard.tres" id="19_elite_guard"]
+[ext_resource type="Resource" path="res://data/run/elite_ranged.tres" id="20_elite_ranged"]
+[ext_resource type="Resource" path="res://data/run/boss_line.tres" id="21_boss_line"]
+[ext_resource type="Resource" path="res://data/run/boss_guard.tres" id="22_boss_guard"]
+[ext_resource type="Resource" path="res://data/run/boss_support.tres" id="23_boss_support"]
+[ext_resource type="Resource" path="res://data/run/event_traces.tres" id="24_event_traces"]
+[ext_resource type="Resource" path="res://data/run/event_silence.tres" id="25_event_silence"]
+[ext_resource type="Resource" path="res://data/run/event_crossing.tres" id="26_event_crossing"]
+
+[resource]
+script = ExtResource("1_act")
+id = &"prototype_act"
+display_name = "试炼之路 · 第一章"
+weak_encounters = Array[ExtResource("2_encounter")]([ExtResource("6_weak_sentries"), ExtResource("7_weak_flank"), ExtResource("8_weak_rearguard"), ExtResource("9_weak_pair"), ExtResource("10_weak_wings"), ExtResource("11_weak_line")])
+regular_encounters = Array[ExtResource("2_encounter")]([ExtResource("12_regular_center"), ExtResource("13_regular_front"), ExtResource("14_regular_rear"), ExtResource("15_regular_guard"), ExtResource("16_regular_ranger"), ExtResource("17_regular_mage")])
+elite_encounters = Array[ExtResource("2_encounter")]([ExtResource("18_elite_front"), ExtResource("19_elite_guard"), ExtResource("20_elite_ranged")])
+boss_encounters = Array[ExtResource("2_encounter")]([ExtResource("21_boss_line"), ExtResource("22_boss_guard"), ExtResource("23_boss_support")])
+events = Array[ExtResource("3_event")]([ExtResource("24_event_traces"), ExtResource("25_event_silence"), ExtResource("26_event_crossing")])
+formation = ExtResource("4_formation")
+battle_rules = ExtResource("5_rules")
+

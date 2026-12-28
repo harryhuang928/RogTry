@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="AttackSkillDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/skills/attack_skill_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+skill_id = &"spirit_amy_ultimate"
+display_name = "通灵艾米大招"
+description = "造成150%魔攻倍率的魔法伤害，出手后自身额外出手一次。"
+multiplier = 1.5
+scaling = 2
+extra_action_target = 1

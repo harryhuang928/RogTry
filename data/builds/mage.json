@@ -1,0 +1,124 @@
+{
+  "growth": [
+    {
+      "max_hp": 4000,
+      "physical_attack": 0,
+      "magic_attack": 3000,
+      "physical_defense": 200,
+      "magic_defense": 200,
+      "speed": 50
+    },
+    {
+      "max_hp": 10000,
+      "physical_attack": 0,
+      "magic_attack": 7500,
+      "physical_defense": 500,
+      "magic_defense": 500,
+      "speed": 100
+    }
+  ],
+  "base": {},
+  "A": [
+    {
+      "skills": {
+        "basic": {
+          "multiplier": 0.6,
+          "scaling": 2,
+          "target": {
+            "mode": "enemy",
+            "count": 1
+          }
+        },
+        "ultimate": {
+          "multiplier": 0.8,
+          "scaling": 2,
+          "target": {
+            "mode": "enemy",
+            "count": 3
+          }
+        }
+      },
+      "name": "元素法师"
+    },
+    {
+      "skills": {
+        "ultimate": {
+          "multiplier": 1,
+          "scaling": 2,
+          "target": {
+            "mode": "enemy",
+            "count": 0
+          }
+        }
+      },
+      "bindings": {
+        "focus": {
+          "trigger": "power",
+          "target": {
+            "mode": "self",
+            "count": 1
+          },
+          "effect": {
+            "kind": "power_bonus",
+            "amount": 0.25
+          },
+          "condition": {
+            "targets_exact": 1
+          }
+        }
+      },
+      "name": "星陨大法师"
+    }
+  ],
+  "B": [
+    {
+      "skills": {
+        "basic": {
+          "multiplier": 0.6,
+          "scaling": 2,
+          "target": {
+            "mode": "enemy",
+            "count": 1
+          }
+        },
+        "ultimate": {
+          "multiplier": 1,
+          "scaling": 2,
+          "target": {
+            "mode": "enemy",
+            "count": 1
+          }
+        }
+      },
+      "bindings": {
+        "stun": {
+          "trigger": "hit",
+          "target": {
+            "mode": "recipient",
+            "count": 1
+          },
+          "effect": {
+            "kind": "stun",
+            "amount": 1
+          },
+          "skill": "ultimate"
+        }
+      },
+      "name": "寒霜法师"
+    },
+    {
+      "skills": {
+        "ultimate": {
+          "multiplier": 0.9,
+          "scaling": 2,
+          "target": {
+            "mode": "enemy",
+            "count": 2,
+            "uncontrolled_first": true
+          }
+        }
+      },
+      "name": "永冬贤者"
+    }
+  ]
+}

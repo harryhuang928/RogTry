@@ -1,0 +1,12 @@
+Use case: stylized-concept.
+Generate ONE new full-body base character image for the game RogTry, using the supplied Naiwa / 奶蛙 references. This is one isolated character, NOT a reference sheet, collage, page reproduction, or multiple poses.
+
+Reference image 1 (yellow face close-up): use the distinctive outward-projecting green eyes with broad visible green areas and black round-to-vertical-oval pupils, restrained highlights, small thin closed mouth, small head smoothly connected to the upper torso. Do not copy the blush.
+Reference image 2 (a PDF atlas page): use ONLY the neutral standing full-body figure in the LOWER LEFT section, immediately below the gold heading and above the Santa-hat figure. That specific standing figure defines the body silhouette, belly, arms, legs and dark hands/feet. Ignore ALL other figures, typography, page decorations and watermark.
+
+Subject: 暖黄色奶蛙。小头大腹，上窄下宽、重心偏低的梨形身体，头与肩背连续平滑、没有明显脖子。腹部是身体最饱满最宽处。眼球略凸，左右分开，黄绿色眼部面积宽阔，黑色圆至竖椭圆瞳孔，少量柔和高光，没有大片白眼。嘴是细短微弧线，闭口微笑，憨直平静，无明显鼻子、鸭嘴或长吻。前腹为一整块大面积暖奶白椭圆色区，柔和边缘，贴合鼓起的体积，不是突出的独立贴片。粗软的手臂自然垂到腹部下段、略离开身体；腿短而能承重，脚掌稳定平放。深橄榄棕色手掌和脚掌末端，清晰简洁的圆钝指趾。
+
+Pose and framing: single neutral full-body standing character, near frontal three-quarter view turned slightly toward viewer's left, both green eyes visible, belly unobstructed. Camera at character mid-height with minimal perspective distortion. Relaxed shoulders and arms, feet comfortably apart. Entire head, hands and feet visible. Square image, ideally 1024x1024, centered character about 82 percent of image height, ample transparent margins.
+
+Style: clean high-quality 3D cartoon render matching the reference identity; smooth rounded volumes, matte soft skin with very subtle surface texture, gentle neutral studio lighting. Retain the small head and substantial pear-shaped torso, avoid baby-like giant-head proportions. No clothes, accessories, weapons, jewelry, special effects, ears, horns, back spines, prominent tail, text, labels, watermark, environment, floor, pedestal or cast shadow. No furry plush surface, wet realistic frog skin, shiny plastic, slit pupils, huge all-black glossy eyes, open mouth, teeth, extra limbs or cropped extremities.
+Output genuine transparent background with alpha. Exactly one character.

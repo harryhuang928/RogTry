@@ -1,0 +1,381 @@
+{
+  "assets": {
+    "choice_strip": {
+      "display_size": [
+        258,
+        81
+      ],
+      "filter": "linear",
+      "mask": "rounded_rect",
+      "mipmaps": false,
+      "nine_patch_margin": 20,
+      "opaque_pixels": 19238,
+      "radius": 34.0,
+      "region": [
+        976,
+        748,
+        516,
+        161
+      ],
+      "size": [
+        258,
+        81
+      ],
+      "source": "source-panels.png",
+      "transparent_pixels": 197,
+      "valid": true
+    },
+    "inventory_common": {
+      "display_size": [
+        96,
+        96
+      ],
+      "filter": "linear",
+      "mask": "rounded_rect",
+      "mipmaps": false,
+      "nine_patch_margin": 16,
+      "opaque_pixels": 7986,
+      "radius": 35.0,
+      "region": [
+        41,
+        697,
+        259,
+        261
+      ],
+      "size": [
+        96,
+        96
+      ],
+      "source": "source-panels.png",
+      "transparent_pixels": 101,
+      "valid": true
+    },
+    "inventory_epic": {
+      "display_size": [
+        96,
+        96
+      ],
+      "filter": "linear",
+      "mask": "rounded_rect",
+      "mipmaps": false,
+      "nine_patch_margin": 16,
+      "opaque_pixels": 7979,
+      "radius": 35.0,
+      "region": [
+        659,
+        697,
+        259,
+        261
+      ],
+      "size": [
+        96,
+        96
+      ],
+      "source": "source-panels.png",
+      "transparent_pixels": 100,
+      "valid": true
+    },
+    "inventory_rare": {
+      "display_size": [
+        96,
+        96
+      ],
+      "filter": "linear",
+      "mask": "rounded_rect",
+      "mipmaps": false,
+      "nine_patch_margin": 16,
+      "opaque_pixels": 8011,
+      "radius": 35.0,
+      "region": [
+        350,
+        697,
+        259,
+        261
+      ],
+      "size": [
+        96,
+        96
+      ],
+      "source": "source-panels.png",
+      "transparent_pixels": 105,
+      "valid": true
+    },
+    "map_ancient": {
+      "display_size": [
+        64,
+        64
+      ],
+      "filter": "linear",
+      "mask": "ellipse",
+      "mipmaps": false,
+      "nine_patch_margin": 0,
+      "opaque_pixels": 12116,
+      "radius": 0.0,
+      "region": [
+        778,
+        548,
+        338,
+        346
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source": "source-map.png",
+      "transparent_pixels": 3229,
+      "valid": true
+    },
+    "map_boss": {
+      "display_size": [
+        64,
+        64
+      ],
+      "filter": "linear",
+      "mask": "ellipse",
+      "mipmaps": false,
+      "nine_patch_margin": 0,
+      "opaque_pixels": 12061,
+      "radius": 0.0,
+      "region": [
+        778,
+        130,
+        338,
+        346
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source": "source-map.png",
+      "transparent_pixels": 3273,
+      "valid": true
+    },
+    "map_elite": {
+      "display_size": [
+        64,
+        64
+      ],
+      "filter": "linear",
+      "mask": "ellipse",
+      "mipmaps": false,
+      "nine_patch_margin": 0,
+      "opaque_pixels": 12194,
+      "radius": 0.0,
+      "region": [
+        416,
+        130,
+        338,
+        346
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source": "source-map.png",
+      "transparent_pixels": 3303,
+      "valid": true
+    },
+    "map_monster": {
+      "display_size": [
+        64,
+        64
+      ],
+      "filter": "linear",
+      "mask": "ellipse",
+      "mipmaps": false,
+      "nine_patch_margin": 0,
+      "opaque_pixels": 12131,
+      "radius": 0.0,
+      "region": [
+        54,
+        130,
+        338,
+        346
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source": "source-map.png",
+      "transparent_pixels": 3311,
+      "valid": true
+    },
+    "map_rest": {
+      "display_size": [
+        64,
+        64
+      ],
+      "filter": "linear",
+      "mask": "ellipse",
+      "mipmaps": false,
+      "nine_patch_margin": 0,
+      "opaque_pixels": 12158,
+      "radius": 0.0,
+      "region": [
+        1141,
+        548,
+        338,
+        346
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source": "source-map.png",
+      "transparent_pixels": 3234,
+      "valid": true
+    },
+    "map_shop": {
+      "display_size": [
+        64,
+        64
+      ],
+      "filter": "linear",
+      "mask": "ellipse",
+      "mipmaps": false,
+      "nine_patch_margin": 0,
+      "opaque_pixels": 11829,
+      "radius": 0.0,
+      "region": [
+        54,
+        548,
+        338,
+        346
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source": "source-map.png",
+      "transparent_pixels": 3270,
+      "valid": true
+    },
+    "map_treasure": {
+      "display_size": [
+        64,
+        64
+      ],
+      "filter": "linear",
+      "mask": "ellipse",
+      "mipmaps": false,
+      "nine_patch_margin": 0,
+      "opaque_pixels": 12139,
+      "radius": 0.0,
+      "region": [
+        1141,
+        130,
+        338,
+        346
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source": "source-map.png",
+      "transparent_pixels": 3289,
+      "valid": true
+    },
+    "map_unknown": {
+      "display_size": [
+        64,
+        64
+      ],
+      "filter": "linear",
+      "mask": "ellipse",
+      "mipmaps": false,
+      "nine_patch_margin": 0,
+      "opaque_pixels": 12230,
+      "radius": 0.0,
+      "region": [
+        416,
+        548,
+        338,
+        346
+      ],
+      "size": [
+        128,
+        128
+      ],
+      "source": "source-map.png",
+      "transparent_pixels": 3256,
+      "valid": true
+    },
+    "offer_jade": {
+      "display_size": [
+        162,
+        242
+      ],
+      "filter": "linear",
+      "mask": "rounded_rect",
+      "mipmaps": false,
+      "nine_patch_margin": 18,
+      "opaque_pixels": 36584,
+      "radius": 25.0,
+      "region": [
+        412,
+        103,
+        324,
+        484
+      ],
+      "size": [
+        162,
+        242
+      ],
+      "source": "source-panels.png",
+      "transparent_pixels": 104,
+      "valid": true
+    },
+    "offer_light": {
+      "display_size": [
+        162,
+        242
+      ],
+      "filter": "linear",
+      "mask": "rounded_rect",
+      "mipmaps": false,
+      "nine_patch_margin": 18,
+      "opaque_pixels": 37217,
+      "radius": 25.0,
+      "region": [
+        41,
+        103,
+        324,
+        484
+      ],
+      "size": [
+        162,
+        242
+      ],
+      "source": "source-panels.png",
+      "transparent_pixels": 100,
+      "valid": true
+    },
+    "reward_panel": {
+      "display_size": [
+        355,
+        241
+      ],
+      "filter": "linear",
+      "mask": "rounded_rect",
+      "mipmaps": false,
+      "nine_patch_margin": 18,
+      "opaque_pixels": 82846,
+      "radius": 26.0,
+      "region": [
+        785,
+        104,
+        710,
+        482
+      ],
+      "size": [
+        355,
+        241
+      ],
+      "source": "source-panels.png",
+      "transparent_pixels": 103,
+      "valid": true
+    }
+  },
+  "date": "2026-12-25",
+  "status": "sliced; current integration status in README.md"
+}

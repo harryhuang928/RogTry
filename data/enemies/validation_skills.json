@@ -1,0 +1,915 @@
+{
+  "characters": [
+    {
+      "id": "damage_1",
+      "name": "破阵刽子手 I",
+      "category": "damage",
+      "level": 1,
+      "stats": {
+        "hp": 30000,
+        "physical": 15000,
+        "magic": 3000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "断阵重斩",
+        "multiplier": 1.5,
+        "scaling": 1
+      },
+      "bindings": [],
+      "passives": []
+    },
+    {
+      "id": "damage_2",
+      "name": "破阵刽子手 II",
+      "category": "damage",
+      "level": 2,
+      "stats": {
+        "hp": 30000,
+        "physical": 15000,
+        "magic": 3000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "断阵重斩",
+        "multiplier": 2.0,
+        "scaling": 1
+      },
+      "bindings": [],
+      "passives": []
+    },
+    {
+      "id": "damage_3",
+      "name": "破阵刽子手 III",
+      "category": "damage",
+      "level": 3,
+      "stats": {
+        "hp": 30000,
+        "physical": 15000,
+        "magic": 3000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "断阵重斩",
+        "multiplier": 2.5,
+        "scaling": 1
+      },
+      "bindings": [],
+      "passives": []
+    },
+    {
+      "id": "heal_1",
+      "name": "回生祭司 I",
+      "category": "heal",
+      "level": 1,
+      "stats": {
+        "hp": 30000,
+        "physical": 3000,
+        "magic": 15000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "复苏祷言",
+        "multiplier": 1.0,
+        "scaling": 2,
+        "damage": false,
+        "target": {
+          "mode": "ally_hp",
+          "count": 2
+        }
+      },
+      "bindings": [
+        {
+          "id": "heal",
+          "trigger": "after",
+          "target": {
+            "mode": "ally_hp",
+            "count": 2
+          },
+          "effect": {
+            "kind": "heal",
+            "amount": 0,
+            "magic": 1
+          }
+        }
+      ],
+      "passives": []
+    },
+    {
+      "id": "heal_2",
+      "name": "回生祭司 II",
+      "category": "heal",
+      "level": 2,
+      "stats": {
+        "hp": 30000,
+        "physical": 3000,
+        "magic": 15000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "复苏祷言",
+        "multiplier": 1.0,
+        "scaling": 2,
+        "damage": false,
+        "target": {
+          "mode": "ally_hp",
+          "count": 2
+        }
+      },
+      "bindings": [
+        {
+          "id": "heal",
+          "trigger": "after",
+          "target": {
+            "mode": "ally_hp",
+            "count": 2
+          },
+          "effect": {
+            "kind": "heal",
+            "amount": 0,
+            "magic": 1.5
+          }
+        }
+      ],
+      "passives": []
+    },
+    {
+      "id": "heal_3",
+      "name": "回生祭司 III",
+      "category": "heal",
+      "level": 3,
+      "stats": {
+        "hp": 30000,
+        "physical": 3000,
+        "magic": 15000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "复苏祷言",
+        "multiplier": 1.0,
+        "scaling": 2,
+        "damage": false,
+        "target": {
+          "mode": "ally_hp",
+          "count": 2
+        }
+      },
+      "bindings": [
+        {
+          "id": "heal",
+          "trigger": "after",
+          "target": {
+            "mode": "ally_hp",
+            "count": 2
+          },
+          "effect": {
+            "kind": "heal",
+            "amount": 0,
+            "magic": 2
+          }
+        }
+      ],
+      "passives": []
+    },
+    {
+      "id": "ward_1",
+      "name": "重幕守望者 I",
+      "category": "ward",
+      "level": 1,
+      "stats": {
+        "hp": 30000,
+        "physical": 3000,
+        "magic": 15000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "层叠帷幕",
+        "multiplier": 1.0,
+        "scaling": 2,
+        "damage": false,
+        "target": {
+          "mode": "ally",
+          "count": 0
+        }
+      },
+      "bindings": [
+        {
+          "id": "ward",
+          "trigger": "after",
+          "target": {
+            "mode": "ally",
+            "count": 0
+          },
+          "effect": {
+            "kind": "shared_ward",
+            "amount": 1
+          }
+        }
+      ],
+      "passives": []
+    },
+    {
+      "id": "ward_2",
+      "name": "重幕守望者 II",
+      "category": "ward",
+      "level": 2,
+      "stats": {
+        "hp": 30000,
+        "physical": 3000,
+        "magic": 15000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "层叠帷幕",
+        "multiplier": 1.0,
+        "scaling": 2,
+        "damage": false,
+        "target": {
+          "mode": "ally",
+          "count": 0
+        }
+      },
+      "bindings": [
+        {
+          "id": "ward",
+          "trigger": "after",
+          "target": {
+            "mode": "ally",
+            "count": 0
+          },
+          "effect": {
+            "kind": "shared_ward",
+            "amount": 2
+          }
+        }
+      ],
+      "passives": []
+    },
+    {
+      "id": "ward_3",
+      "name": "重幕守望者 III",
+      "category": "ward",
+      "level": 3,
+      "stats": {
+        "hp": 30000,
+        "physical": 3000,
+        "magic": 15000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "层叠帷幕",
+        "multiplier": 1.0,
+        "scaling": 2,
+        "damage": false,
+        "target": {
+          "mode": "ally",
+          "count": 0
+        }
+      },
+      "bindings": [
+        {
+          "id": "ward",
+          "trigger": "after",
+          "target": {
+            "mode": "ally",
+            "count": 0
+          },
+          "effect": {
+            "kind": "shared_ward",
+            "amount": 3
+          }
+        }
+      ],
+      "passives": []
+    },
+    {
+      "id": "pierce_1",
+      "name": "裂幕猎手 I",
+      "category": "pierce",
+      "level": 1,
+      "stats": {
+        "hp": 30000,
+        "physical": 15000,
+        "magic": 3000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "裂幕箭",
+        "multiplier": 1.0,
+        "scaling": 1
+      },
+      "bindings": [
+        {
+          "id": "pierce",
+          "trigger": "pre_immunity",
+          "target": {
+            "mode": "recipient"
+          },
+          "effect": {
+            "kind": "immunity_pierce"
+          },
+          "condition": {
+            "ultimate_period": 3
+          }
+        }
+      ],
+      "passives": []
+    },
+    {
+      "id": "pierce_2",
+      "name": "裂幕猎手 II",
+      "category": "pierce",
+      "level": 2,
+      "stats": {
+        "hp": 30000,
+        "physical": 15000,
+        "magic": 3000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "裂幕箭",
+        "multiplier": 1.0,
+        "scaling": 1
+      },
+      "bindings": [
+        {
+          "id": "pierce",
+          "trigger": "pre_immunity",
+          "target": {
+            "mode": "recipient"
+          },
+          "effect": {
+            "kind": "immunity_pierce"
+          },
+          "condition": {
+            "ultimate_period": 2
+          }
+        }
+      ],
+      "passives": []
+    },
+    {
+      "id": "pierce_3",
+      "name": "裂幕猎手 III",
+      "category": "pierce",
+      "level": 3,
+      "stats": {
+        "hp": 30000,
+        "physical": 15000,
+        "magic": 3000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "裂幕箭",
+        "multiplier": 1.0,
+        "scaling": 1
+      },
+      "bindings": [
+        {
+          "id": "pierce",
+          "trigger": "pre_immunity",
+          "target": {
+            "mode": "recipient"
+          },
+          "effect": {
+            "kind": "immunity_pierce"
+          },
+          "condition": {
+            "ultimate_period": 1
+          }
+        }
+      ],
+      "passives": []
+    },
+    {
+      "id": "silence_1",
+      "name": "缄默审判官 I",
+      "category": "silence",
+      "level": 1,
+      "stats": {
+        "hp": 30000,
+        "physical": 3000,
+        "magic": 15000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "缄默裁决",
+        "multiplier": 1.0,
+        "scaling": 2,
+        "damage": false,
+        "target": {
+          "mode": "enemy_morale",
+          "count": 1
+        }
+      },
+      "bindings": [
+        {
+          "id": "silence",
+          "trigger": "after",
+          "target": {
+            "mode": "enemy_morale",
+            "count": 1
+          },
+          "effect": {
+            "kind": "ultimate_seal"
+          }
+        }
+      ],
+      "passives": []
+    },
+    {
+      "id": "silence_2",
+      "name": "缄默审判官 II",
+      "category": "silence",
+      "level": 2,
+      "stats": {
+        "hp": 30000,
+        "physical": 3000,
+        "magic": 15000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "缄默裁决",
+        "multiplier": 1.0,
+        "scaling": 2,
+        "damage": false,
+        "target": {
+          "mode": "enemy_morale",
+          "count": 2
+        }
+      },
+      "bindings": [
+        {
+          "id": "silence",
+          "trigger": "after",
+          "target": {
+            "mode": "enemy_morale",
+            "count": 2
+          },
+          "effect": {
+            "kind": "ultimate_seal"
+          }
+        }
+      ],
+      "passives": []
+    },
+    {
+      "id": "silence_3",
+      "name": "缄默审判官 III",
+      "category": "silence",
+      "level": 3,
+      "stats": {
+        "hp": 30000,
+        "physical": 3000,
+        "magic": 15000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "缄默裁决",
+        "multiplier": 1.0,
+        "scaling": 2,
+        "damage": false,
+        "target": {
+          "mode": "enemy_morale",
+          "count": 3
+        }
+      },
+      "bindings": [
+        {
+          "id": "silence",
+          "trigger": "after",
+          "target": {
+            "mode": "enemy_morale",
+            "count": 3
+          },
+          "effect": {
+            "kind": "ultimate_seal"
+          }
+        }
+      ],
+      "passives": []
+    },
+    {
+      "id": "drain_1",
+      "name": "夺志术士 I",
+      "category": "drain",
+      "level": 1,
+      "stats": {
+        "hp": 30000,
+        "physical": 3000,
+        "magic": 15000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "意志抽离",
+        "multiplier": 1.0,
+        "scaling": 2,
+        "damage": false,
+        "target": {
+          "mode": "enemy_morale",
+          "count": 2
+        }
+      },
+      "bindings": [
+        {
+          "id": "drain",
+          "trigger": "after",
+          "target": {
+            "mode": "enemy_morale",
+            "count": 2
+          },
+          "effect": {
+            "kind": "drain",
+            "amount": 25
+          }
+        }
+      ],
+      "passives": []
+    },
+    {
+      "id": "drain_2",
+      "name": "夺志术士 II",
+      "category": "drain",
+      "level": 2,
+      "stats": {
+        "hp": 30000,
+        "physical": 3000,
+        "magic": 15000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "意志抽离",
+        "multiplier": 1.0,
+        "scaling": 2,
+        "damage": false,
+        "target": {
+          "mode": "enemy_morale",
+          "count": 2
+        }
+      },
+      "bindings": [
+        {
+          "id": "drain",
+          "trigger": "after",
+          "target": {
+            "mode": "enemy_morale",
+            "count": 2
+          },
+          "effect": {
+            "kind": "drain",
+            "amount": 50
+          }
+        }
+      ],
+      "passives": []
+    },
+    {
+      "id": "drain_3",
+      "name": "夺志术士 III",
+      "category": "drain",
+      "level": 3,
+      "stats": {
+        "hp": 30000,
+        "physical": 3000,
+        "magic": 15000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "意志抽离",
+        "multiplier": 1.0,
+        "scaling": 2,
+        "damage": false,
+        "target": {
+          "mode": "enemy_morale",
+          "count": 2
+        }
+      },
+      "bindings": [
+        {
+          "id": "drain",
+          "trigger": "after",
+          "target": {
+            "mode": "enemy_morale",
+            "count": 2
+          },
+          "effect": {
+            "kind": "drain",
+            "amount": 75
+          }
+        }
+      ],
+      "passives": []
+    },
+    {
+      "id": "seal_1",
+      "name": "镇魂司祭 I",
+      "category": "seal",
+      "level": 1,
+      "stats": {
+        "hp": 30000,
+        "physical": 3000,
+        "magic": 15000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "镇魂击",
+        "multiplier": 1.0,
+        "scaling": 2
+      },
+      "bindings": [],
+      "passives": [
+        {
+          "id": "soul_seal",
+          "trigger": "entry",
+          "target": {
+            "mode": "enemy_spirit",
+            "count": 1,
+            "include_dead": true
+          },
+          "effect": {
+            "kind": "spirit_seal",
+            "rounds": 1
+          },
+          "limit": {
+            "scope": "battle",
+            "count": 1,
+            "consume": "attempt"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seal_2",
+      "name": "镇魂司祭 II",
+      "category": "seal",
+      "level": 2,
+      "stats": {
+        "hp": 30000,
+        "physical": 3000,
+        "magic": 15000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "镇魂击",
+        "multiplier": 1.0,
+        "scaling": 2
+      },
+      "bindings": [],
+      "passives": [
+        {
+          "id": "soul_seal",
+          "trigger": "entry",
+          "target": {
+            "mode": "enemy_spirit",
+            "count": 1,
+            "include_dead": true
+          },
+          "effect": {
+            "kind": "spirit_seal",
+            "rounds": 2
+          },
+          "limit": {
+            "scope": "battle",
+            "count": 1,
+            "consume": "attempt"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seal_3",
+      "name": "镇魂司祭 III",
+      "category": "seal",
+      "level": 3,
+      "stats": {
+        "hp": 30000,
+        "physical": 3000,
+        "magic": 15000,
+        "defense": 1000,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "镇魂击",
+        "multiplier": 1.0,
+        "scaling": 2
+      },
+      "bindings": [],
+      "passives": [
+        {
+          "id": "soul_seal",
+          "trigger": "entry",
+          "target": {
+            "mode": "enemy_spirit",
+            "count": 1,
+            "include_dead": true
+          },
+          "effect": {
+            "kind": "spirit_seal",
+            "rounds": 3
+          },
+          "limit": {
+            "scope": "battle",
+            "count": 1,
+            "consume": "attempt"
+          }
+        }
+      ]
+    },
+    {
+      "id": "neutral_guard",
+      "name": "中性护卫",
+      "category": "neutral",
+      "level": 0,
+      "stats": {
+        "hp": 40000,
+        "physical": 6000,
+        "magic": 6000,
+        "defense": 1500,
+        "speed": 400
+      },
+      "ultimate": {
+        "name": "全力一击",
+        "multiplier": 1,
+        "scaling": 0
+      },
+      "bindings": [],
+      "passives": []
+    },
+    {
+      "id": "neutral_archer",
+      "name": "中性射手",
+      "category": "neutral",
+      "level": 0,
+      "stats": {
+        "hp": 20000,
+        "physical": 12000,
+        "magic": 3000,
+        "defense": 500,
+        "speed": 600
+      },
+      "ultimate": {
+        "name": "全力一击",
+        "multiplier": 1,
+        "scaling": 0
+      },
+      "bindings": [],
+      "passives": []
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "baseline",
+      "name": "中性基线",
+      "primary": "neutral_archer"
+    },
+    {
+      "id": "damage_1",
+      "name": "破阵刽子手 I",
+      "primary": "damage_1"
+    },
+    {
+      "id": "damage_2",
+      "name": "破阵刽子手 II",
+      "primary": "damage_2"
+    },
+    {
+      "id": "damage_3",
+      "name": "破阵刽子手 III",
+      "primary": "damage_3"
+    },
+    {
+      "id": "heal_1",
+      "name": "回生祭司 I",
+      "primary": "heal_1"
+    },
+    {
+      "id": "heal_2",
+      "name": "回生祭司 II",
+      "primary": "heal_2"
+    },
+    {
+      "id": "heal_3",
+      "name": "回生祭司 III",
+      "primary": "heal_3"
+    },
+    {
+      "id": "ward_1",
+      "name": "重幕守望者 I",
+      "primary": "ward_1"
+    },
+    {
+      "id": "ward_2",
+      "name": "重幕守望者 II",
+      "primary": "ward_2"
+    },
+    {
+      "id": "ward_3",
+      "name": "重幕守望者 III",
+      "primary": "ward_3"
+    },
+    {
+      "id": "pierce_1",
+      "name": "裂幕猎手 I",
+      "primary": "pierce_1"
+    },
+    {
+      "id": "pierce_2",
+      "name": "裂幕猎手 II",
+      "primary": "pierce_2"
+    },
+    {
+      "id": "pierce_3",
+      "name": "裂幕猎手 III",
+      "primary": "pierce_3"
+    },
+    {
+      "id": "silence_1",
+      "name": "缄默审判官 I",
+      "primary": "silence_1"
+    },
+    {
+      "id": "silence_2",
+      "name": "缄默审判官 II",
+      "primary": "silence_2"
+    },
+    {
+      "id": "silence_3",
+      "name": "缄默审判官 III",
+      "primary": "silence_3"
+    },
+    {
+      "id": "drain_1",
+      "name": "夺志术士 I",
+      "primary": "drain_1"
+    },
+    {
+      "id": "drain_2",
+      "name": "夺志术士 II",
+      "primary": "drain_2"
+    },
+    {
+      "id": "drain_3",
+      "name": "夺志术士 III",
+      "primary": "drain_3"
+    },
+    {
+      "id": "seal_1",
+      "name": "镇魂司祭 I",
+      "primary": "seal_1"
+    },
+    {
+      "id": "seal_2",
+      "name": "镇魂司祭 II",
+      "primary": "seal_2"
+    },
+    {
+      "id": "seal_3",
+      "name": "镇魂司祭 III",
+      "primary": "seal_3"
+    },
+    {
+      "id": "sustain",
+      "name": "续命防线",
+      "primary": "heal_2",
+      "secondary": "ward_1"
+    },
+    {
+      "id": "suppression",
+      "name": "断气审判",
+      "primary": "silence_1",
+      "secondary": "drain_1"
+    },
+    {
+      "id": "execution",
+      "name": "破幕处决",
+      "primary": "damage_2",
+      "secondary": "pierce_1"
+    },
+    {
+      "id": "spirit_gate",
+      "name": "镇魂关隘",
+      "primary": "seal_2",
+      "secondary": "damage_1"
+    }
+  ]
+}

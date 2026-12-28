@@ -1,0 +1,7 @@
+# Game source, resources, tests and current topics remain searchable.
+.godot/
+addons/
+godot-ai-v4.3.1-plugin/
+godot-ai-v4.3.1-plugin.zip
+docs/history-*
+history-*

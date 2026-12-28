@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="AttackSkillDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/skills/attack_skill_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+skill_id = &"spirit_amy_basic"
+display_name = "通灵艾米普攻"
+description = "造成100%魔攻倍率的魔法伤害。"
+multiplier = 1.0
+scaling = 2

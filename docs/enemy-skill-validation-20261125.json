@@ -1,0 +1,95 @@
+{
+  "date": "2026-11-25",
+  "suites": [
+    {
+      "suite": "unit_model",
+      "cases": 12,
+      "checks": 71,
+      "failures": 0
+    },
+    {
+      "suite": "starter_roster",
+      "cases": 10,
+      "checks": 154,
+      "failures": 0
+    },
+    {
+      "suite": "battle",
+      "cases": 23,
+      "checks": 163,
+      "failures": 0
+    },
+    {
+      "suite": "extra_action",
+      "cases": 11,
+      "checks": 98,
+      "failures": 0
+    },
+    {
+      "suite": "spirit",
+      "cases": 20,
+      "checks": 134,
+      "failures": 0
+    },
+    {
+      "suite": "promotion",
+      "cases": 19,
+      "checks": 870,
+      "failures": 0
+    },
+    {
+      "suite": "amy_promotion",
+      "cases": 10,
+      "checks": 132,
+      "failures": 0
+    },
+    {
+      "suite": "recruitment",
+      "cases": 12,
+      "checks": 262,
+      "failures": 0
+    },
+    {
+      "suite": "equipment",
+      "cases": 12,
+      "checks": 1816,
+      "failures": 0
+    },
+    {
+      "suite": "flow",
+      "cases": 13,
+      "checks": 282,
+      "failures": 0
+    },
+    {
+      "suite": "adventure",
+      "cases": 5,
+      "checks": 614,
+      "failures": 0
+    },
+    {
+      "suite": "first_act",
+      "cases": 4,
+      "checks": 12821,
+      "failures": 0
+    },
+    {
+      "suite": "map",
+      "cases": 5,
+      "checks": 8036,
+      "failures": 0
+    },
+    {
+      "suite": "enemy_skill",
+      "cases": 10,
+      "checks": 546,
+      "failures": 0
+    }
+  ],
+  "totals": {
+    "cases": 166,
+    "checks": 25999,
+    "failures": 0
+  },
+  "notes": "通灵时点修复后复跑通灵与敌人专项；其余回归使用本轮实现。原生 D3D12 界面实战另验两种分辨率。"
+}

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="NeutralEventDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/neutral_event_definition.gd" id="1_event"]
+
+[resource]
+script = ExtResource("1_event")
+id = &"stranded_recruit"
+display_name = "散队雇员"
+description = "一名与原队伍失散的雇员正在路边等候。他愿意收取报酬后加入你的队伍；若你无意雇用，也可以替他将一封信交给前方路口的信使，当场领取酬金。"
+gold_reward = 0
+choice_kind = &"stranded_recruit"
+offer_price = 12
+fallback_gold = 8

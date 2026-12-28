@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="NeutralEventDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/neutral_event_definition.gd" id="1_event"]
+
+[resource]
+script = ExtResource("1_event")
+id = &"event_crossing"
+display_name = "路口记号"
+description = "一块路牌指向更高处。此事件仅用于检验问号内容去重与继续流程。"
+

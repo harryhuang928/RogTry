@@ -1,0 +1,131 @@
+{
+  "growth": [
+    {
+      "max_hp": 4000,
+      "physical_attack": 3000,
+      "magic_attack": 0,
+      "physical_defense": 200,
+      "magic_defense": 200,
+      "speed": 50
+    },
+    {
+      "max_hp": 10000,
+      "physical_attack": 7500,
+      "magic_attack": 0,
+      "physical_defense": 500,
+      "magic_defense": 500,
+      "speed": 100
+    }
+  ],
+  "base": {
+    "skills": {
+      "basic": {
+        "multiplier": 0.5,
+        "scaling": 1,
+        "target": {
+          "mode": "enemy",
+          "count": 1
+        }
+      },
+      "ultimate": {
+        "multiplier": 0.7,
+        "scaling": 1,
+        "target": {
+          "mode": "enemy",
+          "count": 2
+        }
+      }
+    },
+    "bindings": {
+      "pierce": {
+        "trigger": "after",
+        "target": {
+          "mode": "self",
+          "count": 1
+        },
+        "effect": {
+          "kind": "break_buff",
+          "amount": 0.1
+        },
+        "condition": {
+          "targets_min": 2
+        }
+      }
+    }
+  },
+  "A": [
+    {
+      "bindings": {
+        "extra": {
+          "trigger": "after",
+          "target": {
+            "mode": "self",
+            "count": 1
+          },
+          "effect": {
+            "kind": "extra",
+            "amount": 1
+          },
+          "skill": "ultimate",
+          "limit": {
+            "scope": "round",
+            "count": 1
+          }
+        }
+      },
+      "name": "追风枪兵"
+    },
+    {
+      "bindings": {
+        "extra_damage": {
+          "trigger": "power",
+          "target": {
+            "mode": "self",
+            "count": 1
+          },
+          "effect": {
+            "kind": "damage_bonus",
+            "amount": 0.2
+          },
+          "condition": {
+            "extra": true
+          },
+          "limit": {
+            "scope": "round",
+            "count": 1
+          }
+        }
+      },
+      "name": "疾风枪圣"
+    }
+  ],
+  "B": [
+    {
+      "skills": {
+        "ultimate": {
+          "multiplier": 0.7,
+          "scaling": 1,
+          "target": {
+            "mode": "enemy",
+            "count": 3
+          }
+        }
+      },
+      "name": "扫阵枪兵"
+    },
+    {
+      "skills": {
+        "ultimate": {
+          "multiplier": 1,
+          "scaling": 1,
+          "target": {
+            "mode": "enemy",
+            "count": 3
+          },
+          "secondary_multiplier": 0.8
+        }
+      },
+      "name": "破军统枪"
+    }
+  ]
+}

@@ -1,0 +1,169 @@
+{
+  "growth": [
+    {
+      "max_hp": 5000,
+      "physical_attack": 1500,
+      "magic_attack": 1500,
+      "physical_defense": 300,
+      "magic_defense": 300,
+      "speed": 50
+    },
+    {
+      "max_hp": 12000,
+      "physical_attack": 3600,
+      "magic_attack": 3600,
+      "physical_defense": 800,
+      "magic_defense": 800,
+      "speed": 100
+    }
+  ],
+  "base": {
+    "skills": {
+      "basic": {
+        "id": "escort_basic",
+        "name": "护航短击",
+        "multiplier": 0.5,
+        "scaling": 1,
+        "target": {
+          "mode": "enemy",
+          "count": 1
+        }
+      },
+      "ultimate": {
+        "id": "escort_ultimate",
+        "name": "整队护航",
+        "damage": false,
+        "extra": 0,
+        "keyword_support": true,
+        "target": {
+          "mode": "front",
+          "count": 1
+        },
+        "description": "解除自身正前格存活队友的控制（眩晕、封技、封灵），再给予1层控制保护，至下一大回合结束。不解除禁疗；无正前格队友时无效果，仍消耗本次大招。"
+      }
+    },
+    "bindings": {
+      "cleanse": {
+        "trigger": "after",
+        "target": {
+          "mode": "front",
+          "count": 1
+        },
+        "effect": {
+          "kind": "cleanse",
+          "control": true
+        },
+        "skill": "ultimate",
+        "group": "convoy"
+      },
+      "guard": {
+        "trigger": "after",
+        "target": {
+          "mode": "front",
+          "count": 1
+        },
+        "effect": {
+          "kind": "control_guard",
+          "amount": 1
+        },
+        "skill": "ultimate",
+        "group": "convoy"
+      }
+    }
+  },
+  "A": [
+    {
+      "name": "突进护航员",
+      "skills": {
+        "ultimate": {
+          "description": "解除正前格存活队友的控制（眩晕、封技、封灵），给予1层控制保护和下一次攻击20%增伤，至下一大回合结束。无正前格队友时无效果；不解除禁疗。"
+        }
+      },
+      "bindings": {
+        "advance": {
+          "trigger": "after",
+          "target": {
+            "mode": "front",
+            "count": 1
+          },
+          "effect": {
+            "kind": "damage_buff",
+            "amount": 0.2
+          },
+          "skill": "ultimate",
+          "group": "convoy"
+        }
+      }
+    },
+    {
+      "name": "破围领航员",
+      "skills": {
+        "ultimate": {
+          "description": "解除正前格存活队友的控制（眩晕、封技、封灵），给予1层控制保护和下一次攻击30%增伤，至下一大回合结束。增伤刷新而非叠加；无正前格队友时无效果。"
+        }
+      },
+      "bindings": {
+        "advance": {
+          "effect": {
+            "kind": "damage_buff",
+            "amount": 0.3
+          }
+        }
+      }
+    }
+  ],
+  "B": [
+    {
+      "name": "净障护航员",
+      "skills": {
+        "ultimate": {
+          "description": "解除正前格存活队友的控制（眩晕、封技、封灵）与禁疗，再给予1层控制保护，至下一大回合结束；回复其8%最大生命，治疗每大回合1次。无正前格队友时无效果。"
+        }
+      },
+      "bindings": {
+        "cleanse": {
+          "effect": {
+            "kind": "cleanse",
+            "control": true,
+            "healing": true
+          }
+        },
+        "recover": {
+          "trigger": "after",
+          "target": {
+            "mode": "front",
+            "count": 1
+          },
+          "effect": {
+            "kind": "heal",
+            "amount": 0,
+            "hp": 0.08
+          },
+          "skill": "ultimate",
+          "group": "convoy",
+          "limit": {
+            "scope": "round",
+            "count": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "长途护航长",
+      "skills": {
+        "ultimate": {
+          "description": "解除正前格存活队友的控制（眩晕、封技、封灵）与禁疗，再给予1层控制保护，至下一大回合结束；回复其12%最大生命，治疗每大回合1次。无正前格队友时无效果。"
+        }
+      },
+      "bindings": {
+        "recover": {
+          "effect": {
+            "kind": "heal",
+            "amount": 0,
+            "hp": 0.12
+          }
+        }
+      }
+    }
+  ]
+}

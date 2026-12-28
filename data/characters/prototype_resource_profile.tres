@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="UnitResourceProfile" format=3 uid="uid://0vmd10kup0t7"]
+
+[ext_resource type="Script" uid="uid://c2u6326aac7nb" path="res://scripts/units/unit_resource_profile.gd" id="1_profile"]
+
+[resource]
+script = ExtResource("1_profile")

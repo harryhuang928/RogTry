@@ -1,0 +1,187 @@
+{
+  "status": "user_approved",
+  "tool": "built-in image_gen",
+  "jobs": [
+    {
+      "id": "rain",
+      "name": "雷恩",
+      "source": "naiwa-rain-v1.png",
+      "image": "naiwa-rain-v2.png",
+      "prompt_file": "naiwa-rain-v2-prompt.txt",
+      "change": "悬浮小王冠",
+      "status": "user_approved",
+      "generated_source": "C:\\Users\\xinhai\\.codex\\generated_images\\01a18ba9-2391-79c0-8614-4be08156ff9f\\exec-00d4c71e-aac6-4b95-98b7-60fb9dc3ff7c.png",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ]
+      }
+    },
+    {
+      "id": "warder",
+      "name": "结界师",
+      "source": "naiwa-warder-v1.png",
+      "image": "naiwa-warder-v2.png",
+      "prompt_file": "naiwa-warder-v2-prompt.txt",
+      "change": "头顶六芒星法阵",
+      "status": "user_approved",
+      "generated_source": "C:\\Users\\xinhai\\.codex\\generated_images\\01a18ba9-2391-79c0-8614-4be08156ff9f\\exec-7208bab7-121c-40b9-8329-1d76bc393c91.png",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ]
+      }
+    },
+    {
+      "id": "silencer",
+      "name": "缄言使",
+      "source": "naiwa-silencer-v3-portrait-trial.png",
+      "image": "naiwa-silencer-v4.png",
+      "prompt_file": "naiwa-silencer-v4-prompt.txt",
+      "change": "闭眼严肃、双手合十",
+      "status": "user_approved",
+      "generated_source": "C:\\Users\\xinhai\\.codex\\generated_images\\01a18ba9-2391-79c0-8614-4be08156ff9f\\exec-8951e023-d408-4f7b-8819-7e5612bf6cb9.png",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ]
+      }
+    },
+    {
+      "id": "amy",
+      "name": "艾米",
+      "source": "naiwa-amy-v1.png",
+      "image": "naiwa-amy-v2.png",
+      "prompt_file": "naiwa-amy-v2-prompt.txt",
+      "change": "强化月亮视觉标识",
+      "status": "user_approved",
+      "generated_source": "C:\\Users\\xinhai\\.codex\\generated_images\\01a18ba9-2391-79c0-8614-4be08156ff9f\\exec-d9317464-1e5d-45bc-88ca-a2e84c7b3b66.png",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ]
+      }
+    },
+    {
+      "id": "musician",
+      "name": "乐师",
+      "source": "naiwa-musician-v1.png",
+      "image": "naiwa-musician-v2.png",
+      "prompt_file": "naiwa-musician-v2-prompt.txt",
+      "change": "贝雷帽增加音符",
+      "status": "user_approved",
+      "generated_source": "C:\\Users\\xinhai\\.codex\\generated_images\\01a18ba9-2391-79c0-8614-4be08156ff9f\\exec-644bb8c3-3ad4-4fd9-8129-b8bff5ab481e.png",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ]
+      }
+    },
+    {
+      "id": "warlock",
+      "name": "咒术师",
+      "source": "naiwa-warlock-v1.png",
+      "image": "naiwa-warlock-v2.png",
+      "prompt_file": "naiwa-warlock-v2-prompt.txt",
+      "change": "脑后咒术法阵",
+      "status": "user_approved",
+      "generated_source": "C:\\Users\\xinhai\\.codex\\generated_images\\01a18ba9-2391-79c0-8614-4be08156ff9f\\exec-2a19cd59-5a6c-47e7-9872-db770634e7c1.png",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ]
+      }
+    }
+  ],
+  "reference_url": "https://www.leagueoflegends.com/en-us/news/dev/champion-insights-viego/",
+  "kept_approved_star_anchor": "naiwa-serin-v2-portrait-trial.png",
+  "runtime_integrated": false,
+  "gallery": "identity-refinements.html",
+  "portrait_viewports": {
+    "rain": [
+      415,
+      55,
+      440,
+      450
+    ],
+    "warder": [
+      410,
+      30,
+      430,
+      460
+    ],
+    "silencer": [
+      345,
+      70,
+      530,
+      370
+    ],
+    "amy": [
+      390,
+      75,
+      450,
+      350
+    ],
+    "musician": [
+      395,
+      45,
+      510,
+      375
+    ],
+    "warlock": [
+      330,
+      35,
+      570,
+      500
+    ],
+    "serin": [
+      370,
+      40,
+      500,
+      340
+    ]
+  },
+  "review_sizes_px": [
+    96,
+    64,
+    48
+  ],
+  "approved_date": "2026-12-23",
+  "approval_note": "用户回复“不错”，随后要求推进既定交互下的布阵UI设计。"
+}

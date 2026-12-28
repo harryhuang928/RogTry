@@ -1,0 +1,118 @@
+{
+  "growth": [
+    {
+      "max_hp": 4000,
+      "physical_attack": 3000,
+      "magic_attack": 0,
+      "physical_defense": 200,
+      "magic_defense": 200,
+      "speed": 50
+    },
+    {
+      "max_hp": 10000,
+      "physical_attack": 7500,
+      "magic_attack": 0,
+      "physical_defense": 500,
+      "magic_defense": 500,
+      "speed": 100
+    }
+  ],
+  "base": {},
+  "A": [
+    {
+      "skills": {
+        "ultimate": {
+          "damage": false,
+          "extra": 0,
+          "keyword_support": true,
+          "target": {
+            "mode": "self",
+            "count": 1
+          }
+        }
+      },
+      "bindings": {
+        "extra": {
+          "trigger": "after",
+          "target": {
+            "mode": "self",
+            "count": 1
+          },
+          "effect": {
+            "kind": "extra",
+            "amount": 1,
+            "damage_bonus": 0.2
+          },
+          "skill": "ultimate"
+        }
+      },
+      "name": "追风游侠"
+    },
+    {
+      "bindings": {
+        "first_extra": {
+          "trigger": "after",
+          "target": {
+            "mode": "self",
+            "count": 1
+          },
+          "effect": {
+            "kind": "extra",
+            "amount": 1,
+            "damage_bonus": 0.2
+          },
+          "skill": "ultimate",
+          "limit": {
+            "scope": "round",
+            "count": 1
+          }
+        }
+      },
+      "name": "疾影游侠"
+    }
+  ],
+  "B": [
+    {
+      "skills": {
+        "ultimate": {
+          "damage": false,
+          "extra": 0,
+          "keyword_support": true,
+          "target": {
+            "mode": "self",
+            "count": 1
+          }
+        }
+      },
+      "bindings": {
+        "extra": {
+          "trigger": "after",
+          "target": {
+            "mode": "self",
+            "count": 1
+          },
+          "effect": {
+            "kind": "extra",
+            "amount": 1,
+            "stun": true
+          },
+          "skill": "ultimate"
+        }
+      },
+      "name": "缚影游侠"
+    },
+    {
+      "bindings": {
+        "extra": {
+          "effect": {
+            "kind": "extra",
+            "amount": 1,
+            "stun": true,
+            "precision": true
+          }
+        }
+      },
+      "name": "猎魂游侠"
+    }
+  ]
+}

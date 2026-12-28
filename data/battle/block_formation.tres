@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="FormationDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/formation_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "格挡阵"
+ordered_slots = PackedInt32Array(2, 4, 5, 6, 8)

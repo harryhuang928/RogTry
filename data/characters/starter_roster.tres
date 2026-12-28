@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="CharacterRoster" format=3 uid="uid://dmni2ivy01e6e"]
+
+[ext_resource type="Script" uid="uid://dhhii2w7b54lt" path="res://scripts/units/character_roster.gd" id="1_roster"]
+[ext_resource type="Script" uid="uid://bw4vpnmk3tucl" path="res://scripts/units/character_definition.gd" id="2_character_type"]
+[ext_resource type="Resource" uid="uid://wd7nm613yve1" path="res://data/characters/guard.tres" id="3_guard"]
+[ext_resource type="Resource" uid="uid://cj2agilhs2gn" path="res://data/characters/swordsman.tres" id="4_swordsman"]
+[ext_resource type="Resource" uid="uid://chenxxxxnur5f" path="res://data/characters/mage.tres" id="5_mage"]
+[ext_resource type="Resource" uid="uid://b3a5yj83bbdy2" path="res://data/characters/hero.tres" id="6_hero"]
+[ext_resource type="Resource" path="res://data/characters/ranger.tres" id="8_ranger"]
+[ext_resource type="Resource" path="res://data/characters/musician.tres" id="9_musician"]
+
+[ext_resource type="Resource" path="res://data/characters/amy.tres" id="10_amy"]
+
+[ext_resource type="Resource" path="res://data/characters/rain.tres" id="11_rain"]
+
+[ext_resource type="Resource" path="res://data/characters/zhuli.tres" id="12_zhuli"]
+
+[ext_resource type="Resource" path="res://data/characters/serin.tres" id="13_serin"]
+
+[ext_resource type="Resource" path="res://data/characters/spearman.tres" id="14_spearman"]
+
+[ext_resource type="Resource" path="res://data/characters/warlock.tres" id="15_warlock"]
+
+[ext_resource type="Resource" path="res://data/characters/apothecary.tres" id="16_apothecary"]
+
+[ext_resource type="Resource" path="res://data/characters/warder.tres" id="17_warder"]
+
+[ext_resource type="Resource" path="res://data/characters/standardbearer.tres" id="18_standardbearer"]
+
+[ext_resource type="Resource" path="res://data/characters/silencer.tres" id="19_silencer"]
+[ext_resource type="Resource" path="res://data/characters/escort.tres" id="20_escort"]
+
+[resource]
+script = ExtResource("1_roster")
+characters = Array[ExtResource("2_character_type")]([ExtResource("3_guard"), ExtResource("4_swordsman"), ExtResource("5_mage"), ExtResource("6_hero"), ExtResource("18_standardbearer"), ExtResource("8_ranger"), ExtResource("9_musician"), ExtResource("10_amy"), ExtResource("11_rain"), ExtResource("12_zhuli"), ExtResource("13_serin"), ExtResource("14_spearman"), ExtResource("15_warlock"), ExtResource("16_apothecary"), ExtResource("17_warder"), ExtResource("19_silencer"), ExtResource("20_escort")])

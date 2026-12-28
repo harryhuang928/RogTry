@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EncounterDefinition" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/encounter_definition.gd" id="1_encounter"]
+[ext_resource type="Script" path="res://scripts/units/character_definition.gd" id="2_character"]
+[ext_resource type="Resource" path="res://data/characters/guard.tres" id="3_guard_replacement"]
+[ext_resource type="Resource" path="res://data/characters/musician.tres" id="4_musician"]
+
+[resource]
+script = ExtResource("1_encounter")
+id = &"boss_support"
+display_name = "首领·协同阵线"
+description = "流程测试遭遇：引用现有角色，不附加难度属性或奖励。"
+tags = Array[StringName]([&"support"])
+enemy_slots = Array[int]([2, 4, 5, 6, 8])
+enemy_characters = Array[ExtResource("2_character")]([ExtResource("3_guard_replacement"), ExtResource("3_guard_replacement"), ExtResource("3_guard_replacement"), ExtResource("4_musician"), ExtResource("3_guard_replacement")])
+

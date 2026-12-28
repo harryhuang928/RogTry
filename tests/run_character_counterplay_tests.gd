@@ -1,0 +1,82 @@
+extends SceneTree
+const REPORT = preload("res://scripts/analysis/character_counterplay_report.gd")
+var checks := 0
+var failures := 0
+var report: Dictionary = {}
+
+func _initialize() -> void:
+	call_deferred(&"run")
+
+func check(ok: bool, message: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error(message)
+
+func run() -> void:
+	create_timer(120).timeout.connect(func(): quit(1))
+	var cases := [&"generate_and_supply", &"timing_and_counterplay", &"replay_and_boundaries"]
+	for case: StringName in cases:
+		if call(case) != true:
+			failures += 1
+			push_error("Incomplete case: " + String(case))
+	report["test_result"] = {"cases":cases.size(),"checks_before_write":checks,"failures":failures}
+	check(REPORT.save_report(report) == OK,"Report saved")
+	print("CHARACTER_COUNTERPLAY_TESTS: %d cases, %d checks, %d failures" % [cases.size(),checks,failures])
+	quit(1 if failures else 0)
+
+func generate_and_supply() -> bool:
+	report = REPORT.generate()
+	check(not report.has("errors"),"All requested supplies found")
+	if report.has("errors"): return false
+	for key: String in report.supplies:
+		var supply: Dictionary = report.supplies[key]
+		check(supply.gold_start == 50 and supply.character_spend == 45 and supply.gold_end == 5,"Real equal 45-gold budgets")
+		var spend := 0
+		for transaction: Dictionary in supply.transactions: spend += int(transaction.price)
+		check(spend == 45 and supply.refresh_spend == 0,"Transactions reconcile without gifts")
+		check(REPORT.buy_opening(supply.wanted) == supply,"Actual opening seed search reproduces")
+	check(report.supplies.b_control.owned[14].tier == 1 and report.supplies.b_control.owned[14].route == "A","B control route actually purchased")
+	return true
+
+func timing_and_counterplay() -> bool:
+	check(report.comparisons.size() == 15 and report.alternatives.size() == 12,"42 isolated timing battles")
+	for comparison: Dictionary in report.comparisons:
+		var before: Dictionary = comparison.before
+		var after: Dictionary = comparison.after
+		check(before.phase == &"finished" and after.phase == &"finished","Both placements finish")
+		check(before.shop_seed == after.shop_seed and before.seed == after.seed,"Paired supply and battle seed")
+		if comparison.candidate == "heavy_patrol": check(after.counters.ally_hp_left > before.counters.ally_hp_left,"Guard placement improves retained HP")
+		elif comparison.candidate == "healing_patrol": check(after.counters.enemy_heal < before.counters.enemy_heal,"Focus/placement reduces actual enemy recovery")
+		else: check(after.actions < before.actions,"Adjacent relay reduces required actions")
+		for battle: Dictionary in [before,after]: audit_timing(battle)
+	for alternative: Dictionary in report.alternatives:
+		check(alternative.battle.phase == &"finished","Alternative may lose but must finish")
+		audit_timing(alternative.battle)
+		if alternative.supply == "b_control":
+			var battle: Dictionary = alternative.battle
+			check(battle.first_control_on_key != null and battle.first_enemy_key != null and battle.first_control_on_key.action < battle.first_enemy_key.action and battle.counters.enemy_key_control_skips > 0,"Purchased B-A warder controls key enemy before first ward")
+	return true
+
+func audit_timing(battle: Dictionary) -> void:
+	check(battle.counters.ally_healing_block == 0,"No unpurchased Zhuli B2 healing block")
+	var actions: Array = battle.events.filter(func(e): return e.type in [&"attack",&"skill"])
+	check(actions.size() == battle.actions,"Committed actions distinguished from steps")
+	for entity: String in battle.actors:
+		var actor: Dictionary = battle.actors[entity]
+		for key: String in ["first_basic","first_ultimate","first_spirit","first_death"]:
+			if actor[key] != null: check(battle.events[actor[key].sequence] == actor[key].event,"Timing points to full source event")
+	check(battle.native_seconds == null,"No invented playback duration")
+
+func replay_and_boundaries() -> bool:
+	for candidate: String in ["heavy_patrol","healing_patrol","ward_patrol"]:
+		var pair: Dictionary = report.comparisons.filter(func(c): return c.candidate == candidate)[0]
+		check(REPORT.simulate(StringName(candidate),pair.after.layout,report.supplies[pair.supply],pair.after.seed) == pair.after,"Exact bought-team event replay")
+	for index in [4,9,14]:
+		var definition: CharacterDefinition = REPORT.ROSTER.characters[index]
+		var route := "B"
+		var tier := 2
+		var a := REPORT.SHOP.make_recruit(definition,{"grade":2,"route":route,"tier":tier},&"a")
+		var s := REPORT.SHOP.make_recruit(definition,{"grade":3,"route":route,"tier":tier},&"s")
+		check(a.describe_build() == s.describe_build() and REPORT.C1.stats_of(a.get_stats()) == REPORT.C1.stats_of(s.get_stats()),"S text matches actual role/skill boundary; isolated record check only")
+	return true

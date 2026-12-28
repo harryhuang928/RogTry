@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="NeutralEventDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/neutral_event_definition.gd" id="1_event"]
+
+[resource]
+script = ExtResource("1_event")
+id = &"equipment_recovery"
+display_name = "旧物回收"
+description = "回收商敲了敲装满旧物的木箱，询问你是否有闲置装备愿意转让。他这次只收一件，当场付清；你也可以留下这些备用物资，继续赶路。"
+gold_reward = 0
+choice_kind = &"equipment_recovery"

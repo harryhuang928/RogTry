@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="NeutralEventDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/neutral_event_definition.gd" id="1_event"]
+
+[resource]
+script = ExtResource("1_event")
+id = &"event_silence"
+display_name = "片刻寂静"
+description = "风停在空旷的石阶之间。这是流程占位，不恢复生命、不提升能力。"
+

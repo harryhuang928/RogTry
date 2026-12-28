@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="CharacterDefinition" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/units/character_definition.gd" id="1_definition"]
+[ext_resource type="Script" path="res://scripts/units/unit_stats.gd" id="2_stats"]
+[ext_resource type="Resource" path="res://data/characters/prototype_resource_profile.tres" id="3_profile"]
+[ext_resource type="Resource" path="res://data/skills/higher_attack_basic.tres" id="4_basic"]
+[ext_resource type="Resource" path="res://data/skills/higher_attack_ultimate.tres" id="5_ultimate"]
+[ext_resource type="Resource" path="res://data/skills/higher_attack_entry.tres" id="6_passive"]
+[ext_resource type="Script" path="res://scripts/skills/entry_effect_definition.gd" id="7_effect_type"]
+
+[sub_resource type="Resource" id="Stats"]
+script = ExtResource("2_stats")
+max_hp = 20000
+physical_attack = 1500
+magic_attack = 9000
+physical_defense = 1000
+magic_defense = 1500
+speed = 650
+hit_rate = 1.0
+critical_rate = 0
+break_rate = 0
+evasion_rate = 0.05
+anti_critical_rate = 0
+block_rate = 0
+
+[resource]
+script = ExtResource("1_definition")
+definition_id = &"apothecary"
+display_name = "药师"
+description = "药师：技能与晋升由独立目标词条、效果词条组合。"
+profession = 1
+tags = Array[StringName]([&"apothecary"])
+base_stats = SubResource("Stats")
+resource_profile = ExtResource("3_profile")
+basic_skill = ExtResource("4_basic")
+ultimate_skill = ExtResource("5_ultimate")
+entry_passives = Array[ExtResource("7_effect_type")]([ExtResource("6_passive")])
+build_path = "res://data/builds/apothecary.json"

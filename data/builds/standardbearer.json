@@ -1,0 +1,171 @@
+{
+  "growth": [
+    {
+      "max_hp": 5000,
+      "physical_attack": 1500,
+      "magic_attack": 1500,
+      "physical_defense": 300,
+      "magic_defense": 300,
+      "speed": 50
+    },
+    {
+      "max_hp": 12000,
+      "physical_attack": 3600,
+      "magic_attack": 3600,
+      "physical_defense": 800,
+      "magic_defense": 800,
+      "speed": 100
+    }
+  ],
+  "base": {
+    "skills": {
+      "basic": {
+        "multiplier": 0.5,
+        "scaling": 0,
+        "target": {
+          "mode": "enemy",
+          "count": 1
+        }
+      },
+      "ultimate": {
+        "damage": false,
+        "extra": 0,
+        "keyword_support": true,
+        "target": {
+          "mode": "front",
+          "count": 1
+        }
+      }
+    },
+    "bindings": {
+      "entry_morale": {
+        "trigger": "entry",
+        "target": {
+          "mode": "front",
+          "count": 1
+        },
+        "effect": {
+          "kind": "morale",
+          "amount": 15
+        }
+      },
+      "morale": {
+        "trigger": "after",
+        "target": {
+          "mode": "front",
+          "count": 1
+        },
+        "effect": {
+          "kind": "morale",
+          "amount": 25
+        },
+        "skill": "ultimate",
+        "group": "banner"
+      },
+      "buff": {
+        "trigger": "after",
+        "target": {
+          "mode": "front",
+          "count": 1
+        },
+        "effect": {
+          "kind": "damage_buff",
+          "amount": 0.15
+        },
+        "skill": "ultimate",
+        "group": "banner"
+      }
+    }
+  },
+  "A": [
+    {
+      "bindings": {
+        "extra": {
+          "trigger": "after",
+          "target": {
+            "mode": "front",
+            "count": 1
+          },
+          "effect": {
+            "kind": "extra",
+            "amount": 1
+          },
+          "skill": "ultimate",
+          "limit": {
+            "scope": "round",
+            "count": 1
+          },
+          "group": "banner"
+        }
+      },
+      "name": "先锋旗手"
+    },
+    {
+      "bindings": {
+        "entry_morale": {
+          "effect": {
+            "kind": "morale",
+            "amount": 25
+          }
+        },
+        "morale": {
+          "effect": {
+            "kind": "morale",
+            "amount": 35
+          }
+        }
+      },
+      "name": "冲锋统领"
+    }
+  ],
+  "B": [
+    {
+      "skills": {
+        "ultimate": {
+          "damage": false,
+          "extra": 0,
+          "keyword_support": true,
+          "target": {
+            "mode": "ally_morale",
+            "count": 2,
+            "exclude_self": true
+          }
+        }
+      },
+      "bindings": {
+        "morale": {
+          "target": {
+            "mode": "ally_morale",
+            "count": 2,
+            "exclude_self": true
+          }
+        },
+        "buff": {
+          "target": {
+            "mode": "ally_morale",
+            "count": 2,
+            "exclude_self": true
+          }
+        }
+      },
+      "name": "军阵旗手"
+    },
+    {
+      "bindings": {
+        "morale": {
+          "effect": {
+            "kind": "morale",
+            "amount": 35
+          }
+        },
+        "buff": {
+          "effect": {
+            "kind": "damage_buff",
+            "amount": 0.25
+          }
+        }
+      },
+      "name": "战阵督军"
+    }
+  ]
+}

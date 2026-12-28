@@ -1,0 +1,136 @@
+{
+  "growth": [
+    {
+      "max_hp": 5000,
+      "physical_attack": 2400,
+      "magic_attack": 2400,
+      "physical_defense": 400,
+      "magic_defense": 400,
+      "speed": 50
+    },
+    {
+      "max_hp": 12000,
+      "physical_attack": 6000,
+      "magic_attack": 6000,
+      "physical_defense": 1000,
+      "magic_defense": 1000,
+      "speed": 100
+    }
+  ],
+  "base": {},
+  "A": [
+    {
+      "bindings": {
+        "entry_morale": {
+          "trigger": "entry",
+          "target": {
+            "mode": "ally",
+            "count": 0
+          },
+          "effect": {
+            "kind": "morale",
+            "amount": 10
+          }
+        },
+        "buff": {
+          "trigger": "after",
+          "target": {
+            "mode": "ally_attack",
+            "count": 1,
+            "exclude_self": true
+          },
+          "effect": {
+            "kind": "damage_buff",
+            "amount": 0.15
+          },
+          "skill": "ultimate"
+        }
+      },
+      "name": "领军勇者"
+    },
+    {
+      "skills": {
+        "ultimate": {
+          "multiplier": 1,
+          "scaling": 0,
+          "target": {
+            "mode": "enemy",
+            "count": 2
+          }
+        }
+      },
+      "bindings": {
+        "entry_morale": {
+          "effect": {
+            "kind": "morale",
+            "amount": 20
+          }
+        },
+        "buff": {
+          "effect": {
+            "kind": "damage_buff",
+            "amount": 0.25
+          }
+        }
+      },
+      "name": "破晓英雄"
+    }
+  ],
+  "B": [
+    {
+      "hero_hp": 13000,
+      "bindings": {
+        "ward": {
+          "trigger": "after",
+          "target": {
+            "mode": "ally_hp",
+            "count": 1,
+            "exclude_self": true
+          },
+          "effect": {
+            "kind": "ward",
+            "amount": 1
+          },
+          "skill": "ultimate",
+          "limit": {
+            "scope": "round",
+            "count": 1
+          },
+          "group": "oath"
+        }
+      },
+      "name": "誓约勇者"
+    },
+    {
+      "hero_hp": 16000,
+      "bindings": {
+        "ward": {
+          "target": {
+            "mode": "ally_hp",
+            "count": 2,
+            "exclude_self": true
+          }
+        },
+        "heal": {
+          "trigger": "after",
+          "target": {
+            "mode": "ally_hp",
+            "count": 2,
+            "exclude_self": true
+          },
+          "effect": {
+            "kind": "heal",
+            "amount": 3000
+          },
+          "skill": "ultimate",
+          "limit": {
+            "scope": "round",
+            "count": 1
+          },
+          "group": "oath"
+        }
+      },
+      "name": "守誓英雄"
+    }
+  ]
+}

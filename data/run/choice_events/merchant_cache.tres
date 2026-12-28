@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="NeutralEventDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/neutral_event_definition.gd" id="1_event"]
+
+[resource]
+script = ExtResource("1_event")
+id = &"merchant_cache"
+display_name = "行商珍藏"
+description = "赶路的行商打开行囊，露出两件平日舍不得出售的珍藏。他只愿意卖出其中一件，成交后便收摊离开。你也可以把金币留给前方的旅程。"
+gold_reward = 0
+choice_kind = &"merchant_cache"
+offer_price = 18
+premium_price = 30

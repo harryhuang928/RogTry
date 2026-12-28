@@ -1,0 +1,119 @@
+{
+  "growth": [
+    {
+      "max_hp": 6000,
+      "physical_attack": 1500,
+      "magic_attack": 1500,
+      "physical_defense": 500,
+      "magic_defense": 500,
+      "speed": 30
+    },
+    {
+      "max_hp": 15000,
+      "physical_attack": 3600,
+      "magic_attack": 3600,
+      "physical_defense": 1200,
+      "magic_defense": 1200,
+      "speed": 60
+    }
+  ],
+  "base": {},
+  "A": [
+    {
+      "bindings": {
+        "taunt": {
+          "trigger": "after",
+          "target": {
+            "mode": "self",
+            "count": 1
+          },
+          "effect": {
+            "kind": "taunt",
+            "amount": 2
+          },
+          "skill": "ultimate"
+        },
+        "ward": {
+          "trigger": "after",
+          "target": {
+            "mode": "self",
+            "count": 1
+          },
+          "effect": {
+            "kind": "ward",
+            "amount": 1
+          },
+          "skill": "ultimate"
+        }
+      },
+      "name": "铁壁卫士"
+    },
+    {
+      "bindings": {
+        "ward": {
+          "effect": {
+            "kind": "ward",
+            "amount": 2
+          }
+        },
+        "block_guard": {
+          "trigger": "block",
+          "target": {
+            "mode": "ally_hp",
+            "count": 1,
+            "exclude_self": true
+          },
+          "effect": {
+            "kind": "control_guard",
+            "amount": 1
+          },
+          "limit": {
+            "scope": "round",
+            "count": 1
+          }
+        }
+      },
+      "name": "圣盾守卫"
+    }
+  ],
+  "B": [
+    {
+      "bindings": {
+        "ult_stun": {
+          "trigger": "hit",
+          "target": {
+            "mode": "recipient",
+            "count": 1
+          },
+          "effect": {
+            "kind": "stun",
+            "amount": 1
+          },
+          "skill": "ultimate"
+        }
+      },
+      "name": "镇压卫士"
+    },
+    {
+      "bindings": {
+        "block_stun": {
+          "trigger": "block",
+          "target": {
+            "mode": "attacker",
+            "count": 1
+          },
+          "effect": {
+            "kind": "stun",
+            "amount": 1,
+            "fallback_drain": 15
+          },
+          "limit": {
+            "scope": "round",
+            "count": 1
+          }
+        }
+      },
+      "name": "戒律守卫"
+    }
+  ]
+}

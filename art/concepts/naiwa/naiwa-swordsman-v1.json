@@ -1,0 +1,27 @@
+{
+  "tool": "built-in image_gen",
+  "base_reference": "naiwa-base-v2.png",
+  "style_reference": "naiwa-mage-v1.png",
+  "character_id": "swordsman",
+  "display_name": "剑士",
+  "source": "C:\\Users\\xinhai\\.codex\\generated_images\\01a18ba9-2391-79c0-8614-4be08156ff9f\\exec-3df6217f-b147-4507-ac56-2c937b29312b.png",
+  "appearance_rule": "profession_only; independent_of_inventory_equipment",
+  "approval": "pending_user_review",
+  "runtime_integrated": false,
+  "size": [
+    1254,
+    1254
+  ],
+  "mode": "RGBA",
+  "alpha_extrema": [
+    0,
+    255
+  ],
+  "fully_transparent_pixels": 923817,
+  "alpha_128_bbox": [
+    104,
+    53,
+    1045,
+    1217
+  ]
+}

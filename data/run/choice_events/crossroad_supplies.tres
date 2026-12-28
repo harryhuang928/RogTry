@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="NeutralEventDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/neutral_event_definition.gd" id="1_event"]
+
+[resource]
+script = ExtResource("1_event")
+id = &"crossroad_supplies"
+display_name = "岔路补给"
+description = "一辆损坏的补给车停在岔路旁，守车人允许你取走一份物资。你可以拿些路费留待以后，也可以带走眼前的装备，为下一场战斗做好准备。"
+gold_reward = 0
+choice_kind = &"crossroad_supplies"
+fallback_gold = 12

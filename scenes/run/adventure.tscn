@@ -1,0 +1,255 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/run/adventure.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/ui/run_map_view.gd" id="2"]
+[ext_resource type="Resource" path="res://data/run/first_act.tres" id="3"]
+[ext_resource type="Theme" path="res://data/ui/battle_theme.tres" id="4"]
+
+[sub_resource type="StyleBoxFlat" id="Panel"]
+bg_color = Color(0.045, 0.07, 0.105, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.12, 0.19, 0.26, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_left = 12
+corner_radius_bottom_right = 12
+content_margin_left = 16.0
+content_margin_top = 14.0
+content_margin_right = 16.0
+content_margin_bottom = 14.0
+
+[node name="Adventure" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("4")
+script = ExtResource("1")
+act = ExtResource("3")
+campaign_enabled = true
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.025, 0.038, 0.06, 1)
+
+[node name="MapLayout" type="MarginContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 16
+
+[node name="Layout" type="VBoxContainer" parent="MapLayout"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="MapLayout/Layout"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="MapLayout/Layout/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 27
+text = "ROG TRY   /   旅途"
+
+[node name="PhaseLabel" type="Label" parent="MapLayout/Layout/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.91, 0.75, 0.46, 1)
+text = "选择下一站"
+
+[node name="Toolbar" type="HBoxContainer" parent="MapLayout/Layout"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ChapterLabel" type="Label" parent="MapLayout/Layout/Toolbar"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "试炼之路 · 第一章"
+
+[node name="SeedLabel" type="Label" parent="MapLayout/Layout/Toolbar"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.52, 0.65, 0.74, 1)
+text = "种子"
+
+[node name="SeedInput" type="LineEdit" parent="MapLayout/Layout/Toolbar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(190, 36)
+layout_mode = 2
+max_length = 64
+placeholder_text = "输入种子可复现路线"
+
+[node name="RepeatSeedButton" type="Button" parent="MapLayout/Layout/Toolbar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 36)
+layout_mode = 2
+text = "按此种子开局"
+
+[node name="NewRunButton" type="Button" parent="MapLayout/Layout/Toolbar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(90, 36)
+layout_mode = 2
+text = "开始新局"
+
+[node name="DebugButton" type="Button" parent="MapLayout/Layout/Toolbar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 36)
+layout_mode = 2
+text = "独立战斗调试"
+
+[node name="Body" type="HBoxContainer" parent="MapLayout/Layout"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="RoutePanel" type="PanelContainer" parent="MapLayout/Layout/Body"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("Panel")
+
+[node name="Content" type="VBoxContainer" parent="MapLayout/Layout/Body/RoutePanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="MapHeader" type="HBoxContainer" parent="MapLayout/Layout/Body/RoutePanel/Content"]
+layout_mode = 2
+
+[node name="ProgressLabel" type="Label" parent="MapLayout/Layout/Body/RoutePanel/Content/MapHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "第 00 / 15 层"
+
+[node name="OverviewButton" type="CheckButton" parent="MapLayout/Layout/Body/RoutePanel/Content/MapHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+toggle_mode = true
+button_pressed = true
+text = "全图"
+tooltip_text = "关闭全图可放大路线并滚动查看"
+
+[node name="MapScroll" type="ScrollContainer" parent="MapLayout/Layout/Body/RoutePanel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+follow_focus = true
+
+[node name="MapCanvas" type="Control" parent="MapLayout/Layout/Body/RoutePanel/Content/MapScroll"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(620, 480)
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 1
+script = ExtResource("2")
+
+[node name="Legend" type="Label" parent="MapLayout/Layout/Body/RoutePanel/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.52, 0.67, 0.76, 1)
+text = "战 普通   精 精英   ? 战斗／选择事件／宝箱   箱 金币宝箱"
+
+[node name="RouteHint" type="Label" parent="MapLayout/Layout/Body/RoutePanel/Content"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.45, 0.58, 0.65, 1)
+text = "自下而上前进 · 亮绿色可进入 · 金框为选中 · 所有节点均可点击查看"
+
+[node name="Sidebar" type="VBoxContainer" parent="MapLayout/Layout/Body"]
+custom_minimum_size = Vector2(328, 0)
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="DetailTitle" type="Label" parent="MapLayout/Layout/Body/Sidebar"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "章首"
+
+[node name="DetailText" type="RichTextLabel" parent="MapLayout/Layout/Body/Sidebar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(328, 100)
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = true
+text = "点击地图节点查看信息。"
+
+[node name="EnterButton" type="Button" parent="MapLayout/Layout/Body/Sidebar"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+text = "确认进入 · 路线锁定"
+
+[node name="RoomPanel" type="PanelContainer" parent="MapLayout/Layout/Body/Sidebar"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_styles/panel = SubResource("Panel")
+
+[node name="Content" type="VBoxContainer" parent="MapLayout/Layout/Body/Sidebar/RoomPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="RoomTitle" type="Label" parent="MapLayout/Layout/Body/Sidebar/RoomPanel/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.75, 0.46, 1)
+text = "当前房间"
+autowrap_mode = 2
+
+[node name="RoomText" type="RichTextLabel" parent="MapLayout/Layout/Body/Sidebar/RoomPanel/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 150)
+layout_mode = 2
+text = "点击继续。"
+
+[node name="ContinueButton" type="Button" parent="MapLayout/Layout/Body/Sidebar/RoomPanel/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "继续"
+
+[node name="Diagnostics" type="Label" parent="MapLayout/Layout"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.45, 0.58, 0.67, 1)
+text = "整图随机类型统计"
+mouse_filter = 1
+
+[node name="BattleHost" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="DebugBackButton" type="Button" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -210.0
+offset_top = 8.0
+offset_right = -24.0
+offset_bottom = 46.0
+text = "退出调试 · 返回旅途"

@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="CharacterDefinition" format=3 uid="uid://drbw3wyyx3ofr"]
+
+[ext_resource type="Script" uid="uid://bw4vpnmk3tucl" path="res://scripts/units/character_definition.gd" id="1_definition"]
+[ext_resource type="Script" uid="uid://dtatotftrx0yh" path="res://scripts/skills/entry_effect_definition.gd" id="2_2rc7o"]
+[ext_resource type="Script" uid="uid://c4na6elu2vgye" path="res://scripts/units/unit_stats.gd" id="2_stats"]
+[ext_resource type="Script" uid="uid://c2u6326aac7nb" path="res://scripts/units/unit_resource_profile.gd" id="3_profile"]
+
+[sub_resource type="Resource" id="Stats_guard"]
+script = ExtResource("2_stats")
+max_hp = 120000
+physical_attack = 12000
+magic_attack = 5000
+physical_defense = 8000
+magic_defense = 6000
+speed = 900
+critical_rate = 0.1
+anti_critical_rate = 0.1
+break_rate = 0.05
+block_rate = 0.3
+hit_rate = 1.1
+evasion_rate = 0.05
+
+[sub_resource type="Resource" id="Profile_guard"]
+script = ExtResource("3_profile")
+
+[resource]
+script = ExtResource("1_definition")
+definition_id = &"sample_guard"
+display_name = "守卫（数值样例）"
+description = "用于验证三层数值隔离的角色，非最终平衡数值。"
+tags = Array[StringName]([&"defender"])
+base_stats = SubResource("Stats_guard")
+resource_profile = SubResource("Profile_guard")

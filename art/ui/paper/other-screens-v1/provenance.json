@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-25",
+  "generator": "built-in image_gen",
+  "style_reference": "../../approved-paper-ui/components-v1.png",
+  "style_prompt": "../../approved-paper-ui/prompts.md",
+  "sources": {
+    "source-map.png": "C:/Users/xinhai/.codex/generated_images/01a18ba9-2391-79c0-8614-4be08156ff9f/exec-cacd46d8-6b59-4599-b021-ec2a6810c6d0.png",
+    "source-panels.png": "C:/Users/xinhai/.codex/generated_images/01a18ba9-2391-79c0-8614-4be08156ff9f/exec-c1032816-85c3-46c4-a164-cab5b1108938.png"
+  },
+  "normalization": "Godot Image measured ellipse/rounded rectangle alpha masking and Lanczos scaling; exact geometry in slices.json. Original generated files retained unmodified.",
+  "validation": "15 transparent PNGs passed alpha/size checks; 7 StyleBoxTextures loaded and rendered; D3D12 1280x960 preview, 48/64px map badges visually inspected.",
+  "status": "integrated into adventure map, shop, equipment, relic, event and reward/detail views; user playtest pending",
+  "integration_validation": "Godot 4.7.2 D3D12 at 1280x720 and 1920x1080; native control input 114 checks; map interaction 63; chapter event UI 84; formation UI 50; adventure 602. All final runs passed."
+}

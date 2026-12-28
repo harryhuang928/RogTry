@@ -1,0 +1,173 @@
+{
+  "growth": [
+    {
+      "max_hp": 5000,
+      "physical_attack": 1500,
+      "magic_attack": 1500,
+      "physical_defense": 300,
+      "magic_defense": 300,
+      "speed": 50
+    },
+    {
+      "max_hp": 12000,
+      "physical_attack": 3600,
+      "magic_attack": 3600,
+      "physical_defense": 800,
+      "magic_defense": 800,
+      "speed": 100
+    }
+  ],
+  "base": {
+    "skills": {
+      "basic": {
+        "multiplier": 0.5,
+        "scaling": 2,
+        "target": {
+          "mode": "enemy",
+          "count": 1
+        }
+      },
+      "ultimate": {
+        "damage": false,
+        "extra": 0,
+        "keyword_support": true,
+        "target": {
+          "mode": "ally_hp",
+          "count": 2
+        }
+      }
+    },
+    "bindings": {
+      "entry_guard": {
+        "trigger": "entry",
+        "target": {
+          "mode": "ally_max_hp",
+          "count": 1
+        },
+        "effect": {
+          "kind": "control_guard",
+          "amount": 1
+        }
+      },
+      "cleanse": {
+        "trigger": "after",
+        "target": {
+          "mode": "ally_hp",
+          "count": 2
+        },
+        "effect": {
+          "kind": "cleanse",
+          "amount": 1
+        },
+        "skill": "ultimate",
+        "group": "patients"
+      },
+      "heal": {
+        "trigger": "after",
+        "target": {
+          "mode": "ally_hp",
+          "count": 2
+        },
+        "effect": {
+          "kind": "heal",
+          "amount": 2000,
+          "magic": 0.6
+        },
+        "skill": "ultimate",
+        "group": "patients"
+      }
+    }
+  },
+  "A": [
+    {
+      "bindings": {
+        "morale": {
+          "trigger": "after",
+          "target": {
+            "mode": "ally_hp",
+            "count": 2
+          },
+          "effect": {
+            "kind": "morale",
+            "amount": 15
+          },
+          "skill": "ultimate",
+          "group": "patients"
+        }
+      },
+      "name": "振奋药师"
+    },
+    {
+      "bindings": {
+        "morale": {
+          "effect": {
+            "kind": "morale",
+            "amount": 25
+          }
+        },
+        "power": {
+          "trigger": "after",
+          "target": {
+            "mode": "ally_hp",
+            "count": 2
+          },
+          "effect": {
+            "kind": "power_buff",
+            "amount": 0.1
+          },
+          "skill": "ultimate",
+          "group": "patients"
+        }
+      },
+      "name": "灵感调剂师"
+    }
+  ],
+  "B": [
+    {
+      "bindings": {
+        "cleanse": {
+          "effect": {
+            "kind": "cleanse",
+            "amount": 1,
+            "healing": true
+          }
+        },
+        "ward": {
+          "trigger": "after",
+          "target": {
+            "mode": "ally_hp",
+            "count": 2
+          },
+          "effect": {
+            "kind": "ward",
+            "amount": 1,
+            "max_targets": 1
+          },
+          "skill": "ultimate",
+          "group": "patients"
+        }
+      },
+      "name": "净化药师"
+    },
+    {
+      "bindings": {
+        "cleanse": {
+          "effect": {
+            "kind": "cleanse",
+            "amount": 1,
+            "healing": true,
+            "control": true
+          }
+        },
+        "ward": {
+          "effect": {
+            "kind": "ward",
+            "amount": 1,
+            "max_targets": 2
+          }
+        }
+      },
+      "name": "圣露医师"
+    }
+  ]
+}

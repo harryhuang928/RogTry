@@ -1,0 +1,437 @@
+{
+  "status": "complete_pending_user_review",
+  "scope": "17 base roster entries; existing mage retained, remaining 16 requested",
+  "base": "naiwa-base-v2.png",
+  "jobs": [
+    {
+      "id": "guard",
+      "name": "守卫",
+      "brief": "Sturdy defensive guard: rounded brushed-steel open-face helmet with a simple blue center ridge, broad steel shoulder plates, dark slate-blue short padded guard coat tailored around the belly. Hold ONE compact broad kite shield beside the body, embossed with a simple geometric square motif, no text. Other hand relaxed. Heavy protective silhouette, face fully visible, feet uncovered. No sword, no crown.",
+      "status": "generated_checked",
+      "image": "naiwa-guard-v1.png",
+      "prompt_file": "naiwa-guard-v1-prompt.txt",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ],
+        "fully_transparent_pixels": 918153,
+        "alpha_128_bbox": [
+          206,
+          40,
+          1052,
+          1223
+        ]
+      }
+    },
+    {
+      "id": "swordsman",
+      "name": "剑士",
+      "brief": "Agile swordsman: russet-brown fitted-to-pear leather short vest with modest copper edging, one small shoulder guard, muted crimson short scarf and simple narrow headband. Hold ONE straight sword angled gently downward beside the body, blade fully visible. Open vest shows cream belly. No shield, no heavy helmet, no long cloak. Keep original stout body, agility conveyed only by costume.",
+      "status": "generated_checked",
+      "image": "naiwa-swordsman-v1.png",
+      "prompt_file": "naiwa-swordsman-v1-prompt.txt",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ],
+        "fully_transparent_pixels": 923817,
+        "alpha_128_bbox": [
+          104,
+          53,
+          1045,
+          1217
+        ]
+      }
+    },
+    {
+      "id": "hero",
+      "name": "勇者",
+      "brief": "Classic heroic adventurer: ivory and warm-gold rounded shoulder armor and short open-front cuirass panels tailored around the pear-shaped belly, clean deep-red short cape behind shoulders, simple golden brow band with one small diamond emblem (not an ornate king crown). Hold a broad handsome silver sword with a warm-gold crossguard upright beside the body. Free hand rests on hip. Confident gentle closed smile, no added muscles. No shield.",
+      "status": "generated_checked",
+      "image": "naiwa-hero-v1.png",
+      "prompt_file": "naiwa-hero-v1-prompt.txt",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ],
+        "fully_transparent_pixels": 840957,
+        "alpha_128_bbox": [
+          106,
+          70,
+          1142,
+          1203
+        ]
+      }
+    },
+    {
+      "id": "standardbearer",
+      "name": "战旗手",
+      "brief": "Battle standard bearer: brick-red military short tabard and shoulder mantle with restrained brass edging, small open-face brass cap, cream belly visible through split front. Hold ONE upright compact battle flag on a wooden pole, burgundy cloth with a simple warm-gold sun-and-chevron emblem, no writing. Flag offset beside/above body, face unobstructed, full flag and pole fit with generous margins. No weapons besides flagpole.",
+      "status": "generated_checked",
+      "image": "naiwa-standardbearer-v1.png",
+      "prompt_file": "naiwa-standardbearer-v1-prompt.txt",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ],
+        "fully_transparent_pixels": 908041,
+        "alpha_128_bbox": [
+          56,
+          32,
+          1010,
+          1227
+        ]
+      }
+    },
+    {
+      "id": "ranger",
+      "name": "游侠",
+      "brief": "Forest ranger: muted forest-green hood pulled back enough to reveal the entire face and both eyes, short split green cloak, simple brown leather bracers and vest, small quiver behind one shoulder. Hold ONE modest curved wooden bow vertically beside the body, undrawn, clean single bowstring, no loose arrow. Expose cream belly and original feet; compact woodland silhouette, no pointed wizard hat.",
+      "status": "generated_checked",
+      "image": "naiwa-ranger-v1.png",
+      "prompt_file": "naiwa-ranger-v1-prompt.txt",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ],
+        "fully_transparent_pixels": 896532,
+        "alpha_128_bbox": [
+          204,
+          53,
+          1001,
+          1222
+        ]
+      }
+    },
+    {
+      "id": "musician",
+      "name": "乐师",
+      "brief": "Traveling bard: teal soft beret with one short amber feather, teal and warm-cream short musician jacket with discreet brass trim, coral neck scarf. Cradle ONE small wooden lute diagonally at lower torso with clearly readable rounded soundboard, hands naturally on neck and strings; leave much of the cream belly visible around it. Cheerful closed-mouth smile. No staff, no magical effects.",
+      "status": "generated_checked",
+      "image": "naiwa-musician-v1.png",
+      "prompt_file": "naiwa-musician-v1-prompt.txt",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ],
+        "fully_transparent_pixels": 990851,
+        "alpha_128_bbox": [
+          266,
+          31,
+          984,
+          1219
+        ]
+      }
+    },
+    {
+      "id": "amy",
+      "name": "艾米",
+      "brief": "Amy, basic spirit-medium profession: soft pale-lavender and ivory open-front ritual mantle with restrained silver edging, small silver crescent forehead ornament on a thin band (no hair). One modest necklace with three lavender beads. Hold ONE short silver ritual bell staff with two small hanging bells at its crescent-shaped top beside the body. Calm gentle expression, cream belly clearly visible, no summoned creatures, no ghost doubles, no transformed spirit form.",
+      "status": "generated_checked",
+      "image": "naiwa-amy-v1.png",
+      "prompt_file": "naiwa-amy-v1-prompt.txt",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ],
+        "fully_transparent_pixels": 909516,
+        "alpha_128_bbox": [
+          151,
+          76,
+          1051,
+          1218
+        ]
+      }
+    },
+    {
+      "id": "rain",
+      "name": "雷恩",
+      "brief": "Rain, basic martial spirit-medium profession: storm-blue short battle mantle, compact brushed-steel shoulder armor with muted ochre accents, simple low open-face brow guard. Hold ONE short-shaft broad-bladed glaive upright at the side, with a small blue cloth knot. Martial breaker silhouette distinct from a standard spearman; no elaborate crown, no lightning effects, no summoned spirit. Original broad pear body and cream belly remain evident.",
+      "status": "generated_checked",
+      "image": "naiwa-rain-v1.png",
+      "prompt_file": "naiwa-rain-v1-prompt.txt",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ],
+        "fully_transparent_pixels": 835438,
+        "alpha_128_bbox": [
+          131,
+          24,
+          1069,
+          1220
+        ]
+      }
+    },
+    {
+      "id": "zhuli",
+      "name": "烛黎",
+      "brief": "Zhuli, basic sealing spirit-medium profession: deep plum and muted brick-red ceremonial split-front robe with small antique-bronze trim, a flat modest ritual cap that leaves both eyes unobstructed. Hold ONE small antique-bronze hanging lantern by its handle beside the hip, a warm pale candle visible inside but no fog or aura. Two short ivory charm ribbons on belt with simple abstract geometric marks, no legible writing. Calm closed smile, no transformed spirit form.",
+      "status": "generated_checked",
+      "image": "naiwa-zhuli-v1.png",
+      "prompt_file": "naiwa-zhuli-v1-prompt.txt",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ],
+        "fully_transparent_pixels": 902403,
+        "alpha_128_bbox": [
+          189,
+          42,
+          1039,
+          1223
+        ]
+      }
+    },
+    {
+      "id": "serin",
+      "name": "瑟琳",
+      "brief": "Serin, basic protective spirit-medium profession: midnight-blue and ivory short open-front mantle, restrained gold edging, a delicate low star circlet (one small five-point star, not tall royal crown). Hold ONE slim staff with a small five-point silver star surrounding a pale blue stone beside body. A short navy cape and simple star-shaped clasp. Keep cream belly and face visible, no oversized cosmic effects, no summoned doubles, no transformed spirit form.",
+      "status": "generated_checked",
+      "image": "naiwa-serin-v1.png",
+      "prompt_file": "naiwa-serin-v1-prompt.txt",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ],
+        "fully_transparent_pixels": 930896,
+        "alpha_128_bbox": [
+          190,
+          73,
+          1071,
+          1207
+        ]
+      }
+    },
+    {
+      "id": "spearman",
+      "name": "枪兵",
+      "brief": "Spearman profession: olive-green short padded tunic with bronze shoulder guards, simple round bronze open-face helmet with a short dark-red plume. Hold ONE long straight wooden spear upright at the side, modest leaf-shaped steel spearhead and small dark-red tassel. Whole spear fits inside image with margins. Original cream belly visible through open/split tunic front. No shield, no additional weapon, no gun.",
+      "status": "generated_checked",
+      "image": "naiwa-spearman-v1.png",
+      "prompt_file": "naiwa-spearman-v1-prompt.txt",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ],
+        "fully_transparent_pixels": 971196,
+        "alpha_128_bbox": [
+          228,
+          23,
+          981,
+          1228
+        ]
+      }
+    },
+    {
+      "id": "warlock",
+      "name": "咒术师",
+      "brief": "Curse caster profession: charcoal and muted burgundy open-front hooded ritual robe, hood frames face without hiding either eye, dull-silver clasps and a few simple purple triangular symbols. Hold ONE open small dark leather grimoire beside the lower belly in both hands, abstract non-readable strokes on pages, single muted amethyst clasp. Calm knowing closed smile, no pointed wizard hat, no skulls, no smoke, no violent or grotesque elements. Cream belly remains readable.",
+      "status": "generated_checked",
+      "image": "naiwa-warlock-v1.png",
+      "prompt_file": "naiwa-warlock-v1-prompt.txt",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ],
+        "fully_transparent_pixels": 939168,
+        "alpha_128_bbox": [
+          229,
+          44,
+          994,
+          1222
+        ]
+      }
+    },
+    {
+      "id": "apothecary",
+      "name": "药师",
+      "brief": "Apothecary profession: sage-green short overcoat, warm ivory apron shaped over the original round belly, rolled sleeves, small cream cloth cap. Belt carries only two small stoppered amber/green glass bottles. Hold ONE small ceramic mortar and wooden pestle naturally at waist height. Simple embroidered leaf emblem instead of text. Friendly closed smile, no modern hospital equipment or red-cross logo, no magic effects; show original dark hands and feet.",
+      "status": "generated_checked",
+      "image": "naiwa-apothecary-v1.png",
+      "prompt_file": "naiwa-apothecary-v1-prompt.txt",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ],
+        "fully_transparent_pixels": 982526,
+        "alpha_128_bbox": [
+          249,
+          32,
+          990,
+          1224
+        ]
+      }
+    },
+    {
+      "id": "warder",
+      "name": "结界师",
+      "brief": "Barrier specialist profession: muted turquoise and ivory short architectural-looking ritual jacket with broad squared sleeve edges, restrained copper geometric trim, low flat turquoise headband with one copper square clasp. Hold ONE compact copper circular ward disc with an inset square and pale turquoise center vertically beside the torso; other hand gently open. No translucent giant shield effects, no spear, no pointed hat. Clear geometry-based silhouette, visible cream belly and face.",
+      "status": "generated_checked",
+      "image": "naiwa-warder-v1.png",
+      "prompt_file": "naiwa-warder-v1-prompt.txt",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ],
+        "fully_transparent_pixels": 884365,
+        "alpha_128_bbox": [
+          166,
+          58,
+          1076,
+          1213
+        ]
+      }
+    },
+    {
+      "id": "silencer",
+      "name": "缄言使",
+      "brief": "Silencing caster profession: slate-gray and desaturated violet short hooded mantle, collar below the mouth, open face and both eyes entirely visible. Narrow ivory trim and a small simple sealed-circle clasp. Hold ONE closed rolled scroll tied with a muted violet cord and a round wax seal at the side; other index finger raised modestly near chest, not covering mouth. Quiet composed closed smile. No gag, no mask, no giant staff, no magical smoke. Original cream belly exposed through split front.",
+      "status": "generated_checked",
+      "image": "naiwa-silencer-v1.png",
+      "prompt_file": "naiwa-silencer-v1-prompt.txt",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ],
+        "fully_transparent_pixels": 935330,
+        "alpha_128_bbox": [
+          220,
+          45,
+          992,
+          1220
+        ]
+      }
+    },
+    {
+      "id": "escort",
+      "name": "护航员",
+      "brief": "Protective escort profession: warm ochre short expedition coat with cream facing and modest slate-blue padded shoulder pieces, practical broad collar, simple cap with a small compass-shaped brass emblem. Hold ONE short wooden signal baton with a rounded brass top beside body, other hand open in a reassuring protective gesture. Small rolled cloth pouch on hip, no backpack bulk. Friendly calm closed smile. Distinct support guide silhouette, no sailor suit, no giant shield, no weapon arsenal. Cream belly partly visible through open coat.",
+      "status": "generated_checked",
+      "image": "naiwa-escort-v1.png",
+      "prompt_file": "naiwa-escort-v1-prompt.txt",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ],
+        "fully_transparent_pixels": 805146,
+        "alpha_128_bbox": [
+          115,
+          20,
+          1099,
+          1233
+        ]
+      }
+    }
+  ],
+  "resumed_date": "2026-12-23",
+  "previous_blocker": "2026-12-22 image generation usage limit; subsequent automatic approval review could not complete due to usage limit. Existing 9 images were saved, pending-state write was not executed.",
+  "completed_date": "2026-12-23",
+  "gallery": "index.html",
+  "total_with_existing_mage": 17,
+  "runtime_integrated": false,
+  "validation": "All 17 images are 1254x1254 RGBA with transparent and opaque pixels; generation outputs visually reviewed. Raw concepts retained; no in-engine or scaled-size acceptance.",
+  "approved_portrait_variants": {
+    "swordsman": "naiwa-swordsman-v2-portrait-trial.png",
+    "standardbearer": "naiwa-standardbearer-v2-portrait-trial.png",
+    "serin": "naiwa-serin-v2-portrait-trial.png",
+    "silencer": "naiwa-silencer-v3-portrait-trial.png"
+  },
+  "latest_pending_review_manifest": "identity-refinements-20261223.json"
+}

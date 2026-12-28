@@ -1,0 +1,27 @@
+{
+  "tool": "built-in image_gen",
+  "base_reference": "naiwa-base-v2.png",
+  "style_reference": "naiwa-mage-v1.png",
+  "character_id": "guard",
+  "display_name": "守卫",
+  "source": "C:\\Users\\xinhai\\.codex\\generated_images\\01a18ba9-2391-79c0-8614-4be08156ff9f\\exec-db26a393-d2a9-49aa-83e8-9776431ea918.png",
+  "appearance_rule": "profession_only; independent_of_inventory_equipment",
+  "approval": "pending_user_review",
+  "runtime_integrated": false,
+  "size": [
+    1254,
+    1254
+  ],
+  "mode": "RGBA",
+  "alpha_extrema": [
+    0,
+    255
+  ],
+  "fully_transparent_pixels": 918153,
+  "alpha_128_bbox": [
+    206,
+    40,
+    1052,
+    1223
+  ]
+}

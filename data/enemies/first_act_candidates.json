@@ -1,0 +1,29 @@
+{
+  "version": "n1-20261201-v1",
+  "calibration": "2026-11-25 attack x3, speed /10 already authored; chapter scaling remains external",
+  "escort_stats": {"hp": 40000, "physical": 3000, "magic": 3000, "defense": 1000, "speed": 300},
+  "archer_stats": {"hp": 20000, "physical": 9000, "magic": 1500, "defense": 500, "speed": 500},
+  "candidates": [
+    {
+      "id": "heavy_patrol", "name": "重斩巡队", "category": "damage", "row_min": 6, "row_max": 10,
+      "kind": "monster", "slots": [2, 5, 6], "roles": ["escort", "mechanism", "archer"],
+      "stats": {"hp": 32000, "physical": 12000, "magic": 1500, "defense": 800, "speed": 550},
+      "threat": "重斩手大招造成150%物攻的单体伤害；没有入场增攻或额外控制。",
+      "counterplay": ["让守卫承担重斩手所在横排的正面伤害", "集火重斩手，或使用烛黎打断其出手", "防护装备提高承伤余量；不要求必须取得晋升角色"]
+    },
+    {
+      "id": "healing_patrol", "name": "回生护送队", "category": "heal", "row_min": 8, "row_max": 12,
+      "kind": "monster", "slots": [2, 5, 6], "roles": ["escort", "mechanism", "archer"],
+      "stats": {"hp": 32000, "physical": 1500, "magic": 9000, "defense": 800, "speed": 550},
+      "threat": "祭司大招治疗生命比例最低的两名友方，每人恢复100%魔攻；不能复活。",
+      "counterplay": ["集中攻击同一目标，减少祭司利用双目标治疗的机会", "烛黎控制祭司可阻止本次治疗", "已有禁疗路线可压制普通治疗，但不是本候选的唯一答案"]
+    },
+    {
+      "id": "ward_patrol", "name": "帷幕护送队", "category": "ward", "row_min": 10, "row_max": 15,
+      "kind": "monster", "slots": [2, 5, 6], "roles": ["escort", "mechanism", "archer"],
+      "stats": {"hp": 32000, "physical": 1500, "magic": 7500, "defense": 800, "speed": 550},
+      "threat": "守望者大招补充全阵共享的1次攻击免疫，最多3次，至下一大回合结束；没有入场免疫。",
+      "counterplay": ["用较低伤害的攻击先消耗共享次数，再让主输出行动", "游侠、乐师或艾米的额外行动能继续消耗免疫", "控制或提前击倒守望者可阻止补盾；一次群攻仍只消耗一次共御"]
+    }
+  ]
+}

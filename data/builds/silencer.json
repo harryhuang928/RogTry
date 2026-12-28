@@ -1,0 +1,125 @@
+{
+  "growth": [
+    {
+      "max_hp": 4000,
+      "physical_attack": 0,
+      "magic_attack": 3000,
+      "physical_defense": 200,
+      "magic_defense": 200,
+      "speed": 50
+    },
+    {
+      "max_hp": 10000,
+      "physical_attack": 0,
+      "magic_attack": 7500,
+      "physical_defense": 500,
+      "magic_defense": 500,
+      "speed": 100
+    }
+  ],
+  "base": {
+    "skills": {
+      "basic": {
+        "id": "silencer_basic",
+        "name": "静音弹",
+        "multiplier": 0.5,
+        "scaling": 2,
+        "target": {
+          "mode": "enemy",
+          "count": 1
+        }
+      },
+      "ultimate": {
+        "id": "silencer_ultimate",
+        "name": "缄言裁令",
+        "multiplier": 0.85,
+        "scaling": 2,
+        "target": {
+          "mode": "enemy_morale",
+          "count": 1
+        },
+        "description": "对气势最高的1名敌人造成85%魔攻伤害，命中且未被攻击免疫时尝试封技，至下一大回合结束。受嘲讽与控制保护影响；封技仍允许普攻。"
+      }
+    },
+    "bindings": {
+      "silence": {
+        "trigger": "hit",
+        "target": {
+          "mode": "recipient",
+          "count": 1
+        },
+        "effect": {
+          "kind": "ultimate_seal",
+          "rounds": 1
+        },
+        "skill": "ultimate"
+      }
+    }
+  },
+  "A": [
+    {
+      "name": "禁咒使",
+      "skills": {
+        "ultimate": {
+          "multiplier": 0.65,
+          "target": {
+            "mode": "enemy_morale",
+            "count": 2
+          },
+          "description": "对气势最高的2名敌人各造成65%魔攻伤害，分别命中且未被攻击免疫时尝试封技，至下一大回合结束。受嘲讽与控制保护影响。"
+        }
+      }
+    },
+    {
+      "name": "禁咒裁判",
+      "skills": {
+        "ultimate": {
+          "multiplier": 0.8,
+          "description": "对气势最高的2名敌人各造成80%魔攻伤害，分别命中且未被攻击免疫时尝试封技，至下一大回合结束。受嘲讽与控制保护影响。"
+        }
+      }
+    }
+  ],
+  "B": [
+    {
+      "name": "摄念使",
+      "skills": {
+        "ultimate": {
+          "multiplier": 0.9,
+          "description": "对气势最高的1名敌人造成90%魔攻伤害，命中且未被攻击免疫时尝试封技并削减15气势。控制保护可抵消封技，不抵消削气；受嘲讽影响。"
+        }
+      },
+      "bindings": {
+        "drain": {
+          "trigger": "hit",
+          "target": {
+            "mode": "recipient",
+            "count": 1
+          },
+          "effect": {
+            "kind": "drain",
+            "amount": 15
+          },
+          "skill": "ultimate"
+        }
+      }
+    },
+    {
+      "name": "寂心监守",
+      "skills": {
+        "ultimate": {
+          "multiplier": 1.05,
+          "description": "对气势最高的1名敌人造成105%魔攻伤害，命中且未被攻击免疫时尝试封技并削减25气势。控制保护可抵消封技，不抵消削气；受嘲讽影响。"
+        }
+      },
+      "bindings": {
+        "drain": {
+          "effect": {
+            "kind": "drain",
+            "amount": 25
+          }
+        }
+      }
+    }
+  ]
+}

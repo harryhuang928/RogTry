@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="AttackSkillDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/skills/attack_skill_definition.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+skill_id = &"ranger_extra_action"
+display_name = "疾行"
+description = "不造成伤害；出手后，自身额外出手一次。"
+multiplier = 0.0
+deals_damage = false
+extra_action_target = 1

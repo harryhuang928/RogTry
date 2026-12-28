@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EntryEffectDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/skills/entry_effect_definition.gd" id="1_effect"]
+
+[resource]
+script = ExtResource("1_effect")
+effect_id = &"hero_team_vitality"
+display_name = "英雄之志"
+description = "进入战斗后，我方全体最大生命值+10000，包含自身；完成入场加成后按新上限满血开战。"
+kind = 1
+amount = 10000.0

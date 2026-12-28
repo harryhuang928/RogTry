@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="AttackSkillDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/skills/attack_skill_definition.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+skill_id = &"musician_extra_action"
+display_name = "激奏"
+description = "不造成伤害；使同排紧邻前一格的存活友方额外出手一次，前一格无人时不触发。"
+multiplier = 0.0
+deals_damage = false
+extra_action_target = 2

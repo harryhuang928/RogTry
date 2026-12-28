@@ -1,0 +1,177 @@
+{
+  "growth": [
+    {
+      "max_hp": 6000,
+      "physical_attack": 1500,
+      "magic_attack": 1500,
+      "physical_defense": 500,
+      "magic_defense": 500,
+      "speed": 30
+    },
+    {
+      "max_hp": 15000,
+      "physical_attack": 3600,
+      "magic_attack": 3600,
+      "physical_defense": 1200,
+      "magic_defense": 1200,
+      "speed": 60
+    }
+  ],
+  "base": {
+    "skills": {
+      "basic": {
+        "multiplier": 0.5,
+        "scaling": 2,
+        "target": {
+          "mode": "enemy",
+          "count": 1
+        }
+      },
+      "ultimate": {
+        "damage": false,
+        "extra": 0,
+        "keyword_support": true,
+        "target": {
+          "mode": "ally_hp",
+          "count": 2
+        }
+      }
+    },
+    "bindings": {
+      "echo": {
+        "trigger": "immune",
+        "target": {
+          "mode": "self",
+          "count": 1
+        },
+        "effect": {
+          "kind": "heal",
+          "amount": 0,
+          "hp": 0.1
+        },
+        "limit": {
+          "scope": "round",
+          "count": 1
+        }
+      },
+      "ward": {
+        "trigger": "after",
+        "target": {
+          "mode": "ally_hp",
+          "count": 2
+        },
+        "effect": {
+          "kind": "ward",
+          "amount": 1
+        },
+        "skill": "ultimate",
+        "group": "wards"
+      }
+    }
+  },
+  "A": [
+    {
+      "skills": {
+        "ultimate": {
+          "damage": false,
+          "extra": 0,
+          "keyword_support": true,
+          "target": {
+            "mode": "ally_hp",
+            "count": 1
+          }
+        }
+      },
+      "bindings": {
+        "ward": {
+          "target": {
+            "mode": "ally_hp",
+            "count": 1
+          }
+        },
+        "stun": {
+          "trigger": "after",
+          "target": {
+            "mode": "enemy_morale",
+            "count": 1
+          },
+          "effect": {
+            "kind": "stun",
+            "amount": 1
+          },
+          "skill": "ultimate"
+        }
+      },
+      "name": "缚阵师"
+    },
+    {
+      "skills": {
+        "ultimate": {
+          "damage": false,
+          "extra": 0,
+          "keyword_support": true,
+          "target": {
+            "mode": "ally_hp",
+            "count": 2
+          }
+        }
+      },
+      "bindings": {
+        "ward": {
+          "target": {
+            "mode": "ally_hp",
+            "count": 2
+          }
+        },
+        "stun": {
+          "target": {
+            "mode": "enemy_morale",
+            "count": 1,
+            "uncontrolled_first": true
+          }
+        }
+      },
+      "name": "镇界法师"
+    }
+  ],
+  "B": [
+    {
+      "bindings": {
+        "guard": {
+          "trigger": "after",
+          "target": {
+            "mode": "ally_hp",
+            "count": 2
+          },
+          "effect": {
+            "kind": "control_guard",
+            "amount": 1
+          },
+          "skill": "ultimate",
+          "group": "wards"
+        }
+      },
+      "name": "护阵师"
+    },
+    {
+      "bindings": {
+        "ward_reward": {
+          "trigger": "owned_immune",
+          "target": {
+            "mode": "recipient",
+            "count": 1
+          },
+          "effect": {
+            "kind": "damage_buff",
+            "amount": 0.2
+          },
+          "limit": {
+            "scope": "round",
+            "count": 2
+          }
+        }
+      },
+      "name": "恒星结界师"
+    }
+  ]
+}

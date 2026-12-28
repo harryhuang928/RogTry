@@ -1,0 +1,134 @@
+{
+  "note": "Manual source-pixel viewports for collarbone-up visual review, not exported avatar assets. Provisional 48/64/96 pixel review sizes, not confirmed runtime requirements.",
+  "viewports": {
+    "guard": [
+      350,
+      20,
+      560,
+      380
+    ],
+    "swordsman": [
+      390,
+      35,
+      650,
+      350
+    ],
+    "mage": [
+      300,
+      0,
+      650,
+      450
+    ],
+    "hero": [
+      350,
+      40,
+      600,
+      360
+    ],
+    "standardbearer": [
+      470,
+      80,
+      510,
+      380
+    ],
+    "ranger": [
+      310,
+      20,
+      650,
+      410
+    ],
+    "musician": [
+      340,
+      0,
+      650,
+      400
+    ],
+    "amy": [
+      350,
+      30,
+      590,
+      360
+    ],
+    "rain": [
+      350,
+      40,
+      610,
+      360
+    ],
+    "zhuli": [
+      330,
+      40,
+      640,
+      360
+    ],
+    "serin": [
+      370,
+      40,
+      500,
+      340
+    ],
+    "spearman": [
+      360,
+      0,
+      620,
+      470
+    ],
+    "warlock": [
+      230,
+      20,
+      750,
+      425
+    ],
+    "apothecary": [
+      300,
+      0,
+      650,
+      430
+    ],
+    "warder": [
+      340,
+      20,
+      620,
+      390
+    ],
+    "silencer": [
+      350,
+      20,
+      540,
+      370
+    ],
+    "escort": [
+      270,
+      0,
+      710,
+      430
+    ]
+  },
+  "paired_trial_viewports": {
+    "swordsman": [
+      390,
+      35,
+      650,
+      350
+    ],
+    "standardbearer": [
+      470,
+      80,
+      510,
+      380
+    ],
+    "silencer": [
+      350,
+      20,
+      540,
+      370
+    ],
+    "serin": [
+      370,
+      40,
+      500,
+      340
+    ]
+  },
+  "clipping": "Explicit SVG source rectangle clip prevents letterbox margins exposing torso/handheld props."
+}

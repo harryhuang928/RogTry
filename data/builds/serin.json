@@ -1,0 +1,227 @@
+{
+  "growth": [
+    {
+      "max_hp": 6000,
+      "physical_attack": 1500,
+      "magic_attack": 1500,
+      "physical_defense": 500,
+      "magic_defense": 500,
+      "speed": 30
+    },
+    {
+      "max_hp": 15000,
+      "physical_attack": 3600,
+      "magic_attack": 3600,
+      "physical_defense": 1200,
+      "magic_defense": 1200,
+      "speed": 60
+    }
+  ],
+  "base": {
+    "soul": "immunity",
+    "skills": {
+      "basic": {
+        "multiplier": 0.5,
+        "scaling": 2,
+        "target": {
+          "mode": "enemy",
+          "count": 1
+        }
+      },
+      "ultimate": {
+        "multiplier": 0.8,
+        "scaling": 2,
+        "target": {
+          "mode": "enemy",
+          "count": 1
+        }
+      },
+      "spirit_basic": {
+        "multiplier": 0.8,
+        "scaling": 2,
+        "target": {
+          "mode": "enemy",
+          "count": 1
+        }
+      },
+      "spirit_ultimate": {
+        "multiplier": 1,
+        "scaling": 2,
+        "target": {
+          "mode": "enemy",
+          "count": 1
+        }
+      }
+    },
+    "bindings": {
+      "entry_ward": {
+        "trigger": "entry",
+        "target": {
+          "mode": "ally",
+          "count": 0
+        },
+        "effect": {
+          "kind": "shared_ward",
+          "amount": 1
+        }
+      },
+      "spirit_ward": {
+        "trigger": "spirit",
+        "target": {
+          "mode": "ally",
+          "count": 0
+        },
+        "effect": {
+          "kind": "shared_ward",
+          "amount": 1
+        }
+      },
+      "normal_ward": {
+        "trigger": "after",
+        "target": {
+          "mode": "ally",
+          "count": 0
+        },
+        "effect": {
+          "kind": "shared_ward",
+          "amount": 1
+        },
+        "skill": "ultimate",
+        "form": "normal"
+      },
+      "spirit_ult_ward": {
+        "trigger": "after",
+        "target": {
+          "mode": "ally",
+          "count": 0
+        },
+        "effect": {
+          "kind": "shared_ward",
+          "amount": 2
+        },
+        "skill": "ultimate",
+        "form": "spirit"
+      },
+      "normal_taunt": {
+        "trigger": "after",
+        "target": {
+          "mode": "self",
+          "count": 1
+        },
+        "effect": {
+          "kind": "taunt",
+          "amount": 2
+        },
+        "skill": "ultimate",
+        "form": "normal"
+      },
+      "spirit_taunt": {
+        "trigger": "after",
+        "target": {
+          "mode": "self",
+          "count": 1
+        },
+        "effect": {
+          "kind": "taunt",
+          "amount": 2
+        },
+        "skill": "ultimate",
+        "form": "spirit"
+      }
+    }
+  },
+  "A": [
+    {
+      "bindings": {
+        "entry_taunt": {
+          "trigger": "entry",
+          "target": {
+            "mode": "self",
+            "count": 1
+          },
+          "effect": {
+            "kind": "taunt",
+            "amount": 2
+          }
+        },
+        "reduction": {
+          "trigger": "defense",
+          "target": {
+            "mode": "self",
+            "count": 1
+          },
+          "effect": {
+            "kind": "reduction",
+            "amount": 0.15
+          },
+          "condition": {
+            "self_taunt": true
+          }
+        }
+      },
+      "name": "命轮守望"
+    },
+    {
+      "bindings": {
+        "reduction": {
+          "effect": {
+            "kind": "reduction",
+            "amount": 0.25
+          }
+        },
+        "immune_morale": {
+          "trigger": "immune",
+          "target": {
+            "mode": "self",
+            "count": 1
+          },
+          "effect": {
+            "kind": "morale",
+            "amount": 15
+          },
+          "limit": {
+            "scope": "round",
+            "count": 2
+          }
+        }
+      },
+      "name": "不坠星冠"
+    }
+  ],
+  "B": [
+    {
+      "bindings": {
+        "first_spirit_ward": {
+          "trigger": "spirit",
+          "target": {
+            "mode": "ally",
+            "count": 0
+          },
+          "effect": {
+            "kind": "shared_ward",
+            "amount": 1
+          },
+          "limit": {
+            "scope": "round",
+            "count": 1
+          }
+        }
+      },
+      "name": "星幕引路"
+    },
+    {
+      "bindings": {
+        "spirit_ult_ward": {
+          "effect": {
+            "kind": "shared_ward",
+            "amount": 3
+          }
+        }
+      },
+      "remove_bindings": [
+        "spirit_taunt"
+      ],
+      "name": "众星庇佑"
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "tool": "built-in image_gen",
+  "edit_target": "naiwa-base-v1.png",
+  "size": [
+    1254,
+    1254
+  ],
+  "mode": "RGBA",
+  "alpha_extrema": [
+    0,
+    255
+  ],
+  "fully_transparent_pixels": 975274,
+  "requested_adjustments": "slightly smaller eyes; lighter and less saturated green",
+  "preserve": "user-accepted body proportions and other features",
+  "approval": "user_approved_2026-12-22",
+  "runtime_integrated": false,
+  "source": "C:\\Users\\xinhai\\.codex\\generated_images\\01a18ba9-2391-79c0-8614-4be08156ff9f\\exec-d2fe5a40-7a88-4b02-a007-0dfb58c707a4.png"
+}

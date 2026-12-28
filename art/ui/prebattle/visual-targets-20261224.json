@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-24",
+  "status": "visual_targets_pending_user_review",
+  "tool": "built-in image_gen",
+  "runtime_integration": false,
+  "images": [
+    {
+      "file": "prebattle-v1.png",
+      "source": "C:/Users/xinhai/.codex/generated_images/01a18ba9-2391-79c0-8614-4be08156ff9f/exec-16828f11-1ff9-4e4e-8a9f-089718cc8e35.png",
+      "role": "initial draft retained",
+      "prompt": "Create a polished, production-art-quality GAME UI VISUAL TARGET by compositing and faithfully adapting the four attached existing character assets into one full-screen landscape 16:9 image (target 1920x1080). This is the PRIMARY pre-battle confrontation screen of RogTry, a Chinese fantasy roguelite. The references in order are guard, mage, Amy moon priestess, swordsman. Preserve their recognisable yellow Naiwa frog faces, pale sage small eyes, soft plump bodies, creamy bellies, clothing and materials. No new character design. Repeat the guard where specified. Enemy guards use the same profession costume, turned slightly toward the opposing army. Gear icons never change their costumes.\n\nArt direction: an exceptionally cohesive illustrated game interface with tactile carved stone, warm aged brass, deep teal enamel, small sculpted leaf corner ornaments, beveled edges, inset slots, soft 3D painted surfaces matching the reference characters. A storybook forest outpost, softly painted misty woodland around a broad pale sandstone tactical arena; subtle moss on outer stone edges, low contrast behind characters, gentle light from upper left. Ornamental game components should look assembled from crafted assets. No web page, no dashboard, no browser chrome, no huge rounded cards, no sidebar list, no logo banner, no gratuitous settings icons, no XP, no character levels or currency. Atmospheric but readable, restrained decorative detail at edges only. No giant VS, no perspective distortion of UI text. Use clear Chinese labels, generous readability.\n\nCOMPOSITION and exact unit positions:\nCentral arena occupies about x=6%-94%, y=20%-84%. Two facing formations share ONE continuous stone scene separated by a narrow open center aisle. Shallow overhead perspective, characters mostly upright 3/4 view. Each army has 3 columns and 3 rows, five open positions in a plus pattern (top middle, middle left, middle middle, middle right, bottom middle); four corners are subdued sealed stone motifs, not big buttons.\nLEFT army exactly FIVE units: top middle GUARD (position4); middle left MAGE (position8); middle middle AMY (position5); middle right GUARD (position2); bottom middle SWORDSMAN (position6). Left army front faces center/right. Space rows generously, no overlapping characters or equipment rows.\nRIGHT enemy exactly FOUR repeated GUARDS: top middle (position4), middle left/front (position2), middle right/back (position8), bottom middle(position6). Center position5 visibly EMPTY. Right front faces center/left. Same scale and foot baseline system as left. Total exactly nine characters. Every deployed unit stands on an individual beveled inlaid stone pad, soft grounding shadow. Subtle blue-green allied edge accents, muted terracotta enemy accents. Tiny position numerals on pad corners, small name plaque BELOW each character, no giant container enclosing the individual character.\n\nEQUIPMENT essential: immediately BELOW EACH deployed character's small name plaque, show exactly THREE distinct square equipment sockets in one horizontal row. They must be attached to that character's local widget, never a global inventory. Crisp dark inset squares with thin metal rims. Allied front guard (middle right): three item icons, thick brown leather belt, riveted silver armor, paired pendant amulet. Allied top guard: all three sockets empty. Mage: a small fire-tipped wooden wand icon in first socket, two empty. Swordsman: a short silver blade icon in first, two empty. Amy: three empty sockets. Enemy guards: each has three empty sockets. Keep nine such equipment rows legible and separated from neighboring units. Icons have simple bold silhouettes.\n\nTop center a compact sculpted plaque reading “出战准备”, with smaller “精英前哨” below and a small crossed-spears elite crest. Upper left of battlefield a narrow inset banner “我方阵容  5/5”, upper right “敌方阵容  4”. Beneath enemy banner, one compact ornate buff badge with a heart/leaf emblem, text “生命强化” and secondary “敌方生命 +50%”; clearly one buff only. No unrelated buff icons.\nBottom left a modest carved secondary button labeled “调整布阵” with tiny tactical grid icon. Bottom right an unmistakable warm amber enamel and brass primary game button labeled “开始战斗” with subtle crossed-blade icon. Leave safe margins. A small restrained bottom-center inscription “点击角色或装备查看详情”. All large labels legible Chinese. No explanatory design notes, no sheet numbering, no watermark. This image should look like a deliberate premium indie fantasy tactics game screenshot, foregrounding the armies and their three equipment slots, not a decorative mock website.",
+      "actual_image": {
+        "size": [
+          1672,
+          941
+        ],
+        "mode": "RGB"
+      }
+    },
+    {
+      "file": "prebattle-v2.png",
+      "source": "C:/Users/xinhai/.codex/generated_images/01a18ba9-2391-79c0-8614-4be08156ff9f/exec-5cb4d1b9-b516-4a1c-bfad-3f87f4c411b0.png",
+      "role": "primary prebattle visual target",
+      "prompt": "Edit this existing RogTry prebattle game UI image with very high fidelity. Preserve the entire composition, all nine character locations, all graphics, attractive tactile stone/brass/enamel game UI style, forest outpost, exactly five allies and four enemy guards, every existing equipment socket and item icon, all other text, buttons, lighting and canvas aspect ratio. Make ONLY these precision corrections:\n1) The FIVE characters in the LEFT army must face toward the enemy on their RIGHT. Turn or horizontally mirror ONLY each left-side character artwork (including held profession props) to face center/right, but do not mirror any nameplate, numbers, item icons, equipment sockets, pads or lettering. The FOUR enemy guards on the right keep facing center/left as they currently do. Maintain the identity, body shape and small pale sage eyes of each Naiwa character.\n2) The allied moon priestess nameplate currently says “月神祭司·艾米”. Replace that name with only the exact Chinese text “艾米”. Preserve her position number 5.\n3) In the RIGHT army, the middle center grid position between the guard numbered2 and guard numbered8 should have a subtle EMPTY inlaid stone pad, same family as occupied pads but dimmer, with a small numeral5 and no character, no nameplate, no equipment sockets. Keep this empty pad physically at that right formation's center, below the top guard4 and above the bottom guard6. It must not be confused with the ornament in the central aisle between armies.\nDo not add new labels, characters, grades, equipment, portrait panels, control buttons, or any other alterations. Target is still a single 16:9 landscape game screenshot visual mockup.",
+      "actual_image": {
+        "size": [
+          1672,
+          941
+        ],
+        "mode": "RGB"
+      }
+    },
+    {
+      "file": "components-v1.png",
+      "source": "C:/Users/xinhai/.codex/generated_images/01a18ba9-2391-79c0-8614-4be08156ff9f/exec-0592a862-2e5f-4a1f-a62d-ab3f20ae82a5.png",
+      "role": "component study, not final cutouts or atlas",
+      "prompt": "Create ONE landscape art-direction component study board for the RogTry fantasy game UI, derived precisely from reference image1 (the new prebattle screen) and reference image2 (the approved guard character). This is an enlarged art component presentation, not another gameplay screenshot. Match the warm pale carved sandstone, antique brass bevels, deep teal enamel, restrained sculpted leaf ornaments, soft hand-painted dimensional finish. Preserve the guard's approved Naiwa identity and costume, small pale sage eyes, yellow body, rounded cream belly. No new character designs.\n\nUse a calm warm light gray studio background and three generously separated groups, with minimal clean Chinese headings. Main small heading top “出战准备 · 组件视觉样例”. Every object fully inside frame. No web cards or container rectangles. Show isolated art objects at clear large scale, crisp edges, coherent lighting.\n\nLEFT group titled “角色与装备”: a single large right-facing full-body guard standing on the SAME teal-edged beveled stone pad as reference1. Attached small nameplate reading “守卫”, position roundel “2”. Directly underneath EXACTLY THREE square sockets containing these three existing equipment icon concepts: thick brown leather belt with brass buckle, riveted silver breastplate, double-layer amulet with TWO overlapping pendant plates (not a single generic gem). Each icon clearly separated and large enough to read. Below that main character widget, two smaller example rows of the SAME THREE-slot frame, one entirely empty, one with only the leather belt icon in first socket. Label only “空槽” and “单件”. This is one character art example plus illustrative socket states, not extra units. No equipment changes to the character's clothes.\n\nMIDDLE group titled “按钮状态”: three versions of the SAME warm amber enamel and brass primary button with crossed-blade emblem, all labeled “开始战斗”. First normal raised bevel and soft shadow; second brighter warm rim and subtle outer glow for focused; third visibly depressed inward with reduced shadow for pressed. Small captions “常态”, “聚焦”, “按下” respectively. Below them one teal secondary carved button “调整布阵”, matching primary size family but visually quieter.\n\nRIGHT group titled “阵位与边饰”: three separated shallow perspective stone pad components, first standard with thin teal inset edge, second valid-drop target with warm luminous outline and lightly glowing center, third closed/inactive darkened stone with a subtle carved X motif. Small captions “常态”, “可放置”, “封闭”. Beneath them place two standalone leaf corner ornaments and one short matching carved edge strip, visually demonstrating that the frame is assembled from separate decorations. At bottom a small calm footer “视觉样例 · 非最终切图”.\nAim for polished professional GAME ART components with obvious thickness, material, dimensionality and state differences. Text is only presentation annotation, not claimed runtime text. No schematic arrows, no code, no arbitrary color swatches, no equipment stat numbers, no star grades, no rarity invention. Keep this a coherent visual production study rather than an automatically usable texture atlas.",
+      "actual_image": {
+        "size": [
+          1536,
+          1024
+        ],
+        "mode": "RGB"
+      }
+    }
+  ],
+  "fixture": {
+    "encounter": "data/run/elite_front.tres",
+    "buff": "生命强化",
+    "ally": {
+      "2": "guard + C03/C04/C06",
+      "4": "guard",
+      "5": "amy",
+      "6": "swordsman + C01",
+      "8": "mage + C02"
+    },
+    "enemy": {
+      "2": "guard",
+      "4": "guard",
+      "6": "guard",
+      "8": "guard"
+    },
+    "note": "Visual fixture; not a captured game save. Equipment icons are new visual concepts for existing item definitions."
+  },
+  "references": [
+    "naiwa-guard-v1.png",
+    "naiwa-mage-v1.png",
+    "naiwa-amy-v2.png",
+    "naiwa-swordsman-v2-portrait-trial.png"
+  ],
+  "limitations": [
+    "Illustrated visual targets, not deterministic engine render",
+    "No final transparent cutouts or nine-slice margins",
+    "Promotion badges and full UI state coverage pending engine/component implementation",
+    "Main image amulet silhouette less explicit than component study; use component study double-layer concept in later asset work"
+  ]
+}

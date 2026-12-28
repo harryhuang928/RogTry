@@ -1,0 +1,190 @@
+{
+  "growth": [
+    {
+      "max_hp": 4000,
+      "physical_attack": 0,
+      "magic_attack": 3000,
+      "physical_defense": 200,
+      "magic_defense": 200,
+      "speed": 50
+    },
+    {
+      "max_hp": 10000,
+      "physical_attack": 0,
+      "magic_attack": 7500,
+      "physical_defense": 500,
+      "magic_defense": 500,
+      "speed": 100
+    }
+  ],
+  "base": {
+    "soul": "control",
+    "skills": {
+      "basic": {
+        "multiplier": 0.5,
+        "scaling": 2,
+        "target": {
+          "mode": "enemy",
+          "count": 1
+        }
+      },
+      "ultimate": {
+        "multiplier": 0.8,
+        "scaling": 2,
+        "target": {
+          "mode": "enemy",
+          "count": 1
+        }
+      },
+      "spirit_basic": {
+        "multiplier": 0.8,
+        "scaling": 2,
+        "target": {
+          "mode": "enemy",
+          "count": 1
+        }
+      },
+      "spirit_ultimate": {
+        "multiplier": 0.7,
+        "scaling": 2,
+        "target": {
+          "mode": "enemy",
+          "count": 2
+        }
+      }
+    },
+    "bindings": {
+      "basic_stun": {
+        "trigger": "hit",
+        "target": {
+          "mode": "recipient",
+          "count": 1
+        },
+        "effect": {
+          "kind": "stun",
+          "amount": 1,
+          "chance": 0.35
+        },
+        "skill": "basic",
+        "form": "normal"
+      },
+      "ult_stun": {
+        "trigger": "hit",
+        "target": {
+          "mode": "recipient",
+          "count": 1
+        },
+        "effect": {
+          "kind": "stun",
+          "amount": 1
+        },
+        "skill": "ultimate"
+      },
+      "spirit_stun": {
+        "trigger": "hit",
+        "target": {
+          "mode": "recipient",
+          "count": 1
+        },
+        "effect": {
+          "kind": "stun",
+          "amount": 1
+        },
+        "skill": "basic",
+        "form": "spirit"
+      },
+      "insight": {
+        "trigger": "control_blocked",
+        "target": {
+          "mode": "recipient",
+          "count": 1
+        },
+        "effect": {
+          "kind": "drain",
+          "amount": 15
+        },
+        "limit": {
+          "scope": "action",
+          "count": 1
+        }
+      }
+    }
+  },
+  "A": [
+    {
+      "skills": {
+        "ultimate": {
+          "target": {
+            "mode": "enemy",
+            "count": 1,
+            "uncontrolled_first": true
+          }
+        },
+        "spirit_ultimate": {
+          "target": {
+            "mode": "enemy",
+            "count": 2,
+            "uncontrolled_first": true
+          }
+        }
+      },
+      "name": "执印者"
+    },
+    {
+      "skills": {
+        "spirit_ultimate": {
+          "multiplier": 0.65,
+          "scaling": 2,
+          "target": {
+            "mode": "enemy",
+            "count": 3
+          }
+        }
+      },
+      "name": "万象封缄"
+    }
+  ],
+  "B": [
+    {
+      "bindings": {
+        "controlled_damage": {
+          "trigger": "damage",
+          "target": {
+            "mode": "self",
+            "count": 1
+          },
+          "effect": {
+            "kind": "damage_bonus",
+            "amount": 0.2
+          },
+          "condition": {
+            "target_controlled": true
+          }
+        }
+      },
+      "name": "噬咒者"
+    },
+    {
+      "bindings": {
+        "insight": {
+          "effect": {
+            "kind": "drain",
+            "amount": 25
+          }
+        },
+        "ban_heal": {
+          "trigger": "control_applied",
+          "target": {
+            "mode": "recipient",
+            "count": 1
+          },
+          "effect": {
+            "kind": "healing_block",
+            "amount": 1
+          }
+        }
+      },
+      "name": "灰烬裁官"
+    }
+  ]
+}

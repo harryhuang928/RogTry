@@ -1,0 +1,27 @@
+{
+  "tool": "built-in image_gen",
+  "base_reference": "naiwa-base-v2.png",
+  "style_reference": "naiwa-mage-v1.png",
+  "character_id": "musician",
+  "display_name": "乐师",
+  "source": "C:\\Users\\xinhai\\.codex\\generated_images\\01a18ba9-2391-79c0-8614-4be08156ff9f\\exec-e39ee7fc-f49a-4319-a5a0-26736f5c1f81.png",
+  "appearance_rule": "profession_only; independent_of_inventory_equipment",
+  "approval": "pending_user_review",
+  "runtime_integrated": false,
+  "size": [
+    1254,
+    1254
+  ],
+  "mode": "RGBA",
+  "alpha_extrema": [
+    0,
+    255
+  ],
+  "fully_transparent_pixels": 990851,
+  "alpha_128_bbox": [
+    266,
+    31,
+    984,
+    1219
+  ]
+}

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="AttackSkillDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/skills/attack_skill_definition.gd" id="1_skill"]
+
+[resource]
+script = ExtResource("1_skill")
+skill_id = &"higher_attack_basic"
+display_name = "普通攻击"
+description = "造成当前双攻较高一项50%的伤害，双攻相等时取物攻。"
+multiplier = 0.5

@@ -1,0 +1,98 @@
+{
+  "status": "user_approved_2026-12-23",
+  "tool": "built-in image_gen",
+  "scope": "4 controlled full-body edits for collarbone-up readability; originals preserved",
+  "jobs": [
+    {
+      "id": "swordsman",
+      "name": "剑士",
+      "prompt_file": "naiwa-swordsman-v2-portrait-trial-prompt.txt",
+      "source": "naiwa-swordsman-v1.png",
+      "status": "user_approved_2026-12-23",
+      "image": "naiwa-swordsman-v2-portrait-trial.png",
+      "generated_source": "C:\\Users\\xinhai\\.codex\\generated_images\\01a18ba9-2391-79c0-8614-4be08156ff9f\\exec-3a797fa6-f7cf-4a5b-a2e4-d9c290f7700d.png",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ]
+      }
+    },
+    {
+      "id": "standardbearer",
+      "name": "战旗手",
+      "prompt_file": "naiwa-standardbearer-v2-portrait-trial-prompt.txt",
+      "source": "naiwa-standardbearer-v1.png",
+      "status": "user_approved_2026-12-23",
+      "image": "naiwa-standardbearer-v2-portrait-trial.png",
+      "generated_source": "C:\\Users\\xinhai\\.codex\\generated_images\\01a18ba9-2391-79c0-8614-4be08156ff9f\\exec-38109342-b0bc-41f2-a667-9a951666bb1d.png",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ]
+      }
+    },
+    {
+      "id": "silencer",
+      "name": "缄言使",
+      "prompt_file": "naiwa-silencer-v3-portrait-trial-prompt.txt",
+      "source": "naiwa-silencer-v1.png",
+      "status": "user_approved_2026-12-23",
+      "image": "naiwa-silencer-v3-portrait-trial.png",
+      "generated_source": "C:\\Users\\xinhai\\.codex\\generated_images\\01a18ba9-2391-79c0-8614-4be08156ff9f\\exec-2bc56a94-de2a-49dd-ba5b-c70d71213b9a.png",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ]
+      },
+      "superseded_trial": "naiwa-silencer-v2-portrait-trial.png",
+      "refinement": "Restored alert eye openness; v2 eyelids read as sleepy."
+    },
+    {
+      "id": "serin",
+      "name": "瑟琳",
+      "prompt_file": "naiwa-serin-v2-portrait-trial-prompt.txt",
+      "source": "naiwa-serin-v1.png",
+      "status": "user_approved_2026-12-23",
+      "image": "naiwa-serin-v2-portrait-trial.png",
+      "generated_source": "C:\\Users\\xinhai\\.codex\\generated_images\\01a18ba9-2391-79c0-8614-4be08156ff9f\\exec-40f19298-fed4-4af5-82ef-cc8a7c43784e.png",
+      "qa": {
+        "size": [
+          1254,
+          1254
+        ],
+        "mode": "RGBA",
+        "alpha_extrema": [
+          0,
+          255
+        ]
+      }
+    }
+  ],
+  "runtime_integrated": false,
+  "originals_preserved": true,
+  "comparison": "portrait-comparison.html",
+  "review_sizes_px": [
+    96,
+    64,
+    48
+  ],
+  "approval_note": "User approved all four cautious adjustments; requested a further closed-eye prayer-pose revision for silencer."
+}

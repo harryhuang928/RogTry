@@ -1,0 +1,144 @@
+{
+  "growth": [
+    {
+      "max_hp": 4000,
+      "physical_attack": 3000,
+      "magic_attack": 0,
+      "physical_defense": 200,
+      "magic_defense": 200,
+      "speed": 50
+    },
+    {
+      "max_hp": 10000,
+      "physical_attack": 7500,
+      "magic_attack": 0,
+      "physical_defense": 500,
+      "magic_defense": 500,
+      "speed": 100
+    }
+  ],
+  "base": {},
+  "A": [
+    {
+      "skills": {
+        "basic": {
+          "multiplier": 0.65,
+          "scaling": 1,
+          "target": {
+            "mode": "enemy",
+            "count": 1
+          }
+        }
+      },
+      "bindings": {
+        "kill_extra": {
+          "trigger": "after",
+          "target": {
+            "mode": "self",
+            "count": 1
+          },
+          "effect": {
+            "kind": "extra",
+            "amount": 1
+          },
+          "skill": "ultimate",
+          "condition": {
+            "kill": true
+          },
+          "limit": {
+            "scope": "round",
+            "count": 1
+          }
+        }
+      },
+      "name": "疾剑士"
+    },
+    {
+      "skills": {
+        "ultimate": {
+          "multiplier": 1.6,
+          "scaling": 1,
+          "target": {
+            "mode": "enemy",
+            "count": 1
+          }
+        }
+      },
+      "bindings": {
+        "extra_break": {
+          "trigger": "power",
+          "target": {
+            "mode": "self",
+            "count": 1
+          },
+          "effect": {
+            "kind": "break_bonus",
+            "amount": 0.15
+          },
+          "condition": {
+            "extra": true
+          }
+        }
+      },
+      "name": "逐风剑圣"
+    }
+  ],
+  "B": [
+    {
+      "skills": {
+        "ultimate": {
+          "multiplier": 0.9,
+          "scaling": 1,
+          "target": {
+            "mode": "enemy",
+            "count": 2
+          }
+        }
+      },
+      "bindings": {
+        "armor": {
+          "trigger": "hit",
+          "target": {
+            "mode": "recipient",
+            "count": 1
+          },
+          "effect": {
+            "kind": "armor_down",
+            "amount": 0.15
+          },
+          "skill": "ultimate"
+        }
+      },
+      "name": "裂阵剑士"
+    },
+    {
+      "skills": {
+        "basic": {
+          "multiplier": 0.65,
+          "scaling": 1,
+          "target": {
+            "mode": "enemy",
+            "count": 1
+          }
+        },
+        "ultimate": {
+          "multiplier": 1,
+          "scaling": 1,
+          "target": {
+            "mode": "enemy",
+            "count": 3
+          }
+        }
+      },
+      "bindings": {
+        "armor": {
+          "effect": {
+            "kind": "armor_down",
+            "amount": 0.25
+          }
+        }
+      },
+      "name": "破军剑豪"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+Use case: identity-preserve. Make a precise, very subtle local edit to the supplied Naiwa base character. The user approves the current body proportions.
+
+Change ONLY BOTH EYES:
+1. Make the complete visible eye forms just a little smaller, approximately 8 percent smaller in linear dimensions, scaling their green outer areas and black pupils together around their existing centers. Keep the current gaze direction, eye spacing, asymmetry from perspective, and slightly protruding eye form.
+2. Make the green areas a little lighter and less saturated. Use a softer, paler yellow-green / light sage-green than the current fairly strong olive-green. This is a modest adjustment, not a recolor to grey or white. Retain clearly visible green surrounding the black pupils; keep pupils black and highlights restrained.
+
+Preserve everything else from the input as closely as possible: exact body silhouette, head shape and size, head-to-body ratio, pear-shaped yellow torso, cream belly shape and shading, mouth and expression, arm/hand/leg/foot shapes and positions, brown extremities, pose, camera angle, framing, scale, lighting and matte 3D cartoon surface. No new objects, clothing, accessories, typography or scenery. No changes to body proportions. Preserve the original transparent background and output an RGBA transparent PNG. Exactly one complete full-body character.

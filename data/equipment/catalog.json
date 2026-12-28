@@ -1,0 +1,714 @@
+{
+  "items": [
+    {
+      "id": "C01",
+      "name": "磨刃短剑",
+      "quality": "普通",
+      "type": "static",
+      "stats": {
+        "pa": 3000
+      },
+      "reward": {},
+      "effect": "",
+      "price": 12,
+      "shop_allowed": true
+    },
+    {
+      "id": "C02",
+      "name": "引火短杖",
+      "quality": "普通",
+      "type": "static",
+      "stats": {
+        "ma": 3000
+      },
+      "reward": {},
+      "effect": "",
+      "price": 12,
+      "shop_allowed": true
+    },
+    {
+      "id": "C03",
+      "name": "厚皮腰带",
+      "quality": "普通",
+      "type": "static",
+      "stats": {
+        "hp": 5000
+      },
+      "reward": {},
+      "effect": "",
+      "price": 12,
+      "shop_allowed": true
+    },
+    {
+      "id": "C04",
+      "name": "铆钉铁甲",
+      "quality": "普通",
+      "type": "static",
+      "stats": {
+        "pd": 500,
+        "hp": 3750
+      },
+      "reward": {},
+      "effect": "",
+      "price": 12,
+      "shop_allowed": true
+    },
+    {
+      "id": "C05",
+      "name": "符纹披肩",
+      "quality": "普通",
+      "type": "static",
+      "stats": {
+        "md": 500,
+        "hp": 3750
+      },
+      "reward": {},
+      "effect": "",
+      "price": 12,
+      "shop_allowed": true
+    },
+    {
+      "id": "C06",
+      "name": "双层护符",
+      "quality": "普通",
+      "type": "static",
+      "stats": {
+        "pd": 300,
+        "md": 300,
+        "hp": 3500
+      },
+      "reward": {},
+      "effect": "",
+      "price": 12,
+      "shop_allowed": true
+    },
+    {
+      "id": "C07",
+      "name": "猎手手套",
+      "quality": "普通",
+      "type": "static",
+      "stats": {
+        "pa": 1800,
+        "crit": 5
+      },
+      "reward": {},
+      "effect": "",
+      "price": 12,
+      "shop_allowed": true
+    },
+    {
+      "id": "C08",
+      "name": "聚能指环",
+      "quality": "普通",
+      "type": "static",
+      "stats": {
+        "ma": 1800,
+        "crit": 5
+      },
+      "reward": {},
+      "effect": "",
+      "price": 12,
+      "shop_allowed": true
+    },
+    {
+      "id": "C09",
+      "name": "破盾锥",
+      "quality": "普通",
+      "type": "static",
+      "stats": {
+        "pa": 1800,
+        "break": 10
+      },
+      "reward": {},
+      "effect": "",
+      "price": 12,
+      "shop_allowed": true
+    },
+    {
+      "id": "C10",
+      "name": "穿雾镜",
+      "quality": "普通",
+      "type": "static",
+      "stats": {
+        "ma": 1800,
+        "hit": 4
+      },
+      "reward": {},
+      "effect": "",
+      "price": 12,
+      "shop_allowed": true
+    },
+    {
+      "id": "C11",
+      "name": "校准瞄具",
+      "quality": "普通",
+      "type": "static",
+      "stats": {
+        "pa": 1500,
+        "hit": 4
+      },
+      "reward": {},
+      "effect": "",
+      "price": 12,
+      "shop_allowed": true
+    },
+    {
+      "id": "C12",
+      "name": "轻羽靴",
+      "quality": "普通",
+      "type": "static",
+      "stats": {
+        "hp": 2000,
+        "evasion": 5
+      },
+      "reward": {},
+      "effect": "",
+      "price": 12,
+      "shop_allowed": false
+    },
+    {
+      "id": "C13",
+      "name": "镇心符",
+      "quality": "普通",
+      "type": "static",
+      "stats": {
+        "hp": 2000,
+        "anti": 8
+      },
+      "reward": {},
+      "effect": "",
+      "price": 12,
+      "shop_allowed": true
+    },
+    {
+      "id": "C14",
+      "name": "包铁圆盾",
+      "quality": "普通",
+      "type": "static",
+      "stats": {
+        "pd": 300,
+        "block": 12,
+        "hp": 1750
+      },
+      "reward": {},
+      "effect": "",
+      "price": 12,
+      "shop_allowed": true
+    },
+    {
+      "id": "C15",
+      "name": "避咒符",
+      "quality": "普通",
+      "type": "static",
+      "stats": {
+        "md": 300,
+        "block": 12,
+        "hp": 1750
+      },
+      "reward": {},
+      "effect": "",
+      "price": 12,
+      "shop_allowed": true
+    },
+    {
+      "id": "C16",
+      "name": "决斗护腕",
+      "quality": "普通",
+      "type": "static",
+      "stats": {
+        "pa": 1500,
+        "pd": 200,
+        "hp": 2000
+      },
+      "reward": {},
+      "effect": "",
+      "price": 12,
+      "shop_allowed": true
+    },
+    {
+      "id": "C17",
+      "name": "施法护腕",
+      "quality": "普通",
+      "type": "static",
+      "stats": {
+        "ma": 1500,
+        "md": 200,
+        "hp": 2000
+      },
+      "reward": {},
+      "effect": "",
+      "price": 12,
+      "shop_allowed": true
+    },
+    {
+      "id": "C18",
+      "name": "清明眼罩",
+      "quality": "普通",
+      "type": "static",
+      "stats": {
+        "crit": 6,
+        "hit": 3,
+        "hp": 1000
+      },
+      "reward": {},
+      "effect": "",
+      "price": 12,
+      "shop_allowed": true
+    },
+    {
+      "id": "R01",
+      "name": "斩铁大剑",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "pa": 5400,
+        "hit": 2
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": true
+    },
+    {
+      "id": "R02",
+      "name": "聚光法杖",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "ma": 5400,
+        "hit": 2
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": true
+    },
+    {
+      "id": "R03",
+      "name": "生命宝石",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "hp": 10000
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": true
+    },
+    {
+      "id": "R04",
+      "name": "堡垒重甲",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "pd": 900,
+        "hp": 7750
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": true
+    },
+    {
+      "id": "R05",
+      "name": "静默法衣",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "md": 900,
+        "hp": 7750
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": true
+    },
+    {
+      "id": "R06",
+      "name": "守护者徽章",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "pd": 500,
+        "md": 500,
+        "hp": 7500
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": true
+    },
+    {
+      "id": "R07",
+      "name": "猎王瞄镜",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "pa": 3600,
+        "crit": 8,
+        "hit": 2
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": true
+    },
+    {
+      "id": "R08",
+      "name": "秘术透镜",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "ma": 3600,
+        "crit": 8,
+        "hit": 2
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": true
+    },
+    {
+      "id": "R09",
+      "name": "裂盾长矛",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "pa": 3600,
+        "break": 18
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": true
+    },
+    {
+      "id": "R10",
+      "name": "破咒法针",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "ma": 3600,
+        "break": 18
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": true
+    },
+    {
+      "id": "R11",
+      "name": "雾行斗篷",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "hp": 4000,
+        "evasion": 10
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": false
+    },
+    {
+      "id": "R12",
+      "name": "安魂坠",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "anti": 15,
+        "hp": 4500
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": true
+    },
+    {
+      "id": "R13",
+      "name": "坚守壁盾",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "pd": 600,
+        "block": 20,
+        "hp": 4500
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": true
+    },
+    {
+      "id": "R14",
+      "name": "镜面法盾",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "md": 600,
+        "block": 20,
+        "hp": 4500
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": true
+    },
+    {
+      "id": "R15",
+      "name": "角斗士腰封",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "pa": 3000,
+        "pd": 400,
+        "hp": 4000
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": true
+    },
+    {
+      "id": "R16",
+      "name": "战地法袍",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "ma": 3000,
+        "md": 400,
+        "hp": 4000
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": true
+    },
+    {
+      "id": "R17",
+      "name": "狙击护符",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "pa": 2400,
+        "crit": 8,
+        "break": 8,
+        "hit": 2
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": true
+    },
+    {
+      "id": "R18",
+      "name": "游击披风",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "ma": 2400,
+        "pd": 200,
+        "hp": 2500,
+        "evasion": 5
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": false
+    },
+    {
+      "id": "E01",
+      "name": "破军刃",
+      "quality": "史诗",
+      "type": "static",
+      "stats": {
+        "pa": 6000,
+        "crit": 10,
+        "break": 6
+      },
+      "reward": {},
+      "effect": "",
+      "price": 40,
+      "shop_allowed": true
+    },
+    {
+      "id": "E02",
+      "name": "天穹杖",
+      "quality": "史诗",
+      "type": "static",
+      "stats": {
+        "ma": 6000,
+        "crit": 10,
+        "hit": 3
+      },
+      "reward": {},
+      "effect": "",
+      "price": 40,
+      "shop_allowed": true
+    },
+    {
+      "id": "E03",
+      "name": "不落壁垒",
+      "quality": "史诗",
+      "type": "static",
+      "stats": {
+        "hp": 7750,
+        "pd": 1300,
+        "block": 20
+      },
+      "reward": {},
+      "effect": "",
+      "price": 40,
+      "shop_allowed": true
+    },
+    {
+      "id": "E04",
+      "name": "缄魔圣衣",
+      "quality": "史诗",
+      "type": "static",
+      "stats": {
+        "hp": 7750,
+        "md": 1300,
+        "anti": 10
+      },
+      "reward": {},
+      "effect": "",
+      "price": 40,
+      "shop_allowed": true
+    },
+    {
+      "id": "E05",
+      "name": "幻影王冠",
+      "quality": "史诗",
+      "type": "static",
+      "stats": {
+        "hp": 5000,
+        "evasion": 12,
+        "crit": 9
+      },
+      "reward": {},
+      "effect": "",
+      "price": 40,
+      "shop_allowed": false
+    },
+    {
+      "id": "E06",
+      "name": "双界守印",
+      "quality": "史诗",
+      "type": "static",
+      "stats": {
+        "hp": 9000,
+        "pd": 600,
+        "md": 600,
+        "anti": 8
+      },
+      "reward": {},
+      "effect": "",
+      "price": 40,
+      "shop_allowed": true
+    },
+    {
+      "id": "G01",
+      "name": "锻血战刃",
+      "quality": "史诗",
+      "type": "growth",
+      "stats": {
+        "pa": 6300,
+        "hp": 3000
+      },
+      "reward": {
+        "pa": 1800
+      },
+      "effect": "持有者每累计完成3次造成实际暴击伤害的出手，物攻永久+300；每场最多获得2层，总计最多6层。",
+      "price": 40,
+      "shop_allowed": true
+    },
+    {
+      "id": "G02",
+      "name": "余烬秘典",
+      "quality": "史诗",
+      "type": "growth",
+      "stats": {
+        "ma": 6300,
+        "hp": 3000
+      },
+      "reward": {
+        "ma": 1800
+      },
+      "effect": "持有者每累计完成2次造成实际伤害的气势技出手，魔攻永久+300；每场最多获得2层，总计最多6层。",
+      "price": 40,
+      "shop_allowed": true
+    },
+    {
+      "id": "G03",
+      "name": "承锋古甲",
+      "quality": "史诗",
+      "type": "growth",
+      "stats": {
+        "hp": 11500,
+        "pd": 400,
+        "md": 400
+      },
+      "reward": {
+        "pd": 300,
+        "md": 300,
+        "hp": 1500
+      },
+      "effect": "持有者每累计在3次不同敌方出手中成功格挡，双防永久各+50、生命永久+250；每场最多获得2层，总计最多6层。",
+      "price": 40,
+      "shop_allowed": true
+    },
+    {
+      "id": "T01",
+      "name": "狩王契刃",
+      "quality": "史诗",
+      "type": "quest",
+      "stats": {
+        "pa": 5400,
+        "crit": 10,
+        "hp": 900
+      },
+      "reward": {
+        "pa": 1800
+      },
+      "effect": "持有者累计击败6名不同敌人后，一次性获得物攻+1800；敌人按场次及实体ID去重。",
+      "price": 40,
+      "shop_allowed": true
+    },
+    {
+      "id": "T02",
+      "name": "星图法器",
+      "quality": "史诗",
+      "type": "quest",
+      "stats": {
+        "ma": 5400,
+        "hit": 6,
+        "hp": 1200
+      },
+      "reward": {
+        "ma": 1800
+      },
+      "effect": "持有者累计对12名不同敌人造成实际伤害后，一次性获得魔攻+1800；敌人按场次及实体ID去重。",
+      "price": 40,
+      "shop_allowed": true
+    },
+    {
+      "id": "T03",
+      "name": "不退誓盾",
+      "quality": "史诗",
+      "type": "quest",
+      "stats": {
+        "pd": 800,
+        "md": 800,
+        "hp": 9500
+      },
+      "reward": {
+        "hp": 3000
+      },
+      "effect": "累计在3场胜利中，由持有者承受至少3次不同敌方出手造成的实际伤害，并在战斗结束时存活；完成后一次性获得生命+3000。",
+      "price": 40,
+      "shop_allowed": true
+    }
+  ]
+}
