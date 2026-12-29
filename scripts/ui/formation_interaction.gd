@@ -41,6 +41,9 @@ var drag_source: Control
 var summary: PanelContainer
 var initiative: Label
 var speeds: Label
+const ORDERS := preload("res://scripts/run/field_order.gd")
+var order_hint: Label
+var effect_title: Label
 var effects: RichTextLabel
 var editing := false
 var edit_button: Button
@@ -56,6 +59,15 @@ var equipment_focus: Control
 var filter_all: Button
 var filter_bench: Button
 
+
+var forecast_button: Button
+var showing_forecast := false
+var _forecast_chosen := false
+
+func _toggle_forecast() -> void:
+	showing_forecast = not showing_forecast
+	_forecast_chosen = true
+	refresh()
 
 func setup(controller: Control) -> void:
 	battle = controller
@@ -107,6 +119,9 @@ func setup(controller: Control) -> void:
 	footer.move_child(battle._status,0)
 	battle._status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	battle._status.add_theme_color_override("font_color",Paper.IVORY)
+	for caption in [battle._status,battle._phase_label]:
+		caption.add_theme_color_override("font_outline_color",Color("113c30"))
+		caption.add_theme_constant_override("outline_size",5)
 	battle._status.add_theme_stylebox_override("normal",J.gap(10))
 	battle.get_node("Margin/Layout/Footer/Hint").hide()
 	battle._start_button.text = "开始战斗"
@@ -125,16 +140,23 @@ func setup(controller: Control) -> void:
 	initiative.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	speeds = Paper.label(column, "", 16, Paper.IVORY)
 	speeds.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(HSeparator.new())
+	forecast_button = _button(column,"查看首轮推演",_toggle_forecast)
+	forecast_button.name = "FirstRound"
+	forecast_button.custom_minimum_size.y = 34
+	forecast_button.tooltip_text = "按当前站位、装备与本场种子试演首轮，调整阵容后会重新计算"
+	J.action(forecast_button,"jade",16)
 	var effect_bar := HBoxContainer.new()
 	column.add_child(effect_bar)
-	Paper.label(effect_bar, "敌方强化", 17, Color("ffda91")).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	effect_title = Paper.label(effect_bar,"敌方强化",17,Color("ffda91"))
+	effect_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var scroll_tip := Paper.label(effect_bar, "滚动查看  ↓", 13, Color("c5d7ce"))
 	scroll_tip.hide()
 	effects = RichTextLabel.new()
+	effects.bbcode_enabled = true
 	effects.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	effects.add_theme_color_override("default_color", Paper.IVORY)
-	effects.add_theme_font_size_override("normal_font_size", 15)
+	effects.add_theme_font_size_override("normal_font_size", 16)
+	effects.add_theme_constant_override("line_separation", 3)
 	column.add_child(effects)
 	camp = J.miniature(column,0,120)
 	camp.custom_minimum_size.y = 148
@@ -182,8 +204,20 @@ func setup(controller: Control) -> void:
 	body.add_child(count_label)
 	body.move_child(count_label,0)
 	J.heading(count_label,27)
-	J.divider(count_label)
+	if battle.encounter == null or battle.encounter.order.is_empty(): J.divider(count_label)
+	else:
+		count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	count_label.custom_minimum_size.y = 40
+	order_hint = Paper.label(count_label, "", 15, J.RUST)
+	order_hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	order_hint.offset_left = 94
+	order_hint.offset_right = -4
+	order_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	order_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	order_hint.clip_text = true
+	order_hint.mouse_filter = Control.MOUSE_FILTER_PASS
+	order_hint.hide()
 	search = LineEdit.new()
 	search.name = "RosterSearch"
 	search.placeholder_text = "搜索角色名 / 职业"
@@ -231,7 +265,7 @@ func setup(controller: Control) -> void:
 		Paper.Motion.button(card)
 		card.clip_text = true
 		card.add_theme_font_size_override("font_size", 17)
-		card.set_drag_forwarding(_roster_drag.bind(index), _can_bench_drop, _bench_drop)
+		card.set_drag_forwarding(_roster_drag.bind(index), _can_bench_drop.bind(index), _bench_drop.bind(index))
 		card.focus_entered.connect(func() -> void: roster_scroll.ensure_control_visible(card))
 	empty_label = Label.new()
 	empty_label.text = "没有匹配的角色"
@@ -326,7 +360,7 @@ func reset_selection() -> void:
 	_clear_markers()
 	inspect_popup.hide()
 	equipment_popup.hide()
-	if gear != null: gear.selected = -1
+	if gear != null: gear.cancel_selection()
 	search.clear()
 	roster_scroll.scroll_vertical = 0
 
@@ -445,6 +479,9 @@ func enable_loadout(flow: RunFlowState, changed: Callable) -> void:
 	battle.add_child(gear)
 	gear.reset(flow)
 	gear.moved.connect(changed)
+	gear.selecting.connect(func():
+		pending_character = -1
+		_clear_markers())
 	gear.hint.connect(func(message): battle._status.text = message)
 	var boards: HBoxContainer = battle.get_node("Margin/Layout/Boards")
 	gear_rail = PanelContainer.new()
@@ -456,7 +493,14 @@ func enable_loadout(flow: RunFlowState, changed: Callable) -> void:
 	boards.move_child(gear_rail,0)
 	var body := VBoxContainer.new()
 	gear_rail.add_child(body)
-	Paper.label(body,"装备",15,Paper.IVORY).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if flow.workshop != null:
+		var recipes := _button(body,"图谱",gear.open_recipes)
+		recipes.name = "PreparationRecipes"
+		recipes.custom_minimum_size = Vector2(48,31)
+		J.action(recipes,"jade",15)
+		recipes.tooltip_text = "查看合成表 · 拖两件散件到一起即可合成"
+	else:
+		Paper.label(body,"装备",15,Paper.IVORY).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.custom_minimum_size.x = 54
@@ -495,15 +539,57 @@ func refresh() -> void:
 	for side in ["Ally", "Enemy"]:
 		var panel: PanelContainer = boards.get_node(side)
 		if not preparing: panel.custom_minimum_size = Vector2.ZERO
+	var order: Dictionary = battle.encounter.order if preparing and battle.encounter != null else {}
+	order_hint.visible = editable and not order.is_empty()
+	var aligned := PackedStringArray()
+	var entry := ""
+	if not order.is_empty():
+		for slot in range(FormationDefinition.row_of(order.slot)+1,10,3):
+			if battle.placements.has(slot):
+				aligned.append(battle.roster.characters[battle.placements[slot]].display_name)
+		if order.kind == "drum" and not battle.placements.is_empty():
+			for event in battle.simulation.events:
+				if event.type != &"field_order": continue
+				if event.label == "震鼓 · 眩晕":
+					entry = battle.simulation._find_entity(event.entity).display_name+"将被眩晕"
+				elif event.label == "震鼓未生效": entry = "震鼓未生效"
+				elif event.label == "震鼓被挡 · 号令暂停": entry = "已挡住震鼓，压制两回合"
+		order_hint.text = ORDERS.brief(order) if entry.is_empty() else ORDERS.heading(order)+"　"+entry
+		order_hint.tooltip_text = ORDERS.describe(order)
 	summary.visible = preparing and not editing
 	if summary.visible:
 		var sim: BattleSimulation = battle.simulation
 		initiative.text = "等待上阵" if battle.placements.is_empty() else "我方先手" if sim.first_team == &"ally" else "敌方先手"
 		speeds.text = "上阵后计算先手速度" if battle.placements.is_empty() else "我方  %d    ·    速度    ·    %d  敌方" % [sim.team_speeds.get(&"ally", 0), sim.team_speeds.get(&"enemy", 0)]
+		effect_title.text = "敌方强化"
 		effects.text = "本场无额外强化"
 		camp.visible = battle.encounter == null or battle.encounter.battle_buffs.is_empty()
 		if battle.encounter != null and not battle.encounter.battle_buffs.is_empty():
 			effects.text = EncounterBuffCatalog.describe(battle.encounter.battle_buffs).replace("；下方属性已计入", "")
+		if not order.is_empty():
+			camp.hide()
+			var other := "\n\n"+effects.text if not battle.encounter.battle_buffs.is_empty() else ""
+			var lane := "无人，可换位集火" if aligned.is_empty() else "、".join(aligned)
+			effect_title.text = ORDERS.describe(order).get_slice("\n",0)
+			var lines := PackedStringArray([ORDERS.COUNTERS[order.kind], "我方同路 · " + lane])
+			if not entry.is_empty():
+				var tint := "90efd6" if "已挡住" in entry else "ffae87"
+				lines.append("[color=#%s]开局 · %s[/color]" % [tint,entry])
+			lines.append("")
+			lines.append(ORDERS.overview(order))
+			lines.append(ORDERS.suppression(order))
+			lines.append("[color=#ffda91]压制时同路打将领伤害翻倍[/color]")
+			lines.append("击倒将领解除号令")
+			effects.text = "\n".join(lines) + other
+		var warning: bool = not order.is_empty() or (battle.encounter != null and not battle.encounter.battle_buffs.is_empty())
+		forecast_button.visible = warning
+		if not _forecast_chosen or not warning: showing_forecast = not warning and not battle.placements.is_empty()
+		forecast_button.disabled = battle.placements.is_empty()
+		forecast_button.text = "查看敌方号令与强化" if showing_forecast else "查看首轮推演"
+		if showing_forecast:
+			camp.hide()
+			effect_title.text = "首轮推演  ·  出手前气势"
+			effects.text = battle.first_round().get("text","请先上阵角色")
 		effects.scroll_to_line(0)
 	enemy_button.visible = preparing and not editing
 	enemy_button.text = "敌阵详情"
@@ -551,7 +637,13 @@ func refresh() -> void:
 						records[int(record.slot)] = record
 			cell.set_equipment(records, battle._equipment_definitions)
 			if preparing and team == &"enemy": cell.show_opponent()
+			var badge := ""
+			if preparing and not order.is_empty():
+				if team == &"enemy" and slot == order.slot: badge = "将领"
+				if team == &"ally" and battle.formation.is_open(slot) and FormationDefinition.row_of(slot)==FormationDefinition.row_of(order.slot): badge = "同路"
+			cell.mark_order(badge)
 			if gear != null and team == &"ally":
+				gear.bind_portrait(cell,battle.placements.get(slot,-1))
 				for i in 3:
 					var item: Button = cell._items[i]
 					if preparing and battle.placements.has(slot):
@@ -575,6 +667,7 @@ func refresh() -> void:
 			display_name = recruit.display_name
 		card.present(definition, display_name, grade, slot)
 		if battle.flow_mode and editable and index in battle.available_roster:
+			if gear != null: gear.bind_portrait(card,index)
 			card.show_equipment(index,gear,battle._room_context.equipment_snapshot,battle._equipment_definitions)
 		var context := "%s  ·  %s" % [grade + " 级" if battle.flow_mode else grade, "%d 号位" % slot if slot > 0 else "备战席"]
 		GUIDE.bind_to(card, _roster_info.bind(index,context))
@@ -623,7 +716,12 @@ func _filter_roster() -> void:
 
 func _roster_info(index: int, context: String) -> Dictionary:
 	var unit: RunUnit = battle.preview_recruit(index)
-	return GUIDE.unit_data(unit,context,unit.definition_id)
+	var energy := -1
+	if gear != null and gear.flow != null:
+		var slot := _slot_of(index)
+		var fighter: BattleUnit = battle.simulation.get_unit(&"ally",slot) if slot > 0 else null
+		energy = fighter.current_morale if fighter != null else gear.flow.preview_morale(index,unit)
+	return GUIDE.unit_data(unit,context,unit.definition_id,{},energy)
 
 func _slot_of(index: int) -> int:
 	for slot: int in battle.placements:
@@ -674,6 +772,7 @@ func _restore_focus() -> void:
 
 
 func _begin_placement() -> void:
+	if gear != null: gear.cancel_selection()
 	editing = true
 	battle._refresh()
 	pending_character = battle.selected_character
@@ -691,6 +790,7 @@ func _remove_selected() -> void:
 
 func click_slot(slot: int) -> void:
 	if Time.get_ticks_msec() - last_drag_end < 150: return
+	if gear != null and gear.click_portrait(battle.placements.get(slot,-1)): return
 	if not editing:
 		if battle.placements.has(slot): inspect_character(int(battle.placements[slot]))
 		return
@@ -710,6 +810,7 @@ func show_enemy() -> void:
 	enemy_body.text = "敌方技能\n"
 	if battle.encounter != null:
 		enemy_body.text = battle.encounter.display_name + "\n" + battle.encounter.description + "\n\n"
+		if not battle.encounter.order.is_empty(): enemy_body.text = ORDERS.describe(battle.encounter.order) + "\n\n" + enemy_body.text
 		if not battle.encounter.battle_buffs.is_empty(): enemy_body.text += "本场强化\n" + EncounterBuffCatalog.describe(battle.encounter.battle_buffs) + "\n\n"
 	for cell: Button in enemy_grid.get_children():
 		var slot := int(String(cell.name).trim_prefix("Slot"))
@@ -718,6 +819,7 @@ func show_enemy() -> void:
 		cell.present(slot, battle.formation.action_order(slot,&"enemy"), fighter, false, false, false)
 		cell.set_preparing(true)
 		cell.show_opponent()
+		if battle.encounter != null and slot == battle.encounter.order.get("slot",-1): cell.mark_order("将领")
 		Paper.Quality.apply(cell,-1,Paper.Quality.Kind.FIELD)
 		if party.has(slot):
 			GUIDE.bind_to(cell, GUIDE.unit_data.bind(party[slot], "敌方  ·  %d 号位" % slot, Paper.battle_role(fighter)))
@@ -737,6 +839,7 @@ func _roster_drag(_position: Vector2, index: int) -> Variant:
 
 func _drag(index: int, source: Control) -> Variant:
 	if not editing or battle.mode != &"formation" or index < 0 or (battle.flow_mode and index not in battle.available_roster): return null
+	if gear != null: gear.cancel_selection()
 	pending_character = -1
 	dragging_character = index
 	drag_committed = false
@@ -758,10 +861,15 @@ func _valid_payload(data: Variant) -> bool:
 
 
 func _can_slot_drop(_position: Vector2, data: Variant, slot: int) -> bool:
+	if gear != null and gear._valid(data):
+		return gear.can_portrait(_position,data,battle.placements.get(slot,-1),battle._cells[&"ally"][slot])
 	return _valid_payload(data) and battle.placement_error(int(data.index), slot).is_empty()
 
 
 func _slot_drop(position: Vector2, data: Variant, slot: int) -> void:
+	if gear != null and gear._valid(data):
+		gear.drop_portrait(position,data,battle.placements.get(slot,-1),battle._cells[&"ally"][slot])
+		return
 	if not _can_slot_drop(position, data, slot): return
 	var old_slot := _slot_of(int(data.index))
 	var occupied: bool = battle.placements.has(slot)
@@ -770,11 +878,16 @@ func _slot_drop(position: Vector2, data: Variant, slot: int) -> void:
 		battle._status.text = "站位未变" if old_slot == slot else "已交换站位" if old_slot > 0 and occupied else "已替换 · 原角色返回候补" if occupied else "已上阵到 %d 号位" % slot
 
 
-func _can_bench_drop(_position: Vector2, data: Variant) -> bool:
+func _can_bench_drop(_position: Vector2, data: Variant, index := -1) -> bool:
+	if gear != null and index >= 0 and gear._valid(data):
+		return gear.can_portrait(_position,data,index,battle._roster_buttons[index])
 	return _valid_payload(data) and _slot_of(int(data.index)) > 0
 
 
-func _bench_drop(position: Vector2, data: Variant) -> void:
+func _bench_drop(position: Vector2, data: Variant, index := -1) -> void:
+	if gear != null and index >= 0 and gear._valid(data):
+		gear.drop_portrait(position,data,index,battle._roster_buttons[index])
+		return
 	if _can_bench_drop(position, data) and battle.remove_character(int(data.index)):
 		drag_committed = true
 		battle._status.text = "已下阵 · 角色与装备保留在本局"
@@ -834,13 +947,15 @@ func _input(event: InputEvent) -> void:
 
 
 func open_editor() -> void:
+	if gear != null: gear.cancel_selection()
 	if battle.mode != &"formation": return
 	editing = true
-	battle._status.text = "拖动头像上阵或换位　·　悬停查看技能　·　数字为出手顺序"
+	battle._status.text = "拖动头像上阵或换位　·　悬停查看技能　·　我2 表示我方 2 号位，序1 表示阵内出手顺序第 1"
 	battle._refresh()
 	done_button.grab_focus()
 
 func finish_editing() -> void:
+	if gear != null: gear.cancel_selection()
 	if battle.mode != &"formation": return
 	if battle.get_viewport().gui_is_dragging(): battle.get_viewport().gui_cancel_drag()
 	editing = false
@@ -848,7 +963,7 @@ func finish_editing() -> void:
 	inspect_popup.hide()
 	enemy_popup.hide()
 	equipment_popup.hide()
-	battle._status.text = "查看双方阵容与本场威胁，准备好后开始战斗"
+	battle._status.text = "左键开始观看 · 右键点「开始战斗」直接结算并保留记录"
 	battle._refresh()
 	edit_button.grab_focus()
 
@@ -899,6 +1014,8 @@ func _fit_pages() -> void:
 	back_button.add_theme_font_size_override("font_size",roundi(18*scale))
 	battle._status.add_theme_font_size_override("font_size",roundi(16*scale))
 	count_label.add_theme_font_size_override("font_size",roundi(27*scale))
+	order_hint.add_theme_font_size_override("font_size",roundi(15*scale))
+	order_hint.offset_left = 94*scale
 	if gear_rail != null:
 		gear_rail.custom_minimum_size.x = roundi(72*scale)
 		for b: Button in reserve.get_children():

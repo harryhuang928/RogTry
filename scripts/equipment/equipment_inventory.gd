@@ -2,6 +2,7 @@ class_name EquipmentInventory
 extends RefCounted
 ## One run's equipment instances. Slot changes are atomic; battle progress commits once.
 
+const PATTERNS := preload("res://scripts/skills/workshop_patterns.gd")
 const SLOT_COUNT := 3
 var catalog: Dictionary = EquipmentDefinition.load_catalog()
 var instances: Dictionary = {}
@@ -53,22 +54,110 @@ func event_trade(uid: int, replacement_id: String = "", required_quality: String
 	revision += 1
 	return 0
 
-func move(uid: int, owner: int, slot: int, owned: Dictionary, expected_revision: int) -> bool:
-	if expected_revision != revision or not instances.has(uid): return false
-	if owner != -1 and (not owned.has(owner) or slot < 0 or slot >= SLOT_COUNT): return false
-	if owner == -1 and slot != -1: return false
+func at(owner: int, slot: int) -> int:
+	if owner < 0: return -1
+	for uid: int in instances:
+		var item: Dictionary = instances[uid]
+		if item.owner == owner and item.slot == slot: return uid
+	return -1
+
+func is_part(uid: int) -> bool:
+	return instances.has(uid) and instances[uid].definition in PATTERNS.PARTS
+
+func _partner(owner: int, uid: int) -> int:
+	for slot in SLOT_COUNT:
+		var other := at(owner, slot)
+		if other != uid and is_part(other): return other
+	return -1
+
+## A portrait never silently replaces a finished item, even on a full loadout.
+func quick_slot(uid: int, owner: int, auto_combine: bool) -> int:
+	if not instances.has(uid) or owner < 0 or instances[uid].owner == owner: return -1
+	if auto_combine and is_part(uid):
+		var other := _partner(owner, uid)
+		if other >= 0: return instances[other].slot
+	for slot in SLOT_COUNT:
+		if at(owner, slot) < 0: return slot
+	return -1
+
+## Shared by hover, drag, click and commit. A specific bag icon is a material
+## target when both components match. Otherwise dragging to the tray unequips.
+func move_plan(uid: int, owner: int, slot: int, owned: Dictionary, expected: int, auto_combine := false, target := -1) -> Dictionary:
+	if expected != revision or not instances.has(uid) or target == uid: return {}
+	if owner == -1:
+		if slot != -1: return {}
+	elif not owned.has(owner) or slot < 0 or slot >= SLOT_COUNT: return {}
 	var item: Dictionary = instances[uid]
-	if int(item.owner) == owner and int(item.slot) == slot: return false
-	# Replaced equipment goes to the inventory, including when transferring between heroes.
-	if owner != -1:
-		for other: int in instances:
-			if other != uid and int(instances[other].owner) == owner and int(instances[other].slot) == slot:
-				instances[other].owner = -1
-				instances[other].slot = -1
-	item.owner = owner
-	item.slot = slot
+	if item.owner >= 0 and not owned.has(item.owner): return {}
+	var other := at(owner, slot)
+	if target >= 0:
+		if not instances.has(target) or instances[target].owner != owner or instances[target].slot != slot: return {}
+		other = target
+	if auto_combine and is_part(uid):
+		var partner := other if is_part(other) else _partner(owner, uid) if owner >= 0 else -1
+		if partner >= 0 and partner != uid:
+			var product := recipe(item.definition, instances[partner].definition)
+			if not catalog.has(product) or not PATTERNS.GEAR.has(product): return {}
+			return {"uid":uid, "owner":owner, "slot":instances[partner].slot, "partner":partner,
+				"definition":product, "result":_next_id, "replaced":-1}
+	if owner == -1: other = -1
+	if item.owner == owner and item.slot == slot: return {}
+	return {"uid":uid, "owner":owner, "slot":slot, "partner":-1, "definition":item.definition,
+		"result":uid, "replaced":other}
+
+func move(uid: int, owner: int, slot: int, owned: Dictionary, expected_revision: int, auto_combine := false, target := -1) -> bool:
+	var plan := move_plan(uid, owner, slot, owned, expected_revision, auto_combine, target)
+	if plan.is_empty(): return false
+	if plan.partner >= 0:
+		_fuse(uid, plan.partner, plan.definition, owner, plan.slot)
+		return true
+	if plan.replaced >= 0:
+		instances[plan.replaced].owner = -1
+		instances[plan.replaced].slot = -1
+	instances[uid].owner = owner
+	instances[uid].slot = slot
 	revision += 1
 	return true
+
+static func recipe(a: String, b: String) -> String:
+	var i := PATTERNS.PARTS.find(a)
+	var j := PATTERNS.PARTS.find(b)
+	if mini(i,j) < 0: return ""
+	return PATTERNS.TABLE[mini(i,j)][absi(i-j)]
+
+func loose_parts() -> Array[int]:
+	var result: Array[int] = []
+	for uid: int in instances:
+		if instances[uid].definition in PATTERNS.PARTS and event_trade_valid(uid, "普通"):
+			result.append(uid)
+	return result
+
+func combine(first: int, second: int, expected: int) -> int:
+	if first == second or expected != revision: return -1
+	var idle := loose_parts()
+	if first not in idle or second not in idle: return -1
+	var product := recipe(instances[first].definition, instances[second].definition)
+	if not catalog.has(product) or not PATTERNS.GEAR.has(product): return -1
+	return _fuse(first,second,product,-1,-1)
+
+## Only called with a validated pair. acquire allocates one new UID and
+## advances the revision exactly once, including for an equipped product.
+func _fuse(first: int, second: int, product: String, owner: int, slot: int) -> int:
+	instances.erase(first)
+	instances.erase(second)
+	var uid := acquire(product)
+	instances[uid].owner = owner
+	instances[uid].slot = slot
+	return uid
+
+func morale_bonus(owner: int, plan: Dictionary = {}) -> int:
+	var total := 0
+	for uid: int in instances:
+		if instances[uid].owner != owner: continue
+		if not plan.is_empty() and uid in [plan.uid,plan.partner,plan.replaced]: continue
+		total += catalog[instances[uid].definition].entry_morale()
+	if not plan.is_empty() and plan.owner == owner: total += catalog[plan.definition].entry_morale()
+	return total
 
 func snapshot() -> Dictionary:
 	return instances.duplicate(true)
@@ -77,6 +166,8 @@ func apply_to(recruit: RunUnit, owner: int) -> void:
 	apply_snapshot(recruit, owner, instances, catalog)
 
 static func apply_snapshot(recruit: RunUnit, owner: int, snapshot_value: Dictionary, definitions: Dictionary) -> void:
+	recruit.item_bindings.clear()
+	recruit.entry_morale_bonus = 0
 	for modifier: StatModifier in recruit.get_upgrades():
 		if String(modifier.source_id).begins_with("equipment:"): recruit.remove_upgrades_from_source(modifier.source_id)
 	for uid: int in snapshot_value:
@@ -84,6 +175,10 @@ static func apply_snapshot(recruit: RunUnit, owner: int, snapshot_value: Diction
 		if int(record.owner) != owner: continue
 		var definition: EquipmentDefinition = definitions.get(String(record.definition))
 		if definition == null: continue
+		recruit.entry_morale_bonus = mini(EquipmentDefinition.MAX_ENTRY_BONUS, recruit.entry_morale_bonus + definition.entry_morale())
+		var item_id := String(definition.id)
+		if PATTERNS.GEAR.has(item_id):
+			recruit.item_bindings.append(PATTERNS.item(item_id, uid, definition.display_name))
 		var source := StringName("equipment:%d" % uid)
 		recruit.remove_upgrades_from_source(source)
 		var values := definition.values(record)

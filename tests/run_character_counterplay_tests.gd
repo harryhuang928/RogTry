@@ -1,5 +1,10 @@
 extends SceneTree
 const REPORT = preload("res://scripts/analysis/character_counterplay_report.gd")
+const BASELINE := {
+	"heavy_patrol": [10, 0.525, 0.825],
+	"healing_patrol": [12, 0.575, 0.875],
+	"ward_patrol": [15, 0.650, 0.950],
+}
 var checks := 0
 var failures := 0
 var report: Dictionary = {}
@@ -26,9 +31,14 @@ func run() -> void:
 	quit(1 if failures else 0)
 
 func generate_and_supply() -> bool:
+	var factory := REPORT.FACTORY.new()
+	var live := factory.for_row(REPORT.ACT, &"heavy_patrol", 10)
 	report = REPORT.generate()
 	check(not report.has("errors"),"All requested supplies found")
 	if report.has("errors"): return false
+	var after := factory.for_row(REPORT.ACT, &"heavy_patrol", 10)
+	check(live.enemy_slots.size() == 5 and live.enemy_slots == after.enemy_slots and live.hp_multiplier == after.hp_multiplier
+		and live.attack_multiplier == after.attack_multiplier, "Historical fixtures leave campaign reinforcements and scaling intact")
 	for key: String in report.supplies:
 		var supply: Dictionary = report.supplies[key]
 		check(supply.gold_start == 50 and supply.character_spend == 45 and supply.gold_end == 5,"Real equal 45-gold budgets")
@@ -59,6 +69,10 @@ func timing_and_counterplay() -> bool:
 	return true
 
 func audit_timing(battle: Dictionary) -> void:
+	var expected: Array = BASELINE[battle.candidate]
+	check(battle.enemy_preview.units.map(func(unit): return unit.slot) == [2,5,6], "Original escort, mechanism and archer only")
+	check(battle.row == expected[0] and is_equal_approx(battle.chapter_hp_multiplier, expected[1])
+		and is_equal_approx(battle.chapter_attack_multiplier, expected[2]), "Historical HP and attack scaling applied once")
 	check(battle.counters.ally_healing_block == 0,"No unpurchased Zhuli B2 healing block")
 	var actions: Array = battle.events.filter(func(e): return e.type in [&"attack",&"skill"])
 	check(actions.size() == battle.actions,"Committed actions distinguished from steps")

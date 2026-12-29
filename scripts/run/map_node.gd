@@ -9,10 +9,18 @@ var parents: Array[StringName] = []
 var children: Array[StringName] = []
 var map_type: StringName = &"unassigned"
 var is_fixed: bool = false
+# A supply battle is still a normal fight for entry, victory and shop handling.
+var opening_gold: int = 0
 var encounter: EncounterDefinition
 var resolved_type: StringName = &""
 var resolved_encounter: EncounterDefinition
 var resolved_event: NeutralEventDefinition
+
+
+func opening_reward_text() -> String:
+	if opening_gold <= 0: return ""
+	var extra := "锻印 ×1" if row == 1 else "散件自选 ×1"
+	return "%d 金币  ·  随机散件 ×1  ·  %s" % [opening_gold, extra]
 
 
 func content_signature() -> String:

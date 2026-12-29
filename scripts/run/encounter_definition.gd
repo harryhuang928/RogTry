@@ -12,6 +12,7 @@ extends Resource
 @export var hp_multiplier: float = 1.0
 @export var attack_multiplier: float = 1.0
 @export var battle_buffs: Array[StringName] = []
+@export var order: Dictionary = {}
 
 
 func create_party() -> Dictionary:
@@ -22,7 +23,9 @@ func create_party() -> Dictionary:
 		var definition := enemy_characters[index]
 		var recruit := RunUnit.create(definition, StringName("enemy:%d:%s" % [slot, definition.definition_id]))
 		recruit.encounter_buffs = battle_buffs.duplicate()
+		recruit.field_order = order.duplicate()
 		var hp_scale := hp_multiplier * (1.5 if &"vitality" in battle_buffs else 1.0)
+		if order.get("slot",-1) == slot: hp_scale *= float(order.get("health",1.0))
 		recruit.add_upgrade(StatModifier.create(&"encounter_hp", &"encounter", &"max_hp", hp_scale - 1.0, StatModifier.Operation.PERCENT))
 		for stat: StringName in [&"physical_attack", &"magic_attack"]:
 			recruit.add_upgrade(StatModifier.create(StringName("encounter_" + String(stat)), &"encounter", stat, attack_multiplier - 1.0, StatModifier.Operation.PERCENT))
@@ -32,6 +35,11 @@ func create_party() -> Dictionary:
 
 func validation_errors(allowed_slots: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8, 9]) -> Array[String]:
 	var errors: Array[String] = []
+	if not order.is_empty():
+		if order.get("slot", -1) not in enemy_slots or order.get("kind", "") not in preload("res://scripts/run/field_order.gd").TYPES:
+			errors.append("Field order needs a known kind and an occupied slot")
+		if not order.has_all(["attack","cover"]) or order.attack < 0 or order.cover < 0 or order.cover > 100 or order.get("health",1.0) <= 0:
+			errors.append("Field order has invalid combat modifiers")
 	var seen_buffs: Array[StringName] = []
 	for buff in battle_buffs:
 		if buff not in preload("res://scripts/run/encounter_buff_catalog.gd").IDS or buff in seen_buffs:

@@ -37,6 +37,23 @@
       }
     },
     "bindings": {
+      "pierce_primary": {
+        "trigger": "pre_immunity",
+        "target": {
+          "mode": "recipient",
+          "count": 1
+        },
+        "effect": {
+          "kind": "immunity_pierce"
+        },
+        "condition": {
+          "primary": true
+        },
+        "limit": {
+          "scope": "round",
+          "count": 1
+        }
+      },
       "pierce": {
         "trigger": "after",
         "target": {

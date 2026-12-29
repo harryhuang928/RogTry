@@ -190,9 +190,11 @@ func test_escort_positions() -> bool:
 	check(not front.is_alive(), "Dead front never revived")
 	sim = battle({2:unit(1),5:unit(16)})
 	var escort := sim.get_unit(&"ally",5)
+	var protection := sim.effects.state(sim.get_unit(&"ally",2))
+	check(protection.get("control_guard",[]).size() == 1, "Entry grants one guard before escort acts")
 	escort.add_status(BattleUnit.StatusEffect.CONTROL,&"fixture")
 	var skipped := act(sim,escort)
-	check(skipped.type == &"action_skipped" and not sim.effects.state(sim.get_unit(&"ally",2)).has("control_guard"), "Controlled escort cannot cast support")
+	check(skipped.type == &"action_skipped" and protection.get("control_guard",[]).size() == 1, "Controlled escort cannot add a guard by casting support")
 	return true
 
 func response_report(sim: BattleSimulation) -> Dictionary:
@@ -248,7 +250,12 @@ func response_ui() -> void:
 		ui._on_roster_pressed(index)
 		await process_frame
 		check(ui.formation_ui.inspect_popup.visible, "New recruit inspector opens: %d" % index)
-		check(ui.formation_ui.inspect_body.text.contains(unit(index).get_ultimate_skill().summary()), "Inspector shows actual base ultimate")
+		var body: RichTextLabel = ui.formation_ui.inspect_body
+		var base_text := body.get_parsed_text()
+		if index == 15:
+			check("气势最高的 1 名敌方" in base_text and "85%" in base_text and "封技" in base_text, "Base silencer targets one high-morale enemy")
+		else:
+			check("入场，正前方队友获得 1 层控制保护" in base_text and "净化" in base_text and "禁疗" not in base_text, "Base escort shows entry protection and limited cleanse")
 		check(ui.selected_recruit().promotion_tier == 0, "Inspector opens current base stage")
 		if "--visual" in OS.get_cmdline_user_args():
 			await RenderingServer.frame_post_draw
@@ -264,7 +271,11 @@ func response_ui() -> void:
 		button.pressed.emit()
 		await process_frame
 		check(ui.selected_recruit().promotion_tier == 2, "Existing promotion button advances new recruit twice")
-		check(ui.formation_ui.inspect_body.text.contains(unit(index,route,2).get_ultimate_skill().summary()), "Inspector shows promoted skill, not base skill")
+		var promoted_text := body.get_parsed_text()
+		if index == 15:
+			check("气势最高的 2 名敌方" in promoted_text and "80%" in promoted_text and "85%" not in promoted_text, "Promoted silencer shows updated target count and power")
+		else:
+			check("正前方队友" in promoted_text and "禁疗" in promoted_text and "12% 目标生命上限" in promoted_text, "Promoted escort adds healing-block cleanse and healing")
 		ui.formation_ui.inspect_body.scroll_to_line(ui.formation_ui.inspect_body.get_line_count()-1)
 		await process_frame
 		if "--visual" in OS.get_cmdline_user_args():

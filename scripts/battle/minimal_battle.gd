@@ -19,7 +19,9 @@ signal result_confirmed(result: RoomResult)
 @onready var _log: RichTextLabel = %BattleLog
 @onready var _timer: Timer = $ActionTimer
 
+const Opening := preload("res://scripts/ui/opening_forecast.gd")
 var simulation: BattleSimulation
+var forecast: Dictionary = {}
 var mode: StringName = &"formation"
 var placements: Dictionary = {2: 0, 4: 1, 5: 3, 6: 4, 8: 2}
 var enemy_placements: Dictionary = {2: 0, 4: 0, 5: 0, 6: 0, 8: 0}
@@ -81,6 +83,8 @@ func _ready() -> void:
 		button.text = roster.characters[index].display_name
 		button.pressed.connect(_on_roster_pressed.bind(index))
 	_start_button.pressed.connect(start_battle)
+	_start_button.tooltip_text = "左键观看战斗 · 右键直接结算，保留逐手记录"
+	_start_button.gui_input.connect(_quick_battle)
 	_return_button.pressed.connect(return_to_formation)
 	if flow_mode:
 		var strip := preload("res://scripts/ui/relic_strip.gd").new()
@@ -90,10 +94,10 @@ func _ready() -> void:
 		strip.sync(_room_context.relic_ids)
 	_timer.one_shot = true
 	_timer.timeout.connect(_next_visual_action)
-	if encounter != null and not encounter.battle_buffs.is_empty():
+	if encounter != null and (not encounter.battle_buffs.is_empty() or not encounter.order.is_empty()):
 		_buff_button = Button.new()
 		_buff_button.name = "EncounterBuffButton"
-		_buff_button.text = "敌方强化 · %d 项" % encounter.battle_buffs.size()
+		_buff_button.text = "敌方强化 · %d 项" % (encounter.battle_buffs.size() + int(not encounter.order.is_empty()))
 		_start_button.get_parent().add_child(_buff_button)
 		PAPER.Motion.button(_buff_button)
 		_buff_dialog = ColorRect.new()
@@ -182,6 +186,7 @@ func _create_party(layout: Dictionary, team: StringName) -> Dictionary:
 
 func _apply_promotion(recruit: RunUnit, index: int) -> void:
 	if not promotions.has(index): return
+	recruit.imprints = promotions[index].get("imprints",{}).duplicate()
 	for tier in range(int(promotions[index].tier)):
 		recruit.promote(StringName(promotions[index].route))
 
@@ -231,14 +236,21 @@ func _new_simulation() -> BattleSimulation:
 	return battle
 
 
+func first_round() -> Dictionary:
+	if not forecast.is_empty(): return forecast
+	if mode != &"formation" or placements.is_empty(): return {}
+	forecast = Opening.build(_new_simulation())
+	return forecast
+
 func _preview() -> void:
+	forecast = {}
 	simulation = _new_simulation()
 	_phase_label.text = "01  布阵"
 	_log.clear()
 	_log.append_text("点击角色查看资料；从右侧拖入阵型上阵，阵内拖动换位。\n开战后自动结算，鼠标停留在角色上可查看生命和气势。")
 	if encounter != null and not encounter.battle_buffs.is_empty():
 		_log.append_text("\n\n本场 BUFF：" + preload("res://scripts/run/encounter_buff_catalog.gd").describe(encounter.battle_buffs))
-	_status.text = "查看双方阵容 · 点击调整布阵修改站位" if formation_ui == null or not formation_ui.editing else "点击查看 · 拖动上阵 / 换位 · 拖回右侧下阵"
+	_status.text = "左键开始观看 · 右键点「开始战斗」直接结算并保留记录" if formation_ui == null or not formation_ui.editing else "点击查看 · 拖动上阵 / 换位 · 拖回右侧下阵"
 	if placements.is_empty(): _status.text = "阵型为空 · 从右侧拖入至少一名角色后开战"
 	_refresh()
 
@@ -246,6 +258,7 @@ func _preview() -> void:
 func _on_roster_pressed(index: int) -> void:
 	if mode != &"formation" or index < 0 or index >= roster.characters.size() or (flow_mode and index not in available_roster):
 		return
+	if formation_ui != null and formation_ui.gear != null and formation_ui.gear.click_portrait(index): return
 	selected_character = index
 	_refresh()
 	if formation_ui != null: formation_ui.inspect_character(index)
@@ -316,6 +329,13 @@ func place_character(index: int, slot: int) -> bool:
 	return true
 
 
+func _quick_battle(event: InputEvent) -> void:
+	if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_RIGHT or not event.pressed: return
+	if mode != &"formation" or _start_button.disabled or get_viewport().gui_is_dragging(): return
+	_start_button.accept_event()
+	start_battle()
+	if mode == &"battle": stage.skip()
+
 func start_battle() -> void:
 	if flow_mode and is_inside_tree() and not is_visible_in_tree(): return
 	if mode != &"formation":
@@ -345,6 +365,9 @@ func start_battle() -> void:
 	var intro := "绿色与红色为双方生命，金色为气势"
 	if encounter != null and not encounter.battle_buffs.is_empty():
 		intro = "敌方强化  " + EncounterBuffCatalog.names(encounter.battle_buffs)
+	if encounter != null and not encounter.order.is_empty():
+		intro = preload("res://scripts/run/field_order.gd").brief(encounter.order)
+		_log.append_text(intro+"\n")
 	stage.begin(simulation,intro)
 
 
@@ -386,7 +409,8 @@ func _advance_battle(animate: bool = false) -> void:
 		var resolution: Dictionary = event.resolution
 		var outcomes := {&"MISS": "未命中", &"BLOCK": "格挡", &"CRITICAL": "暴击", &"NORMAL": "命中", &"IMMUNE": "免疫"}
 		var skill_name := "气势技" if bool(event.ultimate) else "普攻"
-		var extra_label := "通灵·" if event.get("extra_kind") == &"spirit" else ("额外·" if event.source == &"extra" else "")
+		var extra_label := Opening.extra(event)
+		if not extra_label.is_empty(): extra_label += "·"
 		if event.type == &"skill":
 			_log.append_text("[%d-%d] %s%s %s → %s · %s\n" % [
 				event.round, event.action, extra_label, event.actor_name, skill_name, event.target_name,
@@ -406,8 +430,15 @@ func _advance_battle(animate: bool = false) -> void:
 	for index: int in range(event_cursor, simulation.events.size()):
 		var update: Dictionary = simulation.events[index]
 		if update.type == &"relic_triggered":
-			_log.append_text("  【遗物·%s】%s · %s +%d\n" % [preload("res://scripts/relics/relic_catalog.gd").name_of(update.relic_id), update.actor_name,
-				"生命" if update.relic_id == &"field_medicine" else "攻击免疫" if update.relic_id == &"reserve_ward" else "额外出手" if update.relic_id == &"echo_hourglass" else "气势", update.amount])
+			_log.append_text("  %s · %s\n" % [update.actor_name,Opening.relic_text(update)])
+		elif update.type == &"relic_support":
+			_log.append_text("  %s · %s\n" % [Opening.caption(simulation,update.entity),update.label])
+		elif update.type == &"equipment_morale":
+			_log.append_text("  %s · %s\n" % [Opening.caption(simulation,update.entity),Opening.gear_text(update)])
+		elif update.type == &"imprint_triggered":
+			_log.append_text("  " + Opening.imprint_text(simulation,update) + "\n")
+		elif update.type == &"field_order":
+			_log.append_text("  %s · %s\n" % [simulation._find_entity(update.entity).display_name,update.label])
 		elif update.type == &"encounter_buff_triggered":
 			_log.append_text("  【%s】%s · %s +%d\n" % [preload("res://scripts/run/encounter_buff_catalog.gd").DATA[update.buff_id][0], update.actor_name,
 				"生命" if update.buff_id in [&"rebirth", &"triage"] else "额外出手" if update.buff_id == &"impatience" else "气势", update.amount])
@@ -420,7 +451,7 @@ func _advance_battle(animate: bool = false) -> void:
 		elif update.type == &"spirit_state_reset":
 			_log.append_text("  战斗结束：通灵状态与魂数已重置。\n")
 		elif update.type in [&"control_applied", &"control_blocked"]:
-			_log.append_text("  %s：%s\n" % ["眩晕" if update.type == &"control_applied" else "控制保护抵消（仍按额度积魂）", simulation._find_entity(update.target).display_name])
+			_log.append_text("  %s：%s\n" % [KeywordRuntime.control_name(update) if update.type == &"control_applied" else "控制保护抵消"+KeywordRuntime.control_name(update)+"（仍按额度积魂）", simulation._find_entity(update.target).display_name])
 		elif update.type == &"immunity_consumed":
 			_log.append_text("  %s消耗 1 次，保护 %d 人\n" % ["共御" if update.shared else "攻击免疫", update.protected.size()])
 	if animate or stage.fast_forward:
@@ -504,7 +535,8 @@ func _encounter_threat_text() -> String:
 
 
 func _encounter_buff_text() -> String:
-	return simulation.encounter_buff_runtime.describe() if simulation.effects != null else EncounterBuffCatalog.describe(encounter.battle_buffs)
+	if simulation.effects != null: return simulation.encounter_buff_runtime.describe()
+	return (preload("res://scripts/run/field_order.gd").describe(encounter.order)+"\n"+EncounterBuffCatalog.describe(encounter.battle_buffs)).strip_edges()
 
 
 func _refresh() -> void:

@@ -3,6 +3,9 @@ extends Resource
 ## Immutable catalog template. Progress and ownership live only in EquipmentInventory.
 
 const PATH := "res://data/equipment/catalog.json"
+# The glove branch trades one of three slots for a reliable opening.
+const ENTRY_MORALE := {"C07":25, "R07":25, "R08":25, "R13":25, "R12":50, "E05":50}
+const MAX_ENTRY_BONUS := 50
 const STAT_NAMES := {"hp": "max_hp", "pa": "physical_attack", "ma": "magic_attack", "pd": "physical_defense", "md": "magic_defense", "crit": "critical_rate", "anti": "anti_critical_rate", "break": "break_rate", "block": "block_rate", "hit": "hit_rate", "evasion": "evasion_rate"}
 const LABELS := {"hp": "生命", "pa": "物攻", "ma": "魔攻", "pd": "物防", "md": "魔防", "crit": "暴击", "anti": "抗暴", "break": "破击", "block": "格挡", "hit": "命中", "evasion": "闪避"}
 
@@ -29,7 +32,8 @@ static func load_catalog() -> Dictionary:
 		item.stats = row.stats.duplicate(true)
 		item.reward = row.reward.duplicate(true)
 		item.kind = row.type
-		item.description = row.effect
+		const PATTERNS := preload("res://scripts/skills/workshop_patterns.gd")
+		item.description = PATTERNS.GEAR[row.id][0] if row.id in PATTERNS.GEAR else row.effect
 		item.shop_allowed = row.shop_allowed
 		if not item.validation_errors().is_empty() or result.has(String(item.id)):
 			push_error("Invalid equipment definition: " + String(item.id))
@@ -55,12 +59,16 @@ func values(record: Dictionary) -> Dictionary:
 	for key: String in reward: result[key] = float(result.get(key, 0)) + float(reward[key]) * fraction
 	return result
 
+func entry_morale() -> int:
+	return ENTRY_MORALE.get(String(id), 0)
+
 func describe(record: Dictionary = {}) -> String:
 	var parts := PackedStringArray()
 	for key: String in values(record):
 		var value: float = values(record)[key]
 		parts.append("%s +%s%s" % [LABELS[key], str(int(value)) if is_equal_approx(value, roundf(value)) else str(value), "%" if key in ["crit", "anti", "break", "block", "hit", "evasion"] else ""])
 	var text := " · ".join(parts)
+	if entry_morale() > 0: text += "\n入场气势 +%d（装备合计上限 +%d）" % [entry_morale(), MAX_ENTRY_BONUS]
 	if not description.is_empty(): text += "\n" + description
 	if kind == "growth": text += "\n成长 %d/6 层 · 当前触发 %d/%d" % [record.get("layers", 0), record.get("progress", 0), 2 if id == &"G02" else 3]
 	if kind == "quest": text += "\n任务 %d/%d%s" % [record.get("progress", 0), 6 if id == &"T01" else 12 if id == &"T02" else 3, " · 已完成" if record.get("completed", false) else ""]

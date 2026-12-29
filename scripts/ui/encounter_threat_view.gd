@@ -1,6 +1,8 @@
 extends VBoxContainer
 ## A map preview reads only the public node. Never resolve an unknown room here.
 const Paper := preload("res://scripts/ui/paper_ui.gd")
+const ORDERS := preload("res://scripts/run/field_order.gd")
+var order_line: Label
 const J := Paper.Journal
 # Same orientation as EnemyGrid on the preparation screen.
 const ORDER := [1, 4, 7, 2, 5, 8, 3, 6, 9]
@@ -34,6 +36,9 @@ func setup(dismiss: Callable) -> void:
 	unknown.size_flags_vertical = SIZE_EXPAND_FILL
 	unknown.custom_minimum_size.y = 90
 	add_child(unknown)
+	order_line = Paper.label(self,"",16,J.RUST)
+	order_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	order_line.hide()
 	close_button = Button.new()
 	close_button.text = "返回地图"
 	close_button.custom_minimum_size = Vector2(164, 42)
@@ -49,6 +54,8 @@ func present(node: RunMapNode) -> Vector2i:
 		grid.remove_child(cell)
 		cell.queue_free()
 	var known := node.map_type in RunFlowState.COMBAT_TYPES and node.encounter != null
+	order_line.visible = known and not node.encounter.order.is_empty()
+	order_line.text = ORDERS.brief(node.encounter.order) if order_line.visible else ""
 	grid.visible = known
 	directions.visible = known
 	unknown.visible = not known
@@ -78,7 +85,11 @@ func present(node: RunMapNode) -> Vector2i:
 		caption.clip_text = true
 		caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		caption.add_theme_stylebox_override("normal", J.skin("label", 2))
-	return Vector2i(476, 524)
+		if slot == node.encounter.order.get("slot",-1):
+			caption.add_theme_stylebox_override("normal", J.skin("ember", 3))
+			caption.add_theme_color_override("font_color",Paper.IVORY)
+			caption.text = "将 · " + unit.display_name
+	return Vector2i(500, 556) if order_line.visible else Vector2i(476, 524)
 
 
 func _vacancy() -> StyleBoxFlat:

@@ -65,13 +65,13 @@ func expand_enemy_formation() -> void:
 	formation.enemy_slots = PackedInt32Array(allowed_enemy_slots)
 
 
-func scaled_encounter(source: EncounterDefinition, row: int, kind: StringName) -> EncounterDefinition:
+func scaled_encounter(source: EncounterDefinition, row: int, kind: StringName, supply_battle := false) -> EncounterDefinition:
 	if not recruitment_act or source == null: return source
 	var result := source.duplicate(true) as EncounterDefinition
 	var rank := elite_stat_multiplier if kind == &"elite" else boss_stat_multiplier if kind == &"boss" else 1.0
 	result.hp_multiplier = (enemy_hp_start + maxi(0, row - 1) * enemy_hp_per_row) * rank
 	result.attack_multiplier = (enemy_attack_start + maxi(0, row - 1) * enemy_attack_per_row) * rank
-	preload("res://scripts/run/enemy_lineup.gd").apply(result,id,row,kind)
+	preload("res://scripts/run/enemy_lineup.gd").apply(result,id,row,kind,supply_battle)
 	result.description = "%s敌阵。生命 ×%.2f，双攻 ×%.2f；每场满状态开战。" % [display_name, result.hp_multiplier, result.attack_multiplier]
 	if String(source.id).begins_with("exam_"): result.description += "\n" + source.description
 	if source.has_meta(&"content_threat"): result.description += "\n" + String(source.get_meta(&"content_threat"))

@@ -93,7 +93,11 @@ func _ready() -> void:
 	_enter.pressed.connect(confirm_enter)
 	_continue.pressed.connect(continue_room)
 	_map_scroll.resized.connect(_resize_map)
-	start_new_run()
+	var opening_seed := ""
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--rogtry-seed="):
+			opening_seed = arg.trim_prefix("--rogtry-seed=").strip_edges().left(64)
+	start_new_run(opening_seed)
 
 
 func start_new_run(seed_value: String = "") -> void:
@@ -373,6 +377,10 @@ func _sync() -> void:
 			stats += "%s %s/%s  " % [TYPE_NAMES[kind], flow.map.actual_counts.get(kind, 0), flow.map.targets.get(kind, 0)]
 		%Diagnostics.tooltip_text = "\n".join(flow.diagnostics)
 		if act.recruitment_act: stats = "%s  |  每场满状态  |  数值为测试配置" % act.display_name
+	if flow.workshop != null:
+		stats = "悬赏中 · 击败精英额外获得 1 次散件自选" if flow.workshop.bounty else "精英首胜得随机散件  ·  第九站选遗物"
+		if flow.workshop.supplies + flow.workshop.stamps > 0:
+			stats += "    工坊  ·  自选 %d   锻印 %d" % [flow.workshop.supplies,flow.workshop.stamps]
 	%Diagnostics.text = stats
 	if flow.phase == &"choosing_relic":
 		if not relic_view.visible: _open_relics()

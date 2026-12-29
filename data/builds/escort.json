@@ -43,6 +43,17 @@
       }
     },
     "bindings": {
+      "entry_guard": {
+        "trigger": "entry",
+        "target": {
+          "mode": "front",
+          "count": 1
+        },
+        "effect": {
+          "kind": "control_guard",
+          "amount": 1
+        }
+      },
       "cleanse": {
         "trigger": "after",
         "target": {

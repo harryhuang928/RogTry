@@ -14,6 +14,8 @@ var _wallet: Label
 var _rules_label: Label
 var _cards: HBoxContainer
 var _equipment_cards: HBoxContainer
+var _shop_subtitle: Label
+var workshop_page := preload("res://scripts/ui/workshop_view.gd").new()
 var _owned: Label
 var _notice: Label
 var _refresh: Button
@@ -115,7 +117,7 @@ func _ready() -> void:
 	_cards.size_flags_vertical = SIZE_EXPAND_FILL
 	_cards.add_theme_constant_override("separation",7)
 	store.add_child(_cards)
-	PAPER.label(store,"装备铺",20,PAPER.JADE)
+	_shop_subtitle = PAPER.label(store,"装备铺",20,PAPER.JADE)
 	_equipment_cards = HBoxContainer.new()
 	_equipment_cards.add_theme_constant_override("separation",8)
 	store.add_child(_equipment_cards)
@@ -148,6 +150,21 @@ func _ready() -> void:
 	_overlay.size_flags_vertical = SIZE_SHRINK_CENTER
 	add_child(_overlay)
 	_overlay.hide()
+	add_child(workshop_page)
+	workshop_page.finished.connect(_return_market)
+	workshop_page.updated.connect(func(): changed.emit())
+
+func _workshop(mode: String) -> void:
+	if not _pending.is_empty() or flow.phase != &"shopping": return
+	gear.cancel_selection()
+	_market.hide()
+	workshop_page.open(flow,mode)
+
+func _return_market() -> void:
+	workshop_page.hide()
+	_market.show()
+	sync()
+	_leave.grab_focus()
 
 func _clear(parent: Node) -> void:
 	for child in parent.get_children():
@@ -162,6 +179,7 @@ func _inspect_owned(index: int) -> void:
 
 func _recruit_info(index: int, record: Dictionary, source: String) -> Dictionary:
 	var def := RunFlowState.STARTER_ROSTER.characters[index]
+	if flow.shop.owned.has(index): record.imprints = flow.shop.owned[index].get("imprints",{}).duplicate()
 	var unit := RecruitmentShop.make_recruit(def, record, &"inspect")
 	var caption := "%s  ·  %s 级  ·  %s" % [source, RecruitmentShop.GRADES[int(record.grade)], def.profession_name()]
 	var data := GUIDE.unit_data(unit, caption, def.definition_id)
@@ -200,6 +218,7 @@ func _lock(parent: Control, locked: bool, action: Callable) -> Button:
 
 func present(value: RunFlowState) -> void:
 	flow = value
+	workshop_page.hide()
 	_close_panel()
 	_pending.clear()
 	_pending_run = ""
@@ -208,12 +227,44 @@ func present(value: RunFlowState) -> void:
 		_notice.text = "返回后保留当前商品和刷新费用。"
 	elif flow.last_relic_reward != &"":
 		_notice.text += "  遗物已获得：" + preload("res://scripts/relics/relic_catalog.gd").name_of(flow.last_relic_reward)
+	if flow.workshop != null and flow.shop_reason in [&"entry",&"battle"] and not flow.workshop.receipt.is_empty():
+		_notice.text += "   " + flow.workshop.receipt
 	sync()
 	PAPER.Motion.enter(_market.get_child(0), Vector2(0, -14))
 	PAPER.Motion.cascade(_cards)
 	PAPER.Motion.enter(_equipment_cards, Vector2(0, 14), 0.09)
 	PAPER.Motion.enter(_market.get_child(-1), Vector2(0, 18), 0.12)
 	_refresh.grab_focus()
+
+
+func _would_bench(index: int) -> bool:
+	var active := flow.player_layout.values()
+	if flow.shop.owned.has(index): return index not in active
+	if active.size() >= 5: return true
+	var roster := RunFlowState.STARTER_ROSTER.characters
+	if roster[index].profession != CharacterDefinition.Profession.SPIRIT_MEDIUM: return false
+	for fighter: int in active:
+		if roster[fighter].profession == CharacterDefinition.Profession.SPIRIT_MEDIUM: return true
+	return false
+
+
+func _buy_label(q: Dictionary) -> String:
+	var bench := _would_bench(int(q.index))
+	var target: String = RecruitmentShop.GRADES[int(q.target_grade)]
+	if int(q.target_grade) == 3: return "升 S（战力同 A）"
+	if q.kind == "招募": return ("招入备战 " if bench else "招募 ") + target
+	return ("备战 · " if bench else "") + "%s %s" % [q.kind, target]
+
+
+func _team_status() -> void:
+	var active := flow.player_layout.values()
+	_owned.text = "上阵 %d/5    备战 %d" % [active.size(), flow.shop.owned.size() - active.size()]
+	for box in _team.get_children():
+		var index: int = box.get_meta("party_owner", -1)
+		if index < 0 or index in active: continue
+		var tag := box.get_child(-1) as Label
+		tag.text = "备战 · " + tag.text
+		tag.add_theme_color_override("font_color", GOLD)
 
 
 func sync() -> void:
@@ -225,6 +276,13 @@ func sync() -> void:
 	_rules_label.tooltip_text = "本幕直售   %s\n灰绿 C  ·  蓝紫 B  ·  玫红 A  ·  金色 S\n第二幕开放 B，第三幕开放 A。同名同阶可合成，S 由两张 A 合成。" % " / ".join(supply)
 	_rules_label.mouse_filter = MOUSE_FILTER_PASS
 	_rules_label.text = "悬停查看技能    ·    右键固定    ⓘ"
+	if flow.workshop != null:
+		_rules_label.tooltip_text += "\n最多上阵 5 人，其中通灵师至多 1 人。其余角色可在出战准备时换上。"
+		_rules_label.tooltip_text += "\n持有 5 人后，发牌优先不同角色。开放 B 后，未持有角色的 C 牌抽取权重翻倍。"
+		_rules_label.tooltip_text += "\n持有 6 人起，上一战未出场角色的同阶 C、B 牌抽取权重翻倍。临时下阵不改变权重。"
+		if shop.expanded_supply():
+			var benefit := "上一战未出场的角色更易晋升" if shop.owned.size() > 5 else "招募第 6 人后，替补更易晋升"
+			_rules_label.text = "优先不同角色    ·    %s    ｜    " % benefit + _rules_label.text
 	_heading.text = "幕首商店" if flow.shop_reason == &"entry" else "战后商店" if flow.shop_reason == &"battle" else "旅途商店"
 	var act_finished := flow.shop_reason == &"battle" and flow.current_room_type() == &"boss"
 	if act_finished: _heading.text = "幕末商店"
@@ -238,7 +296,7 @@ func sync() -> void:
 	_clear(_bag)
 	gear.bag(_bag,44,7)
 	gear.party(_team)
-	_owned.text = "队伍   %d" % shop.owned.size()
+	_team_status()
 	if shop.owned.is_empty():
 		_team.size_flags_horizontal = SIZE_EXPAND_FILL
 		var welcome := HBoxContainer.new()
@@ -309,11 +367,12 @@ func sync() -> void:
 		box.add_child(tags)
 		PAPER.label(tags,def.display_name,19,PAPER.INK)
 		PAPER.label(tags,def.profession_name(),15,PAPER.Quality.EDGES[grade]).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		var buy := _button("%s · %d" % [q.kind,q.price], box,request_purchase.bind(slot,shop.revision,flow.run_id))
+		var action := _buy_label(q)
+		var buy := _button("%s · %d" % [action,q.price], box,request_purchase.bind(slot,shop.revision,flow.run_id))
 		buy.name = "Buy%d" % slot
 		if q.kind == "晋升": PAPER.Journal.action(buy,"ember",17)
 		GUIDE.bind_to(buy, show_info)
-		buy.accessibility_name = "%s → %s 级 · %d 金币" % [q.kind, RecruitmentShop.GRADES[int(q.target_grade)], q.price]
+		buy.accessibility_name = "%s · %s · %s 级 · %d 金币" % [def.display_name, action, RecruitmentShop.GRADES[int(q.target_grade)], q.price]
 		buy.disabled = shop.gold < int(q.price)
 		_buttons.append(buy)
 	_refresh.text = "%d 金币" % shop.refresh_cost()
@@ -325,6 +384,19 @@ func sync() -> void:
 func _sync_equipment() -> void:
 	_clear(_equipment_cards)
 	var shop := flow.shop
+	if flow.workshop != null:
+		_shop_subtitle.text = "行军工坊   ·   拖到头像穿戴   ·   散件互拖或同人穿两件会合成，成装不可拆   ·   右键查配方或卸下"
+		_shop_subtitle.tooltip_text = "首幕前两站各掉一件散件，每幕首战得锻印，精英首胜得随机散件。\n左键可依次点两件装备，长按可固定说明。"
+		_shop_subtitle.mouse_filter = MOUSE_FILTER_PASS
+		_shop_subtitle.add_theme_font_size_override("font_size",17)
+		for pair in [["claim","散件自选  × %d" % flow.workshop.supplies],["combine","合成图谱  ·  %d 件闲置" % shop.equipment.loose_parts().size()],["forge","技能锻造  × %d" % flow.workshop.stamps]]:
+			var b := _button(pair[1],_equipment_cards,_workshop.bind(pair[0]))
+			b.name = "Open_" + pair[0]
+			var ready_now: bool = (pair[0]=="claim" and flow.workshop.supplies>0) or (pair[0]=="combine" and shop.equipment.loose_parts().size()>=2) or (pair[0]=="forge" and flow.workshop.stamps>0)
+			PAPER.Journal.action(b,"ember" if ready_now else "jade",18)
+			b.custom_minimum_size.y = 52
+		return
+	_shop_subtitle.text = "装备铺"
 	for slot in shop.equipment_offers.size():
 		var box := _box(_equipment_cards,true,8)
 		box.get_parent().size_flags_horizontal = SIZE_EXPAND_FILL
@@ -382,6 +454,10 @@ func _lock_equipment(slot: int, revision: int, run_id: String) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if is_visible_in_tree() and workshop_page.visible and event.is_action_pressed("ui_cancel"):
+		_return_market()
+		get_viewport().set_input_as_handled()
+		return
 	if is_visible_in_tree() and _overlay.visible and event.is_action_pressed("ui_cancel"):
 		if _pending.is_empty(): _close_panel()
 		else: cancel_purchase()
@@ -425,6 +501,7 @@ func _promotion(index: int, previous: Dictionary, choosing: bool) -> void:
 	back.grab_focus()
 	for route in (["A","B"] if choosing else [""]):
 		var record: Dictionary = {"grade":1,"tier":1,"route":route} if choosing else flow.shop.owned[index]
+		if choosing: record.imprints = previous.get("imprints",{}).duplicate()
 		var unit := RecruitmentShop.make_recruit(def,record,&"after")
 		flow.shop.equipment.apply_to(unit,index)
 		var box := _box(row,false,22)
@@ -494,6 +571,10 @@ func _commit(slot: int, revision: int, run_id: String, route: StringName = &"") 
 	var previous: Dictionary = flow.shop.owned.get(proposal.get("index",-1),{}).duplicate(true)
 	if flow.buy_character(slot, revision, run_id, route):
 		_notice.text = "%s成功  ·  %s" % [proposal.kind, RunFlowState.STARTER_ROSTER.characters[int(proposal.index)].display_name]
+		if int(proposal.index) not in flow.player_layout.values():
+			_notice.text += "  ·  已在备战，可在出战准备时换上"
+			if RunFlowState.STARTER_ROSTER.characters[int(proposal.index)].profession == CharacterDefinition.Profession.SPIRIT_MEDIUM:
+				_notice.text += "（通灵师限上阵 1 人）"
 		if proposal.kind == "晋升": _promotion(proposal.index,previous,false)
 		if int(proposal.target_grade) == 3: _notice.text += "（当前战力沿用 A 级）"
 		changed.emit()

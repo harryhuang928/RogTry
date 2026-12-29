@@ -1,0 +1,59 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RogTry · 首轮试玩</title>
+<style>
+:root{color-scheme:dark;--paper:#ffedc9;--gold:#ffce76;--mint:#a6e5d0;--line:#45685c}*{box-sizing:border-box}
+body{background:radial-gradient(ellipse at top left,#20493d 0,#0b2925 57%,#0b2424);margin:0;color:var(--paper);font:15px/1.65 "Microsoft YaHei",sans-serif;min-height:100vh}
+main{max-width:1660px;width:94%;margin:auto;padding:22px 0}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:13px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding-bottom:12px}h1,h2{margin:0;line-height:1.3;font-family:"STKaiti","KaiTi",serif}
+h1{font-size:30px}h1 span{font:600 14px system-ui;margin-right:16px;color:var(--gold);letter-spacing:2px}
+a{color:var(--mint);text-underline-offset:5px}
+button{cursor:pointer;border:1px solid var(--line);background:#153930;color:var(--paper);border-radius:7px;padding:6px 12px;font:inherit}
+button[aria-pressed=true]{background:var(--paper);color:#244335;border-color:var(--gold)}
+button:hover,button:focus-visible{border-color:var(--gold);outline:none}
+nav{margin:15px 0}#tabs{display:flex;gap:8px}#tips{font-size:13px;color:#c1d9cd}
+section{display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,22%);gap:20px}
+#shot{width:100%;display:block;border-radius:10px;aspect-ratio:16/9;background:#153930;box-shadow:0 10px 30px #0002}
+#open{display:block;align-self:start}aside{display:flex;flex-direction:column;border-top:3px solid var(--gold);padding-top:14px}
+#n{font:600 15px system-ui;color:var(--mint);letter-spacing:2px}h2{font-size:26px;margin:13px 0}p{margin:0 0 10px;color:#f3e7ce;font-size:16px}
+#key{font:700 21px/1.4 "Microsoft YaHei",sans-serif;color:var(--gold);margin:8px 0 14px}
+#note{color:var(--mint);font-size:14px}aside .row{margin-top:auto;padding-top:18px}aside button{flex:1}
+#steps{display:flex;margin-top:16px;gap:9px;flex-wrap:wrap}#steps button{font-size:14px;flex:1;white-space:nowrap}
+footer{margin-top:18px;border-top:1px solid var(--line);padding-top:13px;font-size:13px;color:#bed4c9}
+@media(max-width:920px){section{display:block}aside{margin-top:15px}main{width:93%}h1{font-size:24px}#tabs button{font-size:13px;padding:6px 8px}#tips{display:none}#steps button{flex:1 0 27%}}
+</style>
+<main>
+<header><h1><span>ROGTRY</span>谁能接上第二手？</h1><div class="row"><a href="../opening-play-20261230.md">试玩步骤</a><a href="../opening-references-20261230.md">视频时间点</a></div></header>
+<nav><div id="tabs"></div><div id="tips">方向键切换 · 点击画面查看原图</div></nav>
+<section><a id="open" target="_blank" rel="noopener"><img id="shot" alt=""></a>
+<aside aria-live="polite"><div id="n"></div><h2 id="title"></h2><div id="key"></div><p id="text"></p><p id="note"></p>
+<div class="row"><button id="prev">← 上一张</button><button id="next">下一张 →</button></div></aside></section>
+<div id="steps"></div><footer class="row"><span id="source"></span><span>Godot 4.7.2　·　Windows 实机画面　·　2026.12.30</span></footer>
+</main>
+<script>
+const groups=[
+['第四站实战',[
+['06-command-plan','首轮推演','先看谁能出手','我方 2100　敌方 2053','烛黎在我 2，法师在正后方的我 5。法师现在只有 100 气，能否赶在守卫出手前击倒敌 2 枪兵？','试着先读左侧阵位和中间的行动顺序，再看下一张。'],
+['07-action1','第一手','烛黎先开大','11380 伤害　余 2018','枪兵还活着。烛黎把 50 气和一次立即出手的机会传给正后格法师。','法师的气势从 100 补到 150。若两人中间隔了空格，这次传令会落空。'],
+['07-action2','第二手','法师接令补刀','150 气　→　击倒','法师消耗 150 气发动蓄势大招，暴击扣完枪兵最后的 2018 点生命。敌方还没有行动。','这次额外出手保留了法师的常规行动。第四站首轮共 7 次行动，全战 4 回合。']]],
+['复现这局',[
+['01-opening','招募','保留两次自选','第 1、4、3 张','用种子 supply-4 开局，先选反攻壁垒。依次招募烛黎、缄言使、法师，不刷新，不换阵。','完整工作区可直接运行项目 tools 目录下的 Try-Supply-4.cmd。'],
+['02-supplies','补给','连续两次选上路','余额 60　自选 2 次','前两战分别给厚皮腰带和猎手手套。商店左侧能看到实物，队伍栏上方有战后收据。','右键「开始战斗」可以直接结算，战报仍然保留。'],
+['03-event','事件','第三站去中路','为技能留火','在战地锻坊领第二枚锻印。回地图打开商店，两次自选都选猎手手套。','这局会有一条腰带和三只手套。其他种子的事件及掉落会变化。'],
+['04-item1','安魂坠','第二件直接合成','腰带 ＋ 手套','先把厚皮腰带交给烛黎，再拖一只手套到她的头像。松手前看金框和气势变化。','成装不可拆，松手前按 Esc 可取消。'],
+['04-item3','幻影王冠','让法师也满气','手套 ＋ 手套','把余下两只手套依次拖到法师头像。现在两人都可以 100 气开战。','每人装备提供的入场气势总计最多增加 50。'],
+['05-9','传令','先给烛黎刻传令','大招 → 传令','检查正后格是否站着法师，再确认刻印。传令会在烛黎开大后让法师立即出手。','每个技能只能刻一次。'],
+['05-2','蓄势','把大招门槛抬到 150','大招 → 蓄势','法师现在的 100 气还差 50，正前格的烛黎能补满。确认后去第四站上路。','切回「第四站实战」可以核对推演和真实出手。']]],
+['配装操作',[
+['matrix-1280','全图谱','沿两条轴找成品','5 种散件　15 种配方','绿色标记表示闲置材料足够。悬停看效果，单击固定，点行头或列头只看这种材料。','对角线需要两件相同散件。'],
+['worn-filter-1280','已穿材料','腰带已经在剑士身上','手套 → 剑士','图谱会标出材料穿在谁身上。直接把手套拖给剑士，或者右键卸下腰带再来合成。','图谱的合成按钮只使用闲置散件。'],
+['field-fusion-1280','自动合成','看清成装落在哪格','金框指向第 1 格','鼠标在第 3 格，守卫第 1 格已经有散件。松手后合成裂盾长矛，成品落在第 1 格。','也可依次左键点击两件装备。长按固定说明，右键已穿装备可卸下。'],
+['bench-1280','替补配装','换人前先调装备','我 2 是格号，序 1 是顺序','可以直接拖给已上阵头像或右侧替补。切换阵型时全员下阵，装备留在角色身上。','不需要回商店。'],
+['scope-charge-1280','条件回气','没有两件满气装怎么办','75 ＋ 50 ＋ 25','猎王瞄镜先给 25 入场气势。队友传令补 50，首次实际执行队友给的追加行动，瞄镜再补 25。','最后这 25 在判定能否开大前结算，自己给自己的再动不能触发。'],
+['forge-combo-1280','合击','让两名队友做准备','破甲 ＋ 蚀魔 ＋ 追击','先由两名其他队友各给同一目标一种削弱。再让合击者以额外出手或通灵形态跟进，获得强化并在链末再动。','如果两个目标各中一种削弱，合击不会触发。']]]
+];
+const $=x=>document.getElementById(x);let g=0,i=0;
+function buttons(id,labels,at,handler){$(id).replaceChildren(...labels.map((v,j)=>{const b=document.createElement('button');b.textContent=v;b.setAttribute('aria-pressed',at===j);b.onclick=()=>handler(j);return b}))}
+function render(){let rows=groups[g][1],row=rows[i];$('n').textContent=String(i+1).padStart(2,'0')+' / '+String(rows.length).padStart(2,'0');$('shot').src=$('open').href=row[0]+'.png';$('shot').alt=row[2];['title','key','text','note'].forEach((n,j)=>$(n).textContent=row[j+2]);$('source').textContent=g===2?'操作示例 · 为核对界面，测试预置材料和角色':'正式冒险 · supply-4 · 通过招募、事件与实际战斗取得全部资源';buttons('tabs',groups.map(a=>a[0]),g,j=>{g=j;i=0;render()});buttons('steps',rows.map(a=>a[1]),i,j=>{i=j;render()})}
+function move(n){let l=groups[g][1].length;i=(i+n+l)%l;render()}
+$('next').onclick=()=>move(1);$('prev').onclick=()=>move(-1);document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)});render()
+</script></html>

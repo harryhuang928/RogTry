@@ -6,6 +6,8 @@ var formation_popup: PopupPanel
 var preview := preload("res://scripts/ui/encounter_threat_view.gd").new()
 var room_popup: PopupPanel
 var menu_popup: PopupPanel
+var map_title := Label.new()
+var supply_key := HBoxContainer.new()
 var preview_title: Label
 var preview_text: Label
 var shop_button: Button
@@ -46,7 +48,6 @@ func setup(controller: Control) -> void:
 	var overview: CheckButton = adventure.get_node("%OverviewButton")
 	for key in ["checked","unchecked","checked_disabled","unchecked_disabled"]:
 		overview.add_theme_icon_override(key,PAPER.Journal.image("switch_on" if key.begins_with("checked") else "switch_off"))
-	var map_title := Label.new()
 	map_title.text = "沿金色路径，选择下一站"
 	PAPER.Journal.heading(map_title,19)
 	map_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -70,18 +71,24 @@ func setup(controller: Control) -> void:
 	legend.add_theme_constant_override("separation", 11)
 	legend.alignment = BoxContainer.ALIGNMENT_CENTER
 	content.add_child(legend)
-	for kind: StringName in [&"monster", &"elite", &"unknown", &"treasure", &"boss"]:
+	legend.add_child(supply_key)
+	for kind: StringName in [&"supply", &"monster", &"elite", &"unknown", &"treasure", &"boss"]:
+		var parent := supply_key if kind == &"supply" else legend
 		var icon := preload("res://scripts/ui/map_node_button.gd").new()
-		icon.kind = kind
+		icon.kind = &"monster" if kind == &"supply" else kind
+		icon.supply_battle = kind == &"supply"
 		icon.custom_minimum_size = Vector2(35, 35)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon.focus_mode = Control.FOCUS_NONE
-		legend.add_child(icon)
+		parent.add_child(icon)
 		var label := Label.new()
-		label.text = RunMapView.NAMES[kind]
+		label.text = "补给战" if kind == &"supply" else RunMapView.NAMES[kind]
 		label.add_theme_font_size_override("font_size", 14)
 		label.add_theme_color_override("font_color", PAPER.MUTED)
-		legend.add_child(label)
+		# The compact legend crosses the windmill on the lower edge of the map.
+		label.add_theme_color_override("font_outline_color", PAPER.IVORY)
+		label.add_theme_constant_override("outline_size", 5)
+		parent.add_child(label)
 	var strip := HBoxContainer.new()
 	strip.name = "NodePreviewStrip"
 	strip.add_theme_constant_override("separation", 18)
@@ -265,14 +272,39 @@ func refresh() -> void:
 	var flow: RunFlowState = adventure.flow
 	var node := flow.inspect_node(adventure.selected_id)
 	var available := flow.get_available_nodes()
-	preview_title.text = "选择下一站" if node == null else "幕首" if node.row == 0 else "第 %02d 层 · %s" % [node.row, RunMapView.NAMES.get(node.map_type, "未知房间")]
+	var title: String = RunMapView.NAMES.get(node.map_type, "未知房间") if node != null else ""
+	if node != null and node.opening_gold > 0: title = "补给战"
+	preview_title.text = "选择下一站" if node == null else "幕首" if node.row == 0 else "第 %02d 层 · %s" % [node.row, title]
 	preview_text.text = "点击金色节点前往。"
 	if node != null:
 		var status := "可前往" if node.id in available else "当前位置" if node.id == flow.current_node_id else "已走过" if node.id in flow.completed_nodes else "尚不可达"
 		preview_text.text = status
+		if node.opening_gold > 0 and node.id not in flow.completed_nodes:
+			preview_text.text += "  /  " + node.opening_reward_text()
+		elif flow.workshop != null and node.id not in flow.completed_nodes:
+			if node.map_type in RunFlowState.COMBAT_TYPES:
+				preview_text.text += "  /  %d 金币" % flow.battle_gold(node, node.map_type)
+				if node.row == 1: preview_text.text += "  ·  锻印 ×1"
+				if node.map_type == &"elite":
+					if flow.workshop.first_elite: preview_text.text += "  ·  随机散件 ×1"
+					if flow.workshop.bounty: preview_text.text += "  ·  悬赏自选 ×1"
+			elif node.map_type == &"treasure":
+				preview_text.text += "  /  %d 金币  ·  遗物三选一" % flow.act.treasure_gold
 		if node.id in available:
-			preview_text.text += "  /  右键或长按预览敌阵" if node.map_type in RunFlowState.COMBAT_TYPES else "  /  进入后揭示"
-	adventure._enter.text = "前往 · " + String(RunMapView.NAMES.get(node.map_type, "下一站")) if node != null and not adventure._enter.disabled else "仅可前往相邻节点"
+			if node.map_type in RunFlowState.COMBAT_TYPES: preview_text.text += "  /  右键或长按预览敌阵"
+			elif node.map_type == &"unknown": preview_text.text += "  /  进入后揭示"
+	adventure._enter.text = "前往 · " + title if node != null and not adventure._enter.disabled else "仅可前往相邻节点"
+	supply_key.visible = flow.workshop != null and flow.act.id == &"first_act"
+	map_title.text = "沿金色路径，选择下一站"
+	if flow.workshop != null:
+		var rewards := flow.workshop
+		map_title.text = "精英首胜 · 随机散件 ×1     第九站 · 遗物三选一" if rewards.first_elite else "本幕精英首胜奖励已领"
+		if not available.is_empty() and flow.inspect_node(available[0]).opening_gold > 0:
+			map_title.text = "补给战  ·  " + flow.inspect_node(available[0]).opening_reward_text()
+		if rewards.bounty:
+			map_title.text = "悬赏中 · 本幕击败精英，额外获得 1 次散件自选" if rewards.can_reach_elite(flow) else "悬赏已错过 · 本条路线没有精英"
+		if rewards.supplies + rewards.stamps > 0:
+			map_title.text += "      工坊 · 自选 %d   锻印 %d" % [rewards.supplies,rewards.stamps]
 	shop_button.visible = flow.can_reopen_shop()
 	current_button.visible = adventure._room_panel.visible
 	var camera_key := "%s:%s:%s" % [flow.run_id, flow.act.id if flow.act != null else &"", flow.current_node_id]

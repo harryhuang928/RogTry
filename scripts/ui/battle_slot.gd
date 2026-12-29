@@ -3,7 +3,10 @@ extends Button
 signal equipment_inspected(title: String, description: String)
 const Paper := preload("res://scripts/ui/paper_ui.gd")
 const GUIDE := preload("res://scripts/ui/field_guide.gd")
+var _badge: Label
 var _slot_label: Label
+var _position_id: Label
+var _position_style := Paper.small_badge()
 var _name_label: Label
 var _hp_label: Label
 var _health: ProgressBar
@@ -61,7 +64,21 @@ func _ready() -> void:
 	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_plate.add_theme_stylebox_override("panel", Paper.style("nameplate", 2))
 	_footer.add_child(_plate)
-	_name_label = Paper.label(_plate, "", 14)
+	# Match the forecast's 我2 / 敌4 notation without sharing the corners
+	# used by entry morale, initiative order and the field command.
+	var name_row := HBoxContainer.new()
+	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_row.add_theme_constant_override("separation", 2)
+	_plate.add_child(name_row)
+	_position_id = Paper.label(name_row, "", 14, Paper.IVORY)
+	_position_style.content_margin_left = 3
+	_position_style.content_margin_right = 3
+	_position_id.add_theme_stylebox_override("normal", _position_style)
+	_position_id.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_position_id.hide()
+	_name_label = Paper.label(name_row, "", 14)
+	_name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name_label.clip_text = true
 	_name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -99,7 +116,26 @@ func _ready() -> void:
 	morale_fill.bg_color = Color("799eae")
 	_morale.add_theme_stylebox_override("fill", morale_fill)
 
+var _opening: Label
+var _show_energy := false
+
 func present(slot: int, order: int, fighter: BattleUnit, editable: bool, selected: bool, highlighted: bool) -> void:
+	if _opening == null:
+		_opening = Paper.label(self,"",13,Paper.IVORY)
+		_opening.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_opening.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_opening.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_opening.add_theme_constant_override("outline_size",5)
+		_opening.add_theme_color_override("font_outline_color",Color("143631"))
+		_opening.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+		_opening.offset_right = 60
+		_opening.offset_top = 3
+		_opening.offset_bottom = 23
+	_opening.hide()
+	_show_energy = fighter != null and (fighter.team_id == &"ally" or fighter.current_morale >= fighter.ultimate_threshold)
+	if _show_energy:
+		_opening.text = "%d/%d" % [fighter.current_morale,fighter.ultimate_threshold]
+		_opening.add_theme_color_override("font_color",Color("ffe386") if fighter.current_morale >= fighter.ultimate_threshold else Paper.IVORY)
 	_slot = slot
 	_open = order > 0
 	queue_redraw()
@@ -127,6 +163,8 @@ func present(slot: int, order: int, fighter: BattleUnit, editable: bool, selecte
 	_art.texture = Paper.bust(role)
 	# Approved profession drawings face left; allied stage faces its opponent on the right.
 	_art.flip_h = fighter.team_id == &"ally"
+	_position_id.text = ("我" if fighter.team_id == &"ally" else "敌") + str(slot)
+	_position_style.bg_color = Paper.JADE if fighter.team_id == &"ally" else Paper.Journal.RUST
 	_name_label.text = fighter.display_name + (" · 阵亡" if not fighter.is_alive() else "")
 	_hp_label.text = "%d / %d" % [fighter.current_hp, fighter.get_stats().max_hp]
 	_health.max_value = fighter.get_stats().max_hp
@@ -143,6 +181,8 @@ func present(slot: int, order: int, fighter: BattleUnit, editable: bool, selecte
 
 func set_preparing(value: bool, editing: bool = false) -> void:
 	_paper_mode = value
+	_position_id.visible = value and _fighter_present
+	if _opening != null: _opening.visible = value and _show_energy and not editing
 	queue_redraw()
 	custom_minimum_size = Vector2(112, 126) if not value else Vector2(100, 110)
 	_slot_label.visible = not value or (_open and editing)
@@ -154,15 +194,15 @@ func set_preparing(value: bool, editing: bool = false) -> void:
 		_art.texture = _portrait
 	if value:
 		_empty.visible = not _fighter_present and editing and _open
-		_empty.text = "+\n拖入角色"
+		_empty.text = "我%d\n拖入角色" % _slot
 		_empty.add_theme_font_size_override("font_size",16)
 		_empty.add_theme_color_override("font_color",Paper.JADE)
 	if value and editing and _open:
-		_slot_label.text = str(_order)
+		_slot_label.text = "序%d" % _order
 		_slot_label.position = Vector2(1,2)
-		_slot_label.custom_minimum_size = Vector2(26,28)
+		_slot_label.custom_minimum_size = Vector2(36,28)
 		_slot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_slot_label.add_theme_font_size_override("font_size",16)
+		_slot_label.add_theme_font_size_override("font_size",15)
 		_slot_label.add_theme_stylebox_override("normal", Paper.Journal.skin("tab",1))
 		_slot_label.reset_size()
 		_slot_label.add_theme_color_override("font_color",Paper.IVORY)
@@ -188,6 +228,24 @@ func set_preparing(value: bool, editing: bool = false) -> void:
 	_stage.offset_bottom = -49 if value else -34
 	fit_card()
 
+func mark_order(text: String) -> void:
+	if _badge == null and text.is_empty(): return
+	if _badge == null:
+		_badge = Paper.label(self,"",13,Paper.IVORY)
+		_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		_badge.offset_left = -39
+		_badge.offset_right = -1
+		_badge.offset_top = 1
+		_badge.offset_bottom = 25
+	_badge.visible = not text.is_empty()
+	_badge.text = text
+	if _badge.visible:
+		_badge.add_theme_stylebox_override("normal",Paper.Journal.skin("ember" if _enemy else "jade",1))
+
+
 func show_opponent() -> void:
 	_enemy = true
 	_rack.hide()
@@ -196,7 +254,13 @@ func show_opponent() -> void:
 func fit_card() -> void:
 	if not _paper_mode: return
 	var s := clampf(minf(size.x / 126.0, size.y / 148.0),1.0,1.5)
-	_name_label.add_theme_font_size_override("font_size",roundi(15*s))
+	_position_id.add_theme_font_size_override("font_size",roundi(14*s))
+	var name_width := size.x - 14 - _position_id.get_combined_minimum_size().x
+	var pixels := roundi(15*s)
+	var font := _name_label.get_theme_font("font")
+	while pixels > 12 and font.get_string_size(_name_label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x > name_width:
+		pixels -= 1
+	_name_label.add_theme_font_size_override("font_size",pixels)
 	_stage.offset_top = 15*s
 	_stage.offset_bottom = -52*s
 	_footer.offset_top = -55*s

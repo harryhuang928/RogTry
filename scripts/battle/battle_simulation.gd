@@ -4,6 +4,7 @@ extends RefCounted
 
 const ALLY: StringName = &"ally"
 const ENEMY: StringName = &"enemy"
+const PATTERNS := preload("res://scripts/skills/workshop_patterns.gd")
 
 var formation: FormationDefinition
 var rules: BattleRules
@@ -19,6 +20,8 @@ var last_error: String = ""
 var battle_seed: int = 0
 var overtime_active: bool = false
 var effects: KeywordRuntime
+const ORDER_RUNTIME := preload("res://scripts/battle/field_order_runtime.gd")
+var field_order := ORDER_RUNTIME.new()
 var encounter_buff_runtime = preload("res://scripts/battle/encounter_buff_runtime.gd").new()
 var relic_runtime = preload("res://scripts/relics/relic_battle_runtime.gd").new()
 
@@ -68,6 +71,9 @@ func start(ally: Dictionary, enemy: Dictionary, seed_value: int, relic_ids: Arra
 				recruit, StringName("%s:%d" % [team, slot]), team, StringName(str(slot)),
 				-1, rules.initial_morale
 			)
+			if fighter.ultimate_threshold != PATTERNS.CHARGED_ULTIMATE:
+				fighter.ultimate_threshold = rules.ultimate_threshold
+				fighter.ultimate_cost = rules.ultimate_cost
 			units.append(fighter)
 			_orders[team].append(fighter)
 			team_speeds[team] = int(team_speeds[team]) + fighter.get_stats().speed
@@ -83,13 +89,17 @@ func start(ally: Dictionary, enemy: Dictionary, seed_value: int, relic_ids: Arra
 	encounter_buff_runtime = preload("res://scripts/battle/encounter_buff_runtime.gd").new()
 	var buff_source: RunUnit = enemy.values()[0]
 	encounter_buff_runtime.setup(self, buff_source.encounter_buffs)
+	field_order = ORDER_RUNTIME.new()
+	field_order.setup(self,buff_source.field_order)
 	relic_runtime = preload("res://scripts/relics/relic_battle_runtime.gd").new()
 	relic_runtime.setup(self, relic_ids)
 	_begin_round()
 	for hostile in [false, true]:
+		if hostile: field_order.prepare_defense()
 		for fighter: BattleUnit in units:
 			effects.emit(&"entry", fighter, {"groups": {}, "hostile_phase": hostile})
 	relic_runtime.apply_entry()
+	field_order.enter()
 	return true
 
 
@@ -119,6 +129,9 @@ func _validate(ally: Dictionary, enemy: Dictionary) -> String:
 				return "Morale capacity is below required initial morale"
 			if recruit.get_basic_skill() == null or recruit.get_ultimate_skill() == null:
 				return "Fighter needs basic and ultimate skills"
+			for skill: String in recruit.imprints:
+				if not PATTERNS.compatible(recruit, skill, recruit.imprints[skill]):
+					return "Incompatible skill imprint"
 	return ""
 
 
@@ -171,15 +184,22 @@ func step() -> Dictionary:
 		var skipped := _record({"type": &"action_skipped", "actor": actor.entity_id,
 			"actor_name": actor.display_name, "reason": &"controlled", "consumes_normal": not is_extra,
 			"source": &"extra" if is_extra else &"normal", "extra_kind": request.get("extra_kind", &""),
+			"team": actor.team_id, "root_action": request.get("root_action", action_number),
+			"cause_action": request.get("cause_action", 0), "granted_by": request.get("granted_by", &""),
 			"grant_id": request.get("grant_id", 0)})
 		_current_team = next_team
 		return skipped
-	var ultimate := actor.current_morale >= rules.ultimate_threshold and (
-		actor.current_morale >= rules.ultimate_cost
+	if is_extra and actor.pending_gear_morale.has("R07"):
+		var grantor := _find_entity(request.get("granted_by",&""))
+		if grantor != null and grantor != actor and grantor.team_id == actor.team_id:
+			# This opportunity survived control. Its skill has yet to be chosen.
+			effects.equipment_morale(actor,"R07",grantor.entity_id,action_number + 1)
+	var ultimate := actor.current_morale >= actor.ultimate_threshold and (
+		actor.current_morale >= actor.ultimate_cost
 	)
 	if ultimate and actor.blocks(&"ultimate"):
 		ultimate = false
-		_record({"type": &"ultimate_sealed", "actor": actor.entity_id, "morale": actor.current_morale})
+		_record({"type": &"ultimate_sealed", "actor": actor.entity_id, "morale": actor.current_morale}, action_number + 1)
 	var payload := actor.prepare_ultimate_attack() if ultimate else actor.prepare_basic_attack()
 	effects.begin_action(actor, ultimate, request)
 	if not ultimate and request.get("precision", false):
@@ -212,7 +232,7 @@ func step() -> Dictionary:
 	var target_before := target.current_morale if target != null else 0
 	var hp_before := target.current_hp if target != null else 0
 	if ultimate:
-		actor.try_spend_morale(rules.ultimate_cost)
+		actor.try_spend_morale(actor.ultimate_cost)
 	var damage := {"outcome": &"SUPPORT", "damage": 0, "base_power": 0.0,
 		"hit": &"not_checked", "block": &"not_checked", "critical": &"not_checked"}
 	var hp_lost := 0
@@ -221,11 +241,15 @@ func step() -> Dictionary:
 	if payload.deals_damage:
 		effects.prepare_bonuses(actor)
 		var pierced := {}
-		for victim: BattleUnit in targets_list: pierced[victim.entity_id] = effects.pierces(actor, victim)
+		var spearhead := field_order.leads_attack(actor)
+		for victim: BattleUnit in targets_list:
+			pierced[victim.entity_id] = effects.pierces(actor, victim) or (spearhead and victim == target)
 		var hit_flags: Array[bool] = []
 		var hit_traces: Array[Dictionary] = []
 		# Preflight only for shared protection; ordinary single-target RNG stays compatible.
 		var shared_active: bool = not effects.shared.get(target.team_id, []).is_empty()
+		# A secondary target may consume the last shared charge during preflight.
+		var pierced_order := field_order.would_pierce(pierced,shared_active)
 		if shared_active:
 			for victim: BattleUnit in targets_list:
 				var trace := {}
@@ -236,6 +260,7 @@ func step() -> Dictionary:
 			var victim := targets_list[index]
 			var options := effects.options(actor, victim)
 			options["encounter_multiplier"] = encounter_buff_runtime.damage_multiplier(actor, victim)
+			var order_effect := field_order.adjust(actor,victim,payload,options)
 			if shared_active:
 				options.hit_passed = hit_flags[index]
 				options.hit_roll = hit_traces[index].hit_roll
@@ -253,10 +278,19 @@ func step() -> Dictionary:
 			if index > 0 and payload.secondary_multiplier >= 0: payload.base_power = payload.scaling_value * payload.secondary_multiplier
 			var resolved := DamageResolver.resolve(actor, victim, payload, rules, _rng, options)
 			if pierced[victim.entity_id]: resolved["immunity_pierce"] = true
+			if spearhead and victim == target: order_effect = "号令增伤 · 穿透"
 			payload.base_power = original_power
 			var lost := victim.apply_damage(int(resolved.damage))
+			if lost > 0:
+				if options.has("imprint_combo"):
+					effects.imprints.commit_combo(actor, victim, options.imprint_combo)
+				if pierced_order and victim == field_order.leader: field_order.on_pierced()
+				if not order_effect.is_empty(): resolved["field_order"] = order_effect
+				for label: String in options.get("gear_effects",[]):
+					effects.presentation.append({"source":actor.entity_id,"target":victim.entity_id,
+						"kind":&"equipment","label":label,"hp":0,"morale":0})
 			relic_runtime.after_resolution(victim, resolved)
-			resolutions.append({"target": victim.entity_id, "target_name": victim.display_name, "resolution": resolved, "hp_lost": lost, "killed": not victim.is_alive()})
+			resolutions.append({"target": victim.entity_id, "target_name": victim.display_name, "resolution": resolved, "hp_lost": lost, "hp_after_hit": victim.current_hp, "killed": not victim.is_alive()})
 			if index == 0:
 				damage = resolved
 				hp_lost = lost
@@ -266,6 +300,7 @@ func step() -> Dictionary:
 			elif resolved.outcome not in [&"MISS", &"IMMUNE"]:
 				victim.gain_morale(rules.hit_received_morale)
 				var hit_context := effects.current.duplicate()
+				hit_context.had_breach = options.armor_down > 0 or options.magic_down > 0
 				hit_context.target = victim
 				hit_context.attacker = actor
 				effects.emit(&"hit", actor, hit_context)
@@ -290,6 +325,7 @@ func step() -> Dictionary:
 		"actor_slot": int(String(actor.slot_id)),
 		"target_slot": int(String(target.slot_id)) if target != null else -1,
 		"skill_id": payload.skill_id, "ultimate": ultimate, "resolution": damage,
+		"ultimate_threshold": actor.ultimate_threshold, "morale_spent": actor.ultimate_cost if ultimate else 0,
 		"hp_before": hp_before, "hp_after": target.current_hp if target != null else 0, "hp_lost": hp_lost,
 		"actor_morale_before": actor_before, "actor_morale_after": actor.current_morale,
 		"target_morale_before": target_before,
@@ -345,6 +381,7 @@ func _note_death(fighter: BattleUnit, reason: StringName) -> bool:
 	if int(_reported_deaths.get(fighter.entity_id, -1)) == fighter.death_count:
 		return false
 	_reported_deaths[fighter.entity_id] = fighter.death_count
+	if fighter == field_order.leader and fighter.death_count == 1: field_order.dismiss()
 	for target: BattleUnit in units: target.remove_status_source(fighter.entity_id)
 	_remaining.erase(fighter.entity_id)
 	_record({"type": &"unit_died", "entity": fighter.entity_id, "team": fighter.team_id,
@@ -477,6 +514,12 @@ func _grant_extra(grantor: BattleUnit, receiver: BattleUnit, skill_id: StringNam
 		if modifiers.has(key): request[key] = modifiers[key]
 	if priority:
 		_extra_actions.push_front(request)
+	elif extra_kind != &"delayed" and not _extra_actions.is_empty() and _extra_actions.back().extra_kind == &"delayed":
+		# Ordinary follow-ups created by a combo still run ahead of deferred turns.
+		var position := _extra_actions.size() - 1
+		while position > 0 and _extra_actions[position - 1].extra_kind == &"delayed":
+			position -= 1
+		_extra_actions.insert(position, request)
 	else:
 		_extra_actions.append(request)
 	var granted := request.duplicate()
@@ -512,6 +555,7 @@ func _begin_round() -> void:
 	round_number += 1
 	effects.begin_round()
 	encounter_buff_runtime.begin_round()
+	field_order.begin_round()
 	relic_runtime.begin_round()
 	_remaining.clear()
 	_cursors = {ALLY: 0, ENEMY: 0}
@@ -573,10 +617,10 @@ func _finish(outcome: StringName) -> void:
 	_record({"type": &"battle_ended", "result": outcome})
 
 
-func _record(event: Dictionary) -> Dictionary:
+func _record(event: Dictionary, event_action := -1) -> Dictionary:
 	event["sequence"] = events.size() + 1
 	event["round"] = round_number
-	event["action"] = action_number
+	event["action"] = action_number if event_action < 0 else event_action
 	events.append(event)
 	return event
 

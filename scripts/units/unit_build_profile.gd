@@ -58,6 +58,8 @@ func validation_errors() -> PackedStringArray:
 			errors.append("Promotion route must have two stages")
 		for tier: int in range(3):
 			var config := configuration(route, tier)
+			if config.has("spirit_threshold") and (int(config.spirit_threshold) <= 0 or int(config.spirit_threshold) != config.spirit_threshold):
+				errors.append("Spirit threshold must be a positive integer")
 			for id: String in config.get("bindings", {}):
 				errors.append_array(SkillBinding.from_data(id, config.bindings[id]).validation_errors())
 			for key: String in config.get("skills", {}):

@@ -65,4 +65,5 @@ func trigger(id: StringName, unit: BattleUnit, amount: int) -> void:
 func describe() -> String:
 	var text := CATALOG.describe(ids)
 	if &"impatience" in ids: text += "\n忍无可忍：%d/7 次%s" % [mini(ally_actions, 7), "（已结算）" if impatience_used else ""]
-	return text
+	var order := battle.field_order.describe()
+	return text if order.is_empty() else order + ("\n" + text if not text.is_empty() else "")

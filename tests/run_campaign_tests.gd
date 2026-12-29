@@ -84,7 +84,7 @@ func add_preservation_fixture(flow: RunFlowState) -> void:
 		if not flow.shop.offers[slot].is_empty():
 			check(flow.lock_shop_slot(slot, flow.shop.revision, flow.run_id), "Reserve a character across chapters")
 			break
-	check(flow.lock_equipment_slot(0, flow.shop.revision, flow.run_id), "Reserve equipment across chapters")
+	check(flow.shop.equipment_offers.is_empty() and not flow.lock_equipment_slot(0, flow.shop.revision, flow.run_id), "Campaign has no equipment sales or lockable gear offers")
 
 func boss_fixture(flow: RunFlowState) -> RoomResult:
 	# Bypasses the path and injects victory on the map's authored boss. Real-route

@@ -65,6 +65,8 @@ func show_map(value: ActMap, rows: int, columns: int) -> void:
 			var button := NODE.new()
 			button.name = "Node_" + String(node.id).replace(":", "_")
 			button.kind = node.map_type
+			button.supply_battle = node.opening_gold > 0
+			if button.supply_battle: button.accessibility_name = "补给战 · " + node.opening_reward_text()
 			button.pressed.connect(_activate.bind(node.id))
 			button.mouse_entered.connect(_preview.bind(node.id))
 			button.focus_entered.connect(_preview.bind(node.id))

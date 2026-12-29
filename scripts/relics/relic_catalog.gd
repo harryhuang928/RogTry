@@ -3,20 +3,20 @@ extends RefCounted
 const OPENING: Array[StringName] = [&"war_banner", &"counter_bastion", &"soul_lantern"]
 const RUN: Array[StringName] = [&"march_drum", &"reserve_ward", &"field_medicine", &"echo_hourglass", &"spirit_chime", &"crit_sigil", &"guard_clasp", &"cleave_mark", &"binding_seal", &"followthrough_badge", &"ward_pact"]
 const DATA := {
-	&"crit_sigil": ["猎隙徽记", "我方出手实际造成暴击伤害后，仍存活的出手者获得5气势。同次出手最多触发1次，每战全队共3次；满气也消耗次数。", &"common"],
-	&"guard_clasp": ["固守扣环", "我方成功格挡且未阵亡时，立即回复该角色5%最大生命。每战全队共2次；禁疗或满血仍消耗次数，不复活，攻击免疫不触发。", &"common"],
-	&"cleave_mark": ["展锋印记", "我方同次出手实际扣除至少2名不同敌人的生命后，仍存活的出手者获得8气势。每战全队共2次；未命中、完全免疫和重复命中同一敌人不计入，满气也消耗次数。", &"rare"],
-	&"binding_seal": ["缚敌刻印", "我方实际对敌人新增控制或封印时，气势最低的其他存活队友获得8气势；同气势优先小阵位。同次出手最多1次，每战全队共2次；控制保护抵消或刷新已有同类状态不触发，满气也消耗次数。", &"rare"],
-	&"followthrough_badge": ["接战徽章", "我方本场首次完成额外出手并结算超限代价后，若出手者仍存活，则自身获得15气势。每战全队仅1次；受控跳过不触发，满气也消耗次数，不授予额外出手。", &"epic"],
+	&"crit_sigil": ["猎隙徽记", "我方暴击造成伤害后，出手者回 5 气势，攻击最高的其他队友下次出手增伤 20%。同一出手只触发一次，每战共 3 次。", &"common"],
+	&"guard_clasp": ["固守扣环", "成功格挡并存活后，回复自身 5% 最大生命，给攻击最高的其他队友 1 层控制保护。全队每战 2 次，禁疗仍消耗次数。", &"common"],
+	&"cleave_mark": ["展锋印记", "首位单体普攻、群攻大招的队员入场回 25 气势。全队前两次伤及多名敌人后，出手者回 8 气势，受伤者破甲和蚀魔 20% 至下回合结束。", &"rare"],
+	&"binding_seal": ["缚敌刻印", "每次出手首次成功新增眩晕或封印后，气势最低的其他队友回 8 气势，下次出手增伤 25%。每战共 2 次，抵消和刷新不触发。", &"rare"],
+	&"followthrough_badge": ["接战徽章", "首次额外出手结算后，若出手者存活，自身回 15 气势，攻击最高的其他队友下次出手增伤 30%。每战一次。", &"epic"],
 	&"ward_pact": ["守阵契印", "敌方整次出手结算后，若我方成功免疫，则首位成功免疫者以外生命比例最低的存活队友获得1层攻击免疫，至本回合结束；同生命比例优先小阵位。每战全队仅1次，共享免疫不重复触发，后续免疫不再补给；无其他队友不生效。", &"epic"],
 	&"war_banner": ["破晓战旗", "每场战斗入场效果结算后，我方全体获得15气势，不超过容量。", &"rare"],
 	&"counter_bastion": ["反攻壁垒", "入场后我方阵位编号最小的2名存活角色各获得1层攻击免疫，至第1回合结束。这2名角色本场首次成功免疫攻击后各获得10气势；穿透与未命中不触发。", &"epic"],
 	&"soul_lantern": ["引魂明灯", "入场后我方通灵师获得2积魂；仍按原有阈值与封灵规则通灵。没有通灵师时不生效。", &"rare"],
-	&"march_drum": ["行军鼓", "我方每名角色本场前3次普通行动完成后，各额外获得3气势。额外出手、受控跳过及阵亡出手者不触发。", &"common"],
-	&"reserve_ward": ["后备护符", "第2回合开始时，我方生命比例最低的1名存活角色获得1层攻击免疫，至本回合结束。同生命比例按阵位编号从小到大选择。", &"rare"],
-	&"field_medicine": ["急救药箱", "第2回合开始时，为我方生命比例最低的1名存活角色回复其15%最大生命，每战仅一次；受禁疗影响，不复活。同生命比例按阵位编号从小到大选择。", &"common"],
+	&"march_drum": ["行军鼓", "每名队员前 3 次普通行动各回 3 气势。完成第三次时，为攻击最高的其他队友下次出手增伤 20%。额外出手不计。", &"common"],
+	&"reserve_ward": ["后备护符", "第 2 回合开始时，生命比例最低的队员获得 1 层攻击免疫，当回合有效，且下次出手增伤 30%。", &"rare"],
+	&"field_medicine": ["急救药箱", "第 2 回合开始时，生命比例最低的队员回复 15% 最大生命，并获得 1 层控制保护。禁疗只阻止回复。", &"common"],
 	&"echo_hourglass": ["回响沙漏", "我方累计完成第8次普通行动后，若出手者仍存活且战斗未结束，则获得1次额外出手。每场仅一次，额外出手与受控跳过不计数。", &"epic"],
-	&"spirit_chime": ["唤灵风铃", "我方通灵师本场首次成功通灵时，我方全体存活角色获得10气势。每场仅一次；封灵期间不提前触发。", &"rare"],
+	&"spirit_chime": ["唤灵风铃", "我方首次成功通灵时，全队各回 10 气势，通灵者下次出手增伤 30%。封灵期间不提前触发。", &"rare"],
 }
 const QUALITIES: Array[StringName] = [&"common", &"rare", &"epic"]
 const QUALITY_NAMES := {&"common": "普通", &"rare": "稀有", &"epic": "史诗"}
@@ -101,3 +101,10 @@ static func describe(ids: Array[StringName]) -> String:
 	for id in ids:
 		if is_valid(id): lines.append("【%s】%s" % [display_name_of(id), description_of(id)])
 	return "\n".join(lines)
+
+# Shared by the live battle and non-mutating shop previews.
+const BANNER_MORALE := 15
+const CLEAVE_MORALE := 25
+
+static func cleave_eligible(basic: AttackSkillDefinition, ultimate: AttackSkillDefinition) -> bool:
+	return basic.target_keyword.count == 1 and ultimate.deals_damage and ultimate.target_keyword.count != 1

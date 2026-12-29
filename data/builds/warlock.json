@@ -37,6 +37,24 @@
       }
     },
     "bindings": {
+      "ban_before_erosion": {
+        "trigger": "hit",
+        "target": {
+          "mode": "recipient",
+          "count": 1
+        },
+        "effect": {
+          "kind": "healing_block"
+        },
+        "condition": {
+          "primary": true,
+          "target_status": "magic_down"
+        },
+        "limit": {
+          "scope": "battle",
+          "count": 1
+        }
+      },
       "basic_erosion": {
         "trigger": "hit",
         "target": {

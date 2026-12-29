@@ -28,6 +28,11 @@ var current_morale: int:
 var morale_capacity: int:
 	get:
 		return _morale_capacity
+var ultimate_threshold := 100
+var ultimate_cost := 100
+var imprints: Dictionary = {}
+# Keyed by item definition, so duplicate copies share this wearer's one use.
+var pending_gear_morale: Dictionary = {}
 var display_name: String:
 	get:
 		return _spirit_display_name if _is_spirit_form else _display_name
@@ -137,18 +142,25 @@ static func create_from_run(
 	result._spirit_basic_skill = unit.get_spirit_basic_skill()
 	result._spirit_ultimate_skill = unit.get_spirit_ultimate_skill()
 	result.bindings = unit.get_bindings()
+	result.imprints = unit.imprints.duplicate()
+	for binding: SkillBinding in unit.item_bindings:
+		var params := binding.effect.parameters
+		if params.has("morale_gear"):
+			result.pending_gear_morale[params.morale_gear] = params.morale_label
 	result.soul_mode = unit.get_soul_mode()
 	result.first_death_souls = unit.get_first_death_souls()
 	result.soul_chain_cap = unit.get_soul_chain_cap()
 	result._uses_full_starting_hp = starting_hp == -1
 	var profile := unit.get_resource_profile()
-	result._morale_capacity = profile.morale_capacity
+	const PATTERNS := preload("res://scripts/skills/workshop_patterns.gd")
+	result.ultimate_threshold = PATTERNS.ultimate_threshold(unit)
+	result.ultimate_cost = result.ultimate_threshold
+	result._morale_capacity = PATTERNS.CHARGED_ULTIMATE if result.ultimate_threshold == PATTERNS.CHARGED_ULTIMATE else profile.morale_capacity
 	result._current_hp = result._entry_stats.max_hp if starting_hp == -1 else clampi(
 		starting_hp, 0, result._entry_stats.max_hp
 	)
-	result._current_morale = profile.initial_morale if starting_morale == -1 else clampi(
-		starting_morale, 0, profile.morale_capacity
-	)
+	var base := profile.initial_morale if starting_morale == -1 else starting_morale
+	result._current_morale = PATTERNS.initial_morale(unit, base, result._morale_capacity)
 	return result
 
 

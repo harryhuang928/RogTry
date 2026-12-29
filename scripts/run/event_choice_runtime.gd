@@ -51,6 +51,7 @@ static func is_eligible(event: NeutralEventDefinition, flow: RefCounted, row: in
 func prepare(event: NeutralEventDefinition, flow: RefCounted) -> void:
 	proposals.clear()
 	var rng := RunRandom.create_rng(flow.root_seed, flow.act.id, &"event_choices", flow.current_node_id)
+	if flow.workshop != null and flow.workshop.prepare(event, flow, rng, self): return
 	if CHAPTER_OFFERS.handles(event.choice_kind):
 		proposals.assign(CHAPTER_OFFERS.prepare(event, flow, rng))
 		if proposals.is_empty(): add_leave("离开")
@@ -104,6 +105,8 @@ func views(flow: RefCounted) -> Array[Dictionary]:
 		var view := {"id": proposal.id, "title": proposal.title, "description": proposal.description, "enabled": reason.is_empty(), "reason": reason}
 		# Pass only public, fixed preview data. Never expose the mutable offer or draw again.
 		match proposal.kind:
+			&"cache": view.relic_id = proposal.new_relic
+			&"scrap": view.equipment_ids = [proposal.old_definition]
 			&"equipment": view.equipment_ids = [proposal.equipment]
 			&"reforge":
 				view.equipment_ids = [proposal.equipment]
@@ -127,6 +130,15 @@ func unavailable_reason(proposal: Dictionary, flow: RefCounted) -> String:
 	var cost := int(proposal.get("cost", 0))
 	if flow.shop.gold < cost: return "金币不足，还差%d金币。" % (cost - flow.shop.gold)
 	match proposal.kind:
+		&"cache":
+			if proposal.new_relic in flow.relic_ids: return "已持有这件遗物。"
+		&"sacrifice":
+			if proposal.old_relic not in owned_relics(flow,true): return "这件遗物已离队。"
+		&"expedition":
+			if proposal.id == &"hunt" and not flow.workshop.can_hunt(flow): return "当前无法接取悬赏。"
+		&"scrap":
+			var bag: EquipmentInventory = flow.shop.equipment
+			if proposal.uid not in bag.loose_parts() or bag.instances[proposal.uid].definition != proposal.old_definition: return "这件散件已不在备战栏。"
 		&"equipment_bundle":
 			var ids: Variant = proposal.get("equipments")
 			if not ids is Array or not flow.shop.equipment.event_bundle_valid(ids): return "展示的两件装备已不完整或不可领取。"
@@ -159,11 +171,15 @@ func commit(option_id: StringName, flow: RefCounted) -> Dictionary:
 	var gain := int(selected.get("gain", 0))
 	var result_text := String(selected.title) + "\n"
 	match selected.kind:
+		&"cache", &"expedition", &"scrap", &"sacrifice":
+			var receipt: String = flow.workshop.commit(selected, flow)
+			if receipt.is_empty(): return {}
+			result_text += receipt
 		&"equipment_bundle":
 			var acquired: Array[int] = flow.shop.equipment.acquire_event_bundle(selected.equipments)
 			if acquired.size() != 2: return {}
 			flow.shop.gold -= cost
-			result_text += "支付%d金币，获得以下2件装备，均已放入背包：\n" % cost
+			result_text += "获得 2 件装备，已放入备战栏。\n" if cost == 0 else "支付%d金币，获得以下2件装备，均已放入背包：\n" % cost
 			for id: String in selected.equipments: result_text += item_text(flow, id) + "\n"
 		&"recruit":
 			if not flow.shop.recruit_from_event(int(selected.card.id), cost): return {}
@@ -171,7 +187,10 @@ func commit(option_id: StringName, flow: RefCounted) -> Dictionary:
 		&"equipment":
 			if flow.shop.equipment.acquire(String(selected.equipment)) < 0: return {}
 			flow.shop.gold -= cost
-			result_text += "支付%d金币，获得1件 %s，已放入背包。" % [cost, item_text(flow, String(selected.equipment))]
+			if flow.workshop != null and cost == 0:
+				result_text += "散件【%s】已入装备栏，可在商店或出战准备时穿戴、合成。" % flow.shop.equipment.catalog[selected.equipment].display_name
+			else:
+				result_text += "支付%d金币，获得1件 %s，已放入背包。" % [cost, item_text(flow, String(selected.equipment))]
 		&"sell", &"reforge":
 			var replacement := String(selected.get("equipment", ""))
 			var quality := String(selected.get("old_quality", "普通" if selected.kind == &"reforge" else ""))
@@ -198,7 +217,9 @@ func add_leave(title: String) -> void:
 	proposals.append({"id": &"leave", "title": title, "description": "不消耗金币或资产，无收益离开。", "kind": &"leave", "cost": 0})
 
 func add_equipment(id: StringName, title: String, equipment_id: String, cost: int, flow: RefCounted) -> void:
-	proposals.append({"id": id, "title": title, "description": ("免费获得1件，放入背包。" if cost == 0 else "支付%d金币，获得1件并放入背包。" % cost) + "\n" + item_text(flow, equipment_id), "kind": &"equipment", "cost": cost, "equipment": equipment_id})
+	var note := "免费获得1件，放入背包。" if cost == 0 else "支付%d金币，获得1件并放入背包。" % cost
+	if flow.workshop != null and cost == 0: note = "获得 1 件散件，直接放入装备栏。"
+	proposals.append({"id": id, "title": title, "description": note + "\n" + item_text(flow, equipment_id), "kind": &"equipment", "cost": cost, "equipment": equipment_id})
 
 static func draw(values: Array, rng: RandomNumberGenerator, fallback: Variant) -> Variant:
 	return fallback if values.is_empty() else values[rng.randi_range(0, values.size() - 1)]

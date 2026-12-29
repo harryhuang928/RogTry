@@ -7,7 +7,7 @@ const NO_ADJACENT: Array[StringName] = [&"elite", &"rest_site", &"shop", &"treas
 const COMBAT_TYPES: Array[StringName] = [&"monster", &"elite", &"boss"]
 
 
-static func generate(act: ActDefinition, seed_text: String) -> ActMap:
+static func generate(act: ActDefinition, seed_text: String, opening_rewards := false) -> ActMap:
 	var result := ActMap.new()
 	result.seed = seed_text
 	result.generator_version = RunRandom.VERSION
@@ -27,8 +27,12 @@ static func generate(act: ActDefinition, seed_text: String) -> ActMap:
 		result.errors.append("受限正态目标在 4096 次采样内未收敛，种子：%s" % seed_text)
 		return result
 	result.targets = {&"rest_site": rest_target, &"shop": act.shop_target, &"elite": act.elite_target, &"unknown": unknown_target}
+	# The authored campaign has fewer rooms across each row than the sandbox.
+	if _campaign_routes(act):
+		result.targets[&"unknown"] = clampi(unknown_target - 4, 7, 9)
+		result.targets[&"elite"] = mini(act.elite_target, 4)
 	_build_topology(act, result, map_rng)
-	_assign_fixed(act, result)
+	_assign_fixed(act, result, opening_rewards and act.id == &"first_act")
 	_assign_types(act, result, map_rng)
 	var bags: Dictionary = {}
 	for node in sorted_nodes(result):
@@ -107,7 +111,36 @@ static func _connect(parent: RunMapNode, child: RunMapNode) -> void:
 		child.parents.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
 
 
+static func _campaign_routes(act: ActDefinition) -> bool:
+	return act.recruitment_act and act.rows == 15 and act.columns == 7 and act.treasure_row == 9
+
+
+static func _campaign_topology(map: ActMap, rng: RandomNumberGenerator) -> void:
+	# Branch, travel, rejoin. One shared cache resets the route halfway through.
+	var wide := [1, 3, 5]
+	var narrow := [2, 4]
+	var lanes := [[3], wide, narrow, wide, wide, narrow, wide, wide, narrow,
+		[3], narrow, wide, narrow, wide, narrow, narrow, [3]]
+	for row in [4, 7, 14]:
+		if rng.randi_range(0, 1) == 0:
+			lanes[row] = narrow if row != 14 else wide
+	var previous: Array[RunMapNode] = []
+	for row in range(lanes.size()):
+		var current: Array[RunMapNode] = []
+		for col: int in lanes[row]:
+			var id := map.entry_id if row == 0 else (map.boss_id if row == 16 else &"")
+			var next := _make_node(map, row, col, id)
+			for parent in previous:
+				if row == 1 or absi(parent.column - col) <= 1:
+					_connect(parent, next)
+			current.append(next)
+		previous = current
+
+
 static func _build_topology(act: ActDefinition, map: ActMap, rng: RandomNumberGenerator) -> void:
+	if _campaign_routes(act):
+		_campaign_topology(map, rng)
+		return
 	var first_start := -1
 	for path_index in range(act.path_count):
 		var start_candidates: Array[int] = []
@@ -148,12 +181,15 @@ static func _would_cross(map: ActMap, row: int, from_column: int, to_column: int
 	return false
 
 
-static func _assign_fixed(act: ActDefinition, map: ActMap) -> void:
+static func _assign_fixed(act: ActDefinition, map: ActMap, opening_rewards := false) -> void:
 	for node in sorted_nodes(map):
 		if node.id == map.entry_id:
 			node.map_type = &"ancient"
 		elif node.id == map.boss_id:
 			node.map_type = &"boss"
+		elif opening_rewards and node.row in [1, 2]:
+			node.map_type = &"monster"
+			node.opening_gold = 26 + node.row
 		elif node.row == 1:
 			node.map_type = &"monster"
 		elif node.row == act.treasure_row:
@@ -193,6 +229,19 @@ static func _assign_types(act: ActDefinition, map: ActMap, rng: RandomNumberGene
 	for kind in SPECIAL_TYPES:
 		for _index in range(int(map.targets[kind])):
 			queue.append(kind)
+	if _campaign_routes(act):
+		# Both paths into a fork can choose a detour or a fight.
+		for row in [3, 6, 11, 13]:
+			var detour := map.get_node(StringName("r%02d_c3" % row))
+			if &"unknown" in queue:
+				detour.map_type = &"unknown"
+				queue.erase(&"unknown")
+		for row in [6, 11, 13]:
+			var side := 1 if rng.randi_range(0, 1) == 0 else 5
+			var challenge := map.get_node(StringName("r%02d_c%d" % [row, side]))
+			if &"elite" in queue and _can_assign(act, map, challenge, &"elite"):
+				challenge.map_type = &"elite"
+				queue.erase(&"elite")
 	for _pass in range(3):
 		var candidates: Array[RunMapNode] = []
 		for node in sorted_nodes(map):
@@ -318,7 +367,12 @@ static func _bind_encounter(act: ActDefinition, map: ActMap, node: RunMapNode, b
 	var remaining: Array = bags[bag_key]
 	if not _is_teaching(selected): remaining.erase(selected)
 	bags[bag_key] = remaining
-	var assigned := act.scaled_encounter(selected, node.row, node.map_type)
+	var assigned := act.scaled_encounter(selected, node.row, node.map_type, node.opening_gold > 0)
+	if node.opening_gold:
+		# Keep the existing lane rules and let an ordinary opening purchase act quickly.
+		assigned.hp_multiplier = 0.12 if node.row == 1 else 0.16
+		assigned.attack_multiplier = 0.16 if node.row == 1 else 0.21
+		assigned.description = "补给战 · 获胜得 " + node.opening_reward_text() + "。每场满状态开战。"
 	if act.encounter_buffs_enabled and node.map_type in [&"elite", &"boss"]:
 		assigned = assigned.duplicate(true) as EncounterDefinition
 		assigned.battle_buffs = preload("res://scripts/run/encounter_buff_catalog.gd").roll(
@@ -451,7 +505,7 @@ static func validate_map(act: ActDefinition, map: ActMap) -> Array[String]:
 			expected = &"ancient"
 		elif node.id == map.boss_id:
 			expected = &"boss"
-		elif node.row == 1:
+		elif node.row == 1 or node.opening_gold > 0:
 			expected = &"monster"
 		elif node.row == act.treasure_row:
 			expected = &"treasure"

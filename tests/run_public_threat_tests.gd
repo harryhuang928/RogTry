@@ -44,8 +44,7 @@ func snapshot(flow: RunFlowState) -> String:
 		nodes[id] = [node.map_type, node.resolved_type, node.encounter.id if node.encounter != null else &"", node.resolved_encounter.id if node.resolved_encounter != null else &""]
 	return var_to_str([flow.phase, flow.current_node_id, flow.visit_history, flow.completed_nodes,
 		flow.unknown_odds, flow._unknown_rng.state, flow._events_rng.state,
-		flow.shop._rng.state, flow.shop._equipment_rng.state, flow.shop.gold, flow.shop.revision,
-		flow.shop.offers, flow.shop.equipment_offers, flow.shop.stock, flow.shop.transactions, nodes])
+		flow.shop.revision, shelves(flow), nodes])
 
 
 func privacy() -> bool:
@@ -160,9 +159,14 @@ func opening():
 	return ui
 
 
-func shelves(shop: RecruitmentShop) -> String:
+func shelves(flow: RunFlowState) -> String:
+	var shop := flow.shop
+	var workshop := flow.workshop
+	var supplies := [] if workshop == null else [workshop.supplies, workshop.stamps, workshop.bounty, workshop.first_elite]
 	return var_to_str([shop.offers, shop.equipment_offers, shop.locked, shop.equipment_locked, shop.gold,
-		shop.stock, shop.refresh_cost(), shop.transactions, shop._rng.state, shop._equipment_rng.state])
+		shop.stock, shop.refresh_count, shop.refresh_cost(), shop.transactions, shop.owned,
+		shop._rng.state, shop._equipment_rng.state if shop._equipment_rng != null else null,
+		supplies, shop.equipment.revision, shop.equipment.snapshot()])
 
 
 func shop_and_route() -> bool:
@@ -170,11 +174,15 @@ func shop_and_route() -> bool:
 	var flow: RunFlowState = ui.flow
 	var shop := flow.shop
 	var first: int = shop.owned.keys()[0]
+	check(flow.workshop != null and shop._equipment_rng == null and shop.equipment_offers.is_empty(), "Campaign uses workshop supplies without an equipment shelf")
+	check(not flow.buy_equipment(0, shop.revision, flow.run_id) and not flow.lock_equipment_slot(0, shop.revision, flow.run_id), "Direct equipment sales and locks are unavailable")
+	var kept := shop.offers[1].duplicate(true)
+	var after_refresh := shop.gold - shop.refresh_cost()
 	await click(ui.shop_view.find_child("Lock1", true, false))
-	await click(ui.shop_view.find_child("EquipmentLock0", true, false))
 	await click(ui.shop_view._refresh)
-	check(shop.locked == [1] and shop.equipment_locked == [0] and shop.refresh_count == 1, "Locks and paid refresh applied")
-	var stored := shelves(shop)
+	check(not kept.is_empty() and shop.locked == [1] and shop.offers[1] == kept, "Refresh preserves the exact locked card")
+	check(shop.refresh_count == 1 and shop.gold == after_refresh and flow.workshop.supplies == 1, "One paid refresh spends only the quoted gold")
+	var stored := shelves(flow)
 	var stale := shop.revision
 	await click(ui.shop_view._leave)
 	var preferred: StringName = flow.get_available_nodes().back()
@@ -182,14 +190,14 @@ func shop_and_route() -> bool:
 	var entry_id := flow.visit_id
 	await click(ui.map_ui.shop_button)
 	check(ui.shop_view.visible and flow.phase == &"shopping" and not ui._map_view.is_processing_input(), "Mouse reopens the shop from the map")
-	check(shelves(shop) == stored and not flow.refresh_shop(stale, flow.run_id), "Map revisit preserves both RNGs, locks, vacancies, gold, price and rejects stale callbacks")
+	check(not flow.refresh_shop(stale, flow.run_id) and shelves(flow) == stored, "Map revisit preserves RNG, supplies, locks, vacancies, gold, price and rejects stale callbacks")
 	check(ui.shop_view._leave.text == "返回地图", "Map return destination explicit")
 	var prior_gold := shop.gold
 	await click(ui.shop_view.find_child("Buy1", true, false))
 	if not ui.shop_view._pending.is_empty(): ui.shop_view.choose_route(&"A")
 	ui.shop_view._close_panel()
 	check(shop.gold == prior_gold - 15 and shop.offers[1].is_empty(), "Player spends in map shop once")
-	stored = shelves(shop)
+	stored = shelves(flow)
 	await click(ui.shop_view._leave)
 	check(flow.phase == &"choosing" and ui.selected_id == preferred and flow.visit_id == entry_id, "Shop returns to the same map selection")
 	await click(ui._map_view._buttons[preferred])
@@ -205,10 +213,10 @@ func shop_and_route() -> bool:
 	check(battle.switch_formation("阶梯阵") and battle.place_character(first, 9), "Player edits formation before buying")
 	await click(battle.formation_ui.shop_button)
 	check(flow.phase == &"shopping" and ui.shop_view.visible and not battle.is_visible_in_tree(), "Preparation shop hides battle inputs")
-	check(ui.shop_view._leave.text == "返回出战准备" and shelves(shop) == stored, "Preparation continues same shelves and price")
+	check(ui.shop_view._leave.text == "返回出战准备" and shelves(flow) == stored, "Preparation continues same shelves and price")
 	battle.start_battle()
 	check(battle.mode == &"formation" and not flow.begin_battle(), "Cannot start a hidden preparation")
-	# Fixed stock for an affordable promotion, a new recruit and a gear purchase in the same visit.
+	# Fixed stock for a promotion and a new recruit. Use the real opening supply for gear.
 	shop.gold = 100
 	var newcomer := -1
 	for card in shop.stock:
@@ -217,18 +225,24 @@ func shop_and_route() -> bool:
 		elif not shop.owned.has(int(card.index)) and newcomer == -1 and shop._roster.characters[int(card.index)].profession != CharacterDefinition.Profession.SPIRIT_MEDIUM:
 			newcomer = int(card.index)
 			shop.offers[1] = card.duplicate()
-	shop.equipment_offers[0] = "C01"
 	ui.shop_view.sync()
 	await click(ui.shop_view.find_child("Buy0", true, false))
 	if not ui.shop_view._pending.is_empty(): ui.shop_view.choose_route(&"A")
 	ui.shop_view._close_panel()
 	await click(ui.shop_view.find_child("Buy1", true, false))
-	ui.shop_view._buy_equipment(0, shop.revision, flow.run_id)
+	var gold_before_claim := shop.gold
+	await click(ui.shop_view.find_child("Open_claim", true, false))
+	var page = ui.shop_view.workshop_page
+	await click(page.find_child("Pick_C01", true, false))
+	await click(page.find_child("WorkshopConfirm", true, false))
+	await click(page.find_child("WorkshopBack", true, false))
+	check(flow.workshop.supplies == 0 and shop.gold == gold_before_claim, "Workshop spends the opening supply without charging gold")
 	check(shop.owned[first].grade == 1 and shop.owned.has(newcomer) and shop.equipment.instances.size() == 1, "Promotion, recruitment and equipment are available before combat")
 	if shop.equipment.instances.is_empty(): return false
 	var uid: int = shop.equipment.instances.keys()[0]
+	check(shop.equipment.instances[uid].definition == "C01", "Workshop delivers the selected part")
 	check(flow.move_equipment(uid, first, 0, shop.equipment.revision, flow.run_id), "Equip before leaving shop")
-	stored = shelves(shop)
+	stored = shelves(flow)
 	await click(ui.shop_view._leave)
 	check(ui.battle_view == battle and flow.phase == &"preparing_battle" and battle.is_visible_in_tree() and not ui.shop_view.visible, "Return to same preparation instance")
 	check(flow.visit_id == visit and flow.visit_history == history and flow.current_encounter() == original and flow.battle_seed() == seed_value, "Reopening neither resolves nor rerolls the room")
@@ -236,13 +250,17 @@ func shop_and_route() -> bool:
 	check(battle.promotions == shop.owned and battle.available_roster == shop.owned.keys() and battle._room_context.equipment_snapshot == shop.equipment.snapshot(), "Preview uses new ownership, promotion and equipment")
 	await capture("preparation-after-shopping")
 	await click(battle.formation_ui.shop_button)
-	check(ui.shop_view.visible and flow.phase == &"shopping" and shelves(shop) == stored, "Second visit cannot refill a sold item or reroll")
+	check(ui.shop_view.visible and flow.phase == &"shopping" and shelves(flow) == stored, "Second visit cannot refill a sold item, recover spent supplies or reroll")
+	var purchase_version := shop.revision
+	check(not shop.quote(2).is_empty(), "Keep a live character offer for the stale purchase check")
 	await click(ui.shop_view._leave)
 	check(flow.phase == &"preparing_battle" and not battle._start_button.disabled, "Second return allows starting")
 	await click(battle._start_button)
 	check(flow.phase == &"battling" and battle.mode == &"battle" and not battle.formation_ui.shop_button.is_visible_in_tree(), "Combat starts and locks the market")
 	ui.open_shop()
-	check(not ui.shop_view.visible and not flow.reopen_shop(flow.run_id, visit) and not flow.buy_equipment(1, shop.revision, flow.run_id), "Combat refuses reopen and stale purchases")
+	check(not ui.shop_view.visible and not flow.reopen_shop(flow.run_id, visit) and not flow.refresh_shop(shop.revision, flow.run_id), "Combat refuses reopen and paid refresh")
+	check(not flow.buy_character(2, purchase_version, flow.run_id), "Combat rejects a purchase from the previous shop view")
+	check(not flow.workshop_action("claim", ["C01"], flow.run_id, visit, shop.revision, shop.equipment.revision) and shelves(flow) == stored, "Combat refuses workshop actions and preserves all inventory")
 	battle._timer.stop()
 	for step in 2500:
 		if battle.mode != &"battle": break
@@ -256,10 +274,10 @@ func shop_and_route() -> bool:
 	battle.return_to_formation()
 	await settle()
 	check(flow.phase == &"shopping" and flow.shop_reason == &"battle" and ui.shop_view.visible and shop.refresh_count == 0, "Victory automatically opens a new shop")
-	stored = shelves(shop)
+	stored = shelves(flow)
 	await click(ui.shop_view._leave)
 	await click(ui.map_ui.shop_button)
-	check(ui.shop_view.visible and shelves(shop) == stored, "Post-victory shop reopens without another reward or draw")
+	check(ui.shop_view.visible and shelves(flow) == stored, "Post-victory shop reopens without another reward or draw")
 	ui.start_new_run("new-route")
 	check(not ui.shop_view.visible and ui.battle_view == null and not flow.can_reopen_shop(), "Restart discards the suspended visit")
 	ui.queue_free()

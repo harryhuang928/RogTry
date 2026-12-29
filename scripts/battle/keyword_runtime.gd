@@ -3,6 +3,7 @@ extends RefCounted
 ## Battle-owned interpreter. Authored resources never hold counters or status stacks.
 
 var _battle: WeakRef
+var imprints := preload("res://scripts/battle/imprint_runtime.gd").new()
 var control_round: Dictionary = {}
 var soul_round: Dictionary = {}
 var states: Dictionary = {}
@@ -24,6 +25,7 @@ var presentation: Array[Dictionary] = []
 
 func setup(battle) -> void:
 	_battle = weakref(battle)
+	imprints.setup(battle)
 	shared_capacity = battle.rules.shared_ward_capacity
 
 func sim():
@@ -34,6 +36,7 @@ func state(unit: BattleUnit) -> Dictionary:
 	return states[unit.entity_id]
 
 func begin_round() -> void:
+	imprints.begin_round()
 	for unit: BattleUnit in sim().units:
 		unit.expire_statuses(sim().round_number)
 		var values := state(unit)
@@ -67,6 +70,7 @@ func begin_action(actor: BattleUnit, ultimate: bool, request: Dictionary) -> Dic
 func begin_chain() -> void:
 	chain_id += 1
 	chain_actions.clear()
+	imprints.chain_grants = 0
 
 func targets(actor: BattleUnit, payload: AttackPayload) -> Array[BattleUnit]:
 	var result := payload.target_keyword.select(actor, sim(), current)
@@ -113,10 +117,25 @@ func emit(trigger: StringName, owner: BattleUnit, context: Dictionary) -> void:
 			if not target.is_alive() and not binding.target.include_dead: continue
 			var hp_before := target.current_hp
 			var morale_before := target.current_morale
+			var mark: String = binding.effect.parameters.get("imprint", "")
+			var previous_wards: Array = state(target).get("ward", []).duplicate() if mark == "守望" else []
+			var erosion := binding.effect.kind in [&"armor_down", &"magic_down"]
+			var sources: Dictionary = state(target).get(binding.effect.kind, {}).get("sources", {}) if erosion else {}
 			context["previous_success"] = binding.effect.execute(self, owner, target, binding, context)
-			if trace_enabled and context.previous_success:
+			if erosion and context.previous_success:
+				imprints.record_source(target, binding.effect.kind, owner, sources)
+			if not mark.is_empty() and context.previous_success:
+				imprints.after_effect(mark, owner, target, context, hp_before, morale_before, previous_wards)
+			if trace_enabled and context.previous_success and trigger == &"damage" and String(binding.binding_id).begins_with("成装·"):
+				# Damage modifiers are evaluated before hit/ward resolution.
+				if not context.has("gear_effects"): context.gear_effects = []
+				context.gear_effects.append(String(binding.binding_id).get_slice("/",0) + " " + binding.effect.label())
+			elif trace_enabled and context.previous_success and mark not in ["合击","传令","蓄势","接力"]:
+				var label := binding.effect.label()
+				var origin := String(binding.binding_id).get_slice("/",0)
+				if origin.begins_with("锻印·") or origin.begins_with("成装·"): label = origin + " " + label
 				presentation.append({"source":owner.entity_id,"target":target.entity_id,
-					"kind":binding.effect.kind,"label":binding.effect.label(),
+					"kind":binding.effect.kind,"label":label,
 					"hp":target.current_hp-hp_before,"morale":target.current_morale-morale_before})
 			applied = bool(context.previous_success) or applied
 		if applied or binding.limit.get("consume", "success") == "attempt":
@@ -199,12 +218,29 @@ func stun(owner: BattleUnit, target: BattleUnit, parameters: Dictionary, context
 	control_event(owner, target, blocked, context)
 	return not blocked if parameters.get("actual_only", false) else true
 
-func control_event(owner: BattleUnit, target: BattleUnit, blocked: bool, context: Dictionary) -> void:
+static func control_name(event: Dictionary) -> String:
+	return {&"ultimate_seal":"封技",&"spirit_seal":"封灵"}.get(event.get("status_id",&"stun"),"眩晕")
+
+# These grants have their own timing and one-use budget. The normal item
+# binding still owns the separate damage or healing effect.
+func equipment_morale(wearer: BattleUnit, gear: String, source: StringName, event_action := -1) -> void:
+	if not wearer.is_alive() or not wearer.pending_gear_morale.has(gear): return
+	var label: String = wearer.pending_gear_morale[gear]
+	wearer.pending_gear_morale.erase(gear)
+	var gained := wearer.gain_morale(25)
+	sim()._record({"type":&"equipment_morale","gear":gear,"entity":wearer.entity_id,
+		"source":source,"label":label,"amount":gained}, event_action)
+
+func control_event(owner: BattleUnit, target: BattleUnit, blocked: bool, context: Dictionary, status_id: StringName = &"stun") -> void:
 	if soul_round.get(target.entity_id, -1) != sim().round_number:
 		soul_round[target.entity_id] = sim().round_number
 		pending_souls.append({"team": owner.team_id, "amount": 2, "mode": &"control", "source": target.entity_id})
-	sim()._record({"type": &"control_blocked" if blocked else &"control_applied", "owner": owner.entity_id, "target": target.entity_id})
+	sim()._record({"type": &"control_blocked" if blocked else &"control_applied", "owner": owner.entity_id, "target": target.entity_id, "status_id":status_id})
 	sim().relic_runtime.after_control(owner, target, blocked)
+	if status_id == &"stun" and not blocked and owner.team_id != target.team_id:
+		for ally: BattleUnit in sim().units:
+			if ally.team_id == owner.team_id and ally != owner:
+				equipment_morale(ally,"R08",owner.entity_id)
 	var nested := context.duplicate()
 	nested.target = target
 	emit(&"control_blocked" if blocked else &"control_applied", owner, nested)
@@ -244,6 +280,8 @@ func immune_event(protected: Array[BattleUnit], charge: Dictionary, is_shared: b
 		ctx.target = unit
 		ctx.attacker = attacker
 		emit(&"immune", unit, ctx)
+		if not is_shared: imprints.consume_ward(charge, unit)
+		equipment_morale(unit,"R13",charge.owner)
 		if not is_shared: emit(&"owned_immune", sim()._find_entity(charge.owner), ctx)
 
 func prepare_bonuses(actor: BattleUnit) -> void:
@@ -265,6 +303,7 @@ func options(actor: BattleUnit, target: BattleUnit) -> Dictionary:
 
 func after_action(actor: BattleUnit) -> void:
 	emit(&"after", actor, current)
+	if current.ultimate: imprints.after_ultimate(actor)
 	if current.target_count > 0:
 		pending_souls.append({"team": actor.team_id, "amount": mini(3, int(current.target_count)), "mode": &"targets", "source": actor.entity_id})
 	var request: Dictionary = current.request
@@ -281,7 +320,9 @@ func flush_extras(root_action: int) -> int:
 	var counted := {}
 	for item: Dictionary in pending_extras:
 		if item.target.is_alive() and item.owner != null:
-			sim()._grant_extra(item.owner, item.target, &"keyword_extra", root_action, false, &"skill", item.parameters)
+			var kind: StringName = item.get("kind", &"skill")
+			var id := StringName("锻印·" + String(item.mark)) if item.has("mark") else &"keyword_extra"
+			sim()._grant_extra(item.owner, item.target, id, root_action, kind == &"imprint", kind, item.parameters)
 			granted += 1
 			var key: String = item.get("limit_key", "")
 			var batch: int = item.get("limit_batch", -1)
@@ -337,7 +378,7 @@ func apply_control_status(owner: BattleUnit, target: BattleUnit, definition: Bat
 		instance.source = owner.entity_id
 		instance.expires = expires
 		target.status_instances.append(instance)
-	if not already: control_event(owner, target, blocked, context)
+	if not already: control_event(owner, target, blocked, context, definition.status_id)
 	return not blocked
 
 func remove_dead_sources() -> void:

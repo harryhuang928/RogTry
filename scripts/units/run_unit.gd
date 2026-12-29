@@ -16,7 +16,7 @@ var profession: CharacterDefinition.Profession:
 		return _profession
 var spirit_threshold: int:
 	get:
-		return _spirit_threshold
+		return int(_build.get("spirit_threshold", _spirit_threshold))
 var spirit_display_name: String:
 	get:
 		return _build.get("spirit_name", _spirit_display_name)
@@ -39,10 +39,14 @@ var _spirit_ultimate_skill: AttackSkillDefinition
 var _upgrades := StatModifierCollection.new()
 var _profile: UnitBuildProfile
 var _build: Dictionary = {}
+var imprints: Dictionary = {}
+var item_bindings: Array[SkillBinding] = []
+var entry_morale_bonus: int = 0
 var promotion_route: StringName = &""
 var promotion_tier: int = 0
 ## Set only on disposable encounter recruits, never player ownership.
 var encounter_buffs: Array[StringName] = []
+var field_order: Dictionary = {}
 
 func promote(route: StringName) -> bool:
 	if _profile == null or route not in [&"A", &"B"] or promotion_tier >= 2:
@@ -68,6 +72,9 @@ func get_bindings() -> Array[SkillBinding]:
 			owned.form_filter = StringName(pair[2])
 			result.append(owned)
 	for passive in _passive_skills: result.append_array(passive.copy_bindings())
+	for skill: String in imprints:
+		result.append(preload("res://scripts/skills/workshop_patterns.gd").imprint(skill,imprints[skill]))
+	for bonus in item_bindings: result.append(bonus.copy())
 	return result
 
 func get_soul_mode() -> StringName:
@@ -83,7 +90,7 @@ func describe_souls() -> String:
 	return soul_description(get_soul_mode(), get_soul_chain_cap(), get_first_death_souls(), spirit_threshold)
 
 static func soul_description(mode: StringName, chain_cap: int, death_souls: int, threshold: int) -> String:
-	var modes := {&"action": "出手+1，额外再+1", &"chain": "本链按每位出手者分别递增1/2/3…，每次最多%d魂" % chain_cap,
+	var modes := {&"action": "出手+1，额外再+1", &"chain": "本链每名角色首次出手+1，之后逐次加1，每次最多%d魂" % chain_cap,
 		&"targets": "攻击每目标+1，每次最多3", &"control": "有效控制（含被保护抵消）+2", &"immunity": "实际免疫消耗+2，每次最多6"}
 	return "通灵积魂：%s；己阵每位角色首次死亡+%d。每%d魂解控/解禁疗、满血变身并立刻出手。" % [
 		modes.get(mode, ""), death_souls, threshold]

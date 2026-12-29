@@ -19,7 +19,7 @@ const TERMS := {
 	"followup": ["追伤", "额外伤害不再扣减防御，也不乘暴击或格挡系数。"],
 	"morale": ["回气", "增加气势，最多到气势上限。气势充满后可使用大招。"],
 	"drain": ["削气", "扣除目标的气势，最低为零。"],
-	"damage_buff": ["蓄势", "提升下一次攻击的伤害，攻击时消耗。"],
+	"damage_buff": ["下次增伤", "提升下一次攻击的伤害，攻击时消耗。"],
 	"power_buff": ["倍率强化", "提高下一次攻击的技能倍率，攻击时消耗。"],
 	"power_bonus": ["倍率加值", "直接加到本次技能的攻击倍率上。"],
 	"break_buff": ["破击强化", "下一次攻击提高破击率，降低被格挡的机会。"],
@@ -29,6 +29,7 @@ const TERMS := {
 	"heal": ["治疗", "恢复生命，不超过生命上限，受禁疗影响。"]
 }
 const KINDS := {"basic":"普攻", "ultimate":"大招"}
+const PATTERNS := preload("res://scripts/skills/workshop_patterns.gd")
 
 static func title(text: String) -> String:
 	return "[color=#276350]" + text + "[/color]"
@@ -101,9 +102,17 @@ static func _bindings(bindings: Array, kind: StringName, spirit: bool, terms: Di
 		if b.skill_filter != kind: continue
 		if kind != &"" and b.form_filter != &"" and (b.form_filter == &"spirit") != spirit: continue
 		var params := b.effect.parameters
+		if params.has("imprint") or params.has("morale_gear"):
+			var text: String = PATTERNS.mark_text(params.imprint) if params.has("imprint") else PATTERNS.GEAR[params.morale_gear][0]
+			for term: String in ["armor_down","magic_down","ward","shared_ward","stun","extra","morale","followup","damage_bonus"]:
+				var name: String = TERMS[term][0]
+				if name in text: text = text.replace(name,_word(term,terms))
+			lines.append("【%s】%s" % [String(b.binding_id).get_slice("/",0),text])
+			previous = ""
+			continue
 		if b.effect.kind == &"cleanse" and not params.get("control",false) and not params.get("healing",false): continue
 		var conditions := b.condition_labels()
-		var trigger: String = {&"control_blocked":"施加的控制被抵消时", &"control_applied":"成功眩晕敌人后",
+		var trigger: String = {&"control_blocked":"施加的控制被抵消时", &"control_applied":"成功施加控制后",
 			&"immune":"免疫攻击后", &"owned_immune":"授予的免疫被消耗时", &"defense":"受到伤害时",
 			&"damage":"造成伤害时"}.get(b.trigger,b.trigger_label())
 		conditions.insert(0, trigger)
@@ -115,6 +124,9 @@ static func _bindings(bindings: Array, kind: StringName, spirit: bool, terms: Di
 			conditions.remove_at(conditions.find("仅主目标"))
 			who = "主目标"
 		var prefix := "，".join(conditions) + "，" + who
+		var source := String(b.binding_id).get_slice("/",0)
+		if source.begins_with("锻印·") or source.begins_with("成装·"):
+			prefix = "【%s】" % source + prefix
 		for key in ["armor_down","magic_down","stun"]:
 			var label: String = TERMS[key][0]
 			if label in prefix: prefix = prefix.replace(label,_word(key,terms))

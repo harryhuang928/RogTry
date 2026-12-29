@@ -7,7 +7,7 @@ extends Resource
 
 static func from_data(data: Dictionary) -> EffectKeyword:
 	var effect_kind := String(data.get("kind", "morale"))
-	var scripts := {"heal":"heal", "drain":"drain", "shared_ward":"shared_ward", "ward":"charges", "control_guard":"charges",
+	var scripts := {"imprint":"imprint", "heal":"heal", "drain":"drain", "shared_ward":"shared_ward", "ward":"charges", "control_guard":"charges",
 		"morale":"morale", "cleanse":"cleanse", "stun":"stun", "healing_block":"healing_block", "taunt":"taunt",
 		"extra":"extra", "relay":"relay", "followup":"followup", "damage_buff":"buff", "power_buff":"buff",
 		"break_buff":"buff", "armor_down":"buff", "magic_down":"buff", "damage_bonus":"bonus", "power_bonus":"bonus",
@@ -45,7 +45,7 @@ func label() -> String:
 	if kind == &"ultimate_seal": return "[封技：至下一大回合结束]"
 	if kind == &"spirit_seal": return "[封灵：%d回合，施法源死亡解除]" % int(parameters.get("rounds", 1))
 	if kind == &"followup": return "[追伤(%d%%魔攻；不另减防，不乘暴击/格挡系数)]" % roundi(float(parameters.get("magic", 0)) * 100)
-	var names := {&"morale": "回气", &"drain": "削气", &"heal": "治疗", &"cleanse": "净化", &"stun": "眩晕", &"healing_block": "禁疗", &"ward": "攻击免疫", &"shared_ward": "共御", &"control_guard": "控制保护", &"taunt": "嘲讽", &"extra": "额外出手", &"relay": "接力", &"damage_buff": "蓄势", &"power_buff": "倍率加值", &"break_buff": "破击强化", &"armor_down": "破甲", &"magic_down": "蚀魔", &"damage_bonus": "增伤", &"power_bonus": "倍率加值", &"break_bonus": "破击强化", &"reduction": "减伤"}
+	var names := {&"morale": "回气", &"drain": "削气", &"heal": "治疗", &"cleanse": "净化", &"stun": "眩晕", &"healing_block": "禁疗", &"ward": "攻击免疫", &"shared_ward": "共御", &"control_guard": "控制保护", &"taunt": "嘲讽", &"extra": "额外出手", &"relay": "接力", &"damage_buff": "下次增伤", &"power_buff": "倍率加值", &"break_buff": "破击强化", &"armor_down": "破甲", &"magic_down": "蚀魔", &"damage_bonus": "增伤", &"power_bonus": "倍率加值", &"break_bonus": "破击强化", &"reduction": "减伤"}
 	var amount := float(parameters.get("amount", 1))
 	var value := str(amount)
 	if kind in [&"damage_buff", &"power_buff", &"break_buff", &"armor_down", &"magic_down", &"damage_bonus", &"power_bonus", &"break_bonus", &"reduction"]: value = "%d%%" % roundi(amount * 100)

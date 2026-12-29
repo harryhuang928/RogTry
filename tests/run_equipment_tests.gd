@@ -323,10 +323,13 @@ func ui_and_battle() -> bool:
 		ui.flow.shop.owned = owned()
 		ui.flow.player_promotions = owned()
 		ui.flow.player_layout = {2:1,4:0,5:2}
-		ui.flow.shop.equipment_offers.assign(["C01","C04","G01"])
 		ui.shop_view.sync()
-		ui.shop_view._buy_equipment(0,ui.flow.shop.revision,ui.flow.run_id)
-		check(ui.flow.shop.gold == 38 and ui.flow.shop.equipment.instances.size() == 1, "Shop UI performs real equipment purchase")
+		ui.shop_view.find_child("Open_claim",true,false).pressed.emit()
+		var page = ui.shop_view.workshop_page
+		page.find_child("Pick_C01",true,false).pressed.emit()
+		page.find_child("WorkshopConfirm",true,false).pressed.emit()
+		page.find_child("WorkshopBack",true,false).pressed.emit()
+		check(ui.flow.shop.gold == 50 and ui.flow.workshop.supplies == 0 and ui.flow.shop.equipment.instances.size() == 1, "Workshop exchanges one earned supply without spending gold")
 		var view = ui.shop_view
 		view._bag.get_child(0).pressed.emit()
 		for tile in view.gear.targets:

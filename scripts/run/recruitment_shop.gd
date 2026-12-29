@@ -24,10 +24,14 @@ var equipment_offers: Array[String] = []
 var equipment_locked: Array[int] = []
 var equipment_rules: Dictionary = {}
 var _equipment_rng: RandomNumberGenerator
+var _campaign: bool = false
+var _last_fighters: Array[int] = []
 
 
 func initialize(roster: CharacterRoster, rng: RandomNumberGenerator, equipment_rng: RandomNumberGenerator = null, grade_limit: int = 2) -> void:
 	_roster = roster
+	_campaign = false
+	_last_fighters.clear()
 	max_offer_grade = clampi(grade_limit, 0, 2)
 	_rng = rng
 	_equipment_rng = equipment_rng
@@ -52,8 +56,18 @@ func initialize(roster: CharacterRoster, rng: RandomNumberGenerator, equipment_r
 				stock.append({"id": stock.size(), "index": index, "grade": grade})
 
 
-func open_shop(opening: bool = false) -> bool:
+func use_workshop() -> void:
+	_campaign = true
+	_equipment_rng = null
+	equipment_offers.clear()
+	equipment_locked.clear()
+
+
+func open_shop(opening: bool = false, fighters: Array = []) -> bool:
 	if is_open: return false
+	# Only a settled battle supplies a lineup. Reopening the shop during formation
+	# changes, visiting an event or advancing an act cannot change these odds.
+	if _campaign and not fighters.is_empty(): _last_fighters.assign(fighters)
 	is_open = true
 	refresh_count = 0
 	_draw(opening)
@@ -150,6 +164,8 @@ func buy(slot: int, expected_revision: int, chosen_route: StringName = &"") -> b
 		return _reject("本次购买不能更改既定路线。")
 	var record := {"grade": int(proposal.target_grade), "route": route,
 		"tier": mini(int(proposal.target_grade), 2) if not route.is_empty() else 0}
+	var prior: Dictionary = owned.get(int(proposal.index), {})
+	if prior.has("imprints"): record.imprints = prior.imprints.duplicate()
 	if make_recruit(_roster.characters[int(proposal.index)], record, &"purchase_check") == null:
 		return _reject("角色晋升配置无效。")
 	# All validation precedes any deduction, stock removal or ownership change.
@@ -181,13 +197,38 @@ static func make_recruit(definition: CharacterDefinition, record: Dictionary, id
 		if (grade == 0 and route != &"") or (grade > 0 and route not in [&"A", &"B"]): return null
 		for stage in range(tier):
 			if not recruit.promote(route): return null
+	recruit.imprints = record.get("imprints",{}).duplicate()
 	return recruit
+
+
+func expanded_supply() -> bool:
+	return _campaign and owned.size() >= 5
+
+
+func _extra_weight(card: Dictionary) -> bool:
+	var index := int(card.index)
+	var grade := int(card.grade)
+	# An inexpensive new hire competes with B/A only after those grades unlock.
+	if not owned.has(index): return grade == 0 and max_offer_grade > 0
+	# A+A has no combat upgrade. Only help real C+C or B+B promotions.
+	return owned.size() > 5 and not _last_fighters.is_empty() and index not in _last_fighters \
+		and grade < 2 and grade == int(owned[index].grade)
+
+
+func _expanded_choices(choices: Array[Dictionary], shown: Array[int]) -> Array[Dictionary]:
+	var distinct := choices.filter(func(card: Dictionary) -> bool: return int(card.index) not in shown)
+	if not distinct.is_empty(): choices = distinct
+	# Extra tickets change only sampling. The physical card still leaves the pool once.
+	return choices + choices.filter(_extra_weight)
 
 
 func _draw(opening: bool = false) -> void:
 	var candidates: Array[Dictionary] = []
 	var kept_ids: Array[int] = []
-	for slot in locked: kept_ids.append(int(offers[slot].id))
+	var shown: Array[int] = []
+	for slot in locked:
+		kept_ids.append(int(offers[slot].id))
+		shown.append(int(offers[slot].index))
 	for card in stock:
 		if _eligible(card) and int(card.id) not in kept_ids: candidates.append(card)
 	var next: Array[Dictionary] = []
@@ -200,7 +241,9 @@ func _draw(opening: bool = false) -> void:
 		if choices.is_empty():
 			next.append({})
 			continue
+		if expanded_supply(): choices = _expanded_choices(choices, shown)
 		var card: Dictionary = choices[_rng.randi_range(0, choices.size() - 1)].duplicate(true)
+		shown.append(int(card.index))
 		candidates = candidates.filter(func(other: Dictionary) -> bool: return int(other.id) != int(card.id))
 		if int(card.grade) > 0 and not _roster.characters[int(card.index)].build_path.is_empty():
 			card.route = "A" if _rng.randi_range(0, 1) == 0 else "B"

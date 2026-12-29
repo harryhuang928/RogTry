@@ -2,6 +2,7 @@ extends Button
 ## Paper room badges; map state remains a separate overlay.
 const PAPER := preload("res://scripts/ui/paper_ui.gd")
 var kind: StringName
+var supply_battle := false
 var current := false
 var available := false
 var completed := false
@@ -42,6 +43,12 @@ func _draw() -> void:
 		draw_texture_rect(PAPER.Journal.image("flag"),Rect2(center-Vector2.ONE*diameter*0.4,Vector2.ONE*diameter*0.8),false)
 	if selected or has_focus() or is_hovered():
 		draw_arc(center, diameter * 0.5 + 3, 0, TAU, 64, PAPER.JADE, 1.5, true)
+	if supply_battle and not completed:
+		var coin := center + Vector2(diameter * 0.33, diameter * 0.29)
+		var radius := clampf(diameter * 0.20, 8, 16)
+		draw_circle(coin, radius, Color("673815"), true, -1, true)
+		draw_arc(coin, radius, 0, TAU, 32, Color("ffe093"), 1.6, true)
+		draw_texture_rect(PAPER.Journal.treasure(14), Rect2(coin - Vector2.ONE * radius, Vector2.ONE * radius * 2), false)
 	if completed and not current:
 		var badge := center + Vector2(diameter * 0.35, -diameter * 0.29)
 		draw_circle(badge, 7, PAPER.JADE)

@@ -83,7 +83,7 @@ func test_catalog_and_routes() -> bool:
 				var result := act(sim,actor)
 				check(result.get("type") in [&"attack",&"skill"], "Authored ultimate executes")
 				if index in [7,8,9,10]:
-					actor.gain_spirit_souls(10)
+					actor.gain_spirit_souls(actor.spirit_threshold)
 					check(actor.trigger_spirit(), "New medium transforms")
 					check(not act(sim,actor).is_empty(), "Spirit ultimate executes")
 				builds += 1
@@ -142,8 +142,9 @@ func test_control() -> bool:
 	check(not enemy.is_controlled and caster.spirit_souls == 2, "One actual stun per target per round")
 	var aoe := battle({2:unit(9,&"A",2)})
 	var medium := aoe.get_unit(&"ally",2)
-	medium.gain_spirit_souls(10)
-	medium.trigger_spirit()
+	check(medium.spirit_threshold == 7, "Control medium needs a fourth control or first-death soul after three controls")
+	medium.gain_spirit_souls(medium.spirit_threshold)
+	check(medium.trigger_spirit() and medium.spirit_souls == 0,"One transformation consumes its threshold")
 	var result := act(aoe,medium)
 	check(result.target_count == 3 and medium.spirit_souls == 6, "Spirit A2 controls three and gains six souls")
 	return true

@@ -37,7 +37,7 @@ static func pin(node: Control) -> void:
 			if guide.card.visible: guide._set_pinned(true)
 			return
 
-static func unit_data(unit, context: String, role: StringName, live := {}) -> Dictionary:
+static func unit_data(unit, context: String, role: StringName, live := {}, estimate := -1) -> Dictionary:
 	var sheet := SHEET.build(unit, live.get("spirit", false))
 	var stats: UnitStats = unit.get_stats()
 	var health := str(stats.max_hp) if live.is_empty() else "%d / %d" % [live.hp, live.max_hp]
@@ -48,6 +48,18 @@ static func unit_data(unit, context: String, role: StringName, live := {}) -> Di
 		if live.threshold > 0: line += "    积魂 %d / %d" % [live.souls, live.threshold]
 		if live.status != "": line += "\n" + live.status.replace("[","[lb]")
 		extra = "速度 %d    物攻 %d    魔攻 %d\n" % [stats.speed, stats.physical_attack, stats.magic_attack] + extra
+	if live.is_empty() and unit is BattleUnit:
+		line += "\n入场气势 %d/%d" % [unit.current_morale,unit.ultimate_threshold]
+		if unit.is_controlled: line += "  ·  受控"
+		elif unit.blocks(&"ultimate"): line += "  ·  大招被封"
+		elif unit.current_morale >= unit.ultimate_threshold: line += "  ·  满气可开大"
+		else: line += "  ·  还差 %d 气" % (unit.ultimate_threshold-unit.current_morale)
+	if live.is_empty() and unit is RunUnit:
+		const Patterns := preload("res://scripts/skills/workshop_patterns.gd")
+		var cap := Patterns.ultimate_threshold(unit)
+		var initial := Patterns.initial_morale(unit) if estimate < 0 else estimate
+		var condition := "满气可开大" if initial >= cap else "还差 %d 气" % (cap-initial)
+		line += "\n气势 %d/%d  ·  装备 +%d  ·  %s（%s）" % [initial,cap,unit.entry_morale_bonus,condition,"含遗物" if estimate >= 0 else "未计入场效果"]
 	sheet.preview = line + "\n\n" + sheet.preview
 	sheet.body = line + "\n" + extra + "\n\n" + sheet.body
 	sheet.title = live.get("name", unit.display_name)
@@ -206,6 +218,7 @@ func _candidate() -> Control:
 	var node := view.gui_get_focus_owner() if _keyboard else view.gui_get_hovered_control()
 	while is_instance_valid(node):
 		if not node.is_visible_in_tree(): return null
+		if node.has_meta("gear_preview"): return null
 		if node.has_meta(KEY): return node
 		if node is BaseButton or node is ScrollBar: break
 		node = node.get_parent_control()

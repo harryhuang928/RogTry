@@ -37,6 +37,9 @@ var length := 0.0
 var impact := 0.0
 var ultimate := false
 var skipped := false
+var _handoffs: Array[Dictionary] = []
+var _chain := 0
+var _root := -1
 var playing := false
 var paused := false
 var fast_forward := false
@@ -45,6 +48,7 @@ var effect := ""
 var recipients := {}
 var cast_label := ""
 var buff_names := ""
+var order_caption := ""
 var buff_detail := ""
 var next_detail := ""
 var buff_panel := Rect2(447,84,386,30)
@@ -176,7 +180,9 @@ func begin(sim: BattleSimulation, intro: String) -> void:
 	result = ""
 	_reveal = 0.0
 	_layout()
-	buff_panel = Rect2(385,84,316,30) if sim.get_unit(&"enemy",1) != null else Rect2(447,84,386,30)
+	var left := 574 if sim.get_unit(&"ally",1) != null else 379
+	var right := 706 if sim.get_unit(&"enemy",1) != null else 901
+	buff_panel = Rect2(left,84,right-left,30)
 	exit_button.hide()
 	for b in [pause_button, rate_button, skip_button]: b.show()
 	after = capture(sim)
@@ -189,13 +195,24 @@ func begin(sim: BattleSimulation, intro: String) -> void:
 	log_button.text = "记录"
 	pause_button.text = "暂停"
 	history.clear()
+	_chain = 0
+	_root = -1
 	_reset()
 	title = "我方先手" if sim.first_team == &"ally" else "敌方先手"
 	summary = intro
 	buff_names = EncounterBuffCatalog.names(sim.encounter_buff_runtime.ids)
+	order_caption = ""
+	if not sim.field_order.order.is_empty():
+		var order := sim.field_order.order
+		var orders := preload("res://scripts/run/field_order.gd")
+		order_caption = orders.lane_name(order.slot)+orders.NAMES[order.kind]+"令"
+		buff_names = (order_caption+"　"+buff_names).strip_edges()
+		if not sim.encounter_buff_runtime.ids.is_empty(): order_caption += " +%d" % sim.encounter_buff_runtime.ids.size()
 	buff_detail = sim.encounter_buff_runtime.describe()
 	next_detail = buff_detail
 	for e in sim.events:
+		if e.type == &"field_order": _note(e.entity,e.label)
+		if e.type == &"control_blocked": _note(e.target,"挡住"+KeywordRuntime.control_name(e))
 		if e.type == &"encounter_buff_triggered": _note(e.entity,_buff_text(e))
 		if e.type == &"relic_triggered": _note(e.entity,_relic_text(e))
 	for id in after:
@@ -239,6 +256,7 @@ func finish(sim: BattleSimulation, outcome: String, caption: String, log_text: S
 	queue_redraw()
 
 func _reset() -> void:
+	_handoffs.clear()
 	notes.clear()
 	recipients.clear()
 	cast_label = ""
@@ -257,8 +275,7 @@ func _buff_text(e: Dictionary) -> String:
 	return "%s · %s +%d" % [EncounterBuffCatalog.DATA[e.buff_id][0],stat,e.amount]
 
 func _relic_text(e: Dictionary) -> String:
-	var stat := "生命" if e.relic_id == &"field_medicine" else "攻击免疫" if e.relic_id == &"reserve_ward" else "额外出手" if e.relic_id == &"echo_hourglass" else "气势"
-	return "%s · %s +%d" % [preload("res://scripts/relics/relic_catalog.gd").name_of(e.relic_id),stat,e.amount]
+	return preload("res://scripts/ui/opening_forecast.gd").relic_text(e)
 
 func _note(id: StringName, text: String) -> void:
 	if not notes.has(id): notes[id] = PackedStringArray()
@@ -297,7 +314,12 @@ func play(sim: BattleSimulation, action: Dictionary, events: Array) -> void:
 		else: counts[u.team] += 1
 		var extra := ""
 		if action.get("source") == &"extra":
-			extra = "通灵追击  " if action.extra_kind == &"spirit" else "额外出手  "
+			extra = {&"spirit":"通灵追击  ",&"imprint":"传令出手  ",&"delayed":"链末再动  "}.get(action.extra_kind,"额外出手  ")
+		if not skipped:
+			var root_action: int = action.get("root_action",action.action)
+			_chain = _chain + 1 if action.get("source") == &"extra" and _root == root_action else 1
+			_root = root_action
+			if _chain > 1: extra = "%d 连动 · " % _chain + extra
 		var skill := sim._find_entity(actor).skill_title(action.get("skill_id",&""))
 		title = "%s %d号  %s    %s%s" % [side,u.slot,action.actor_name,extra,kind]
 		if skill not in ["","普攻","普通攻击","气势技",kind]: title += " · " + skill
@@ -312,16 +334,34 @@ func play(sim: BattleSimulation, action: Dictionary, events: Array) -> void:
 		targets[hit.target] = hit
 		var result: String = HIT.get(String(hit.resolution.outcome),"")
 		details.append("%s %s%s" % [_name_of(hit.target),result," -%d" % hit.hp_lost if hit.hp_lost > 0 else ""])
+		if hit.resolution.has("field_order"): details[-1] += " · " + String(hit.resolution.field_order)
 		highlights.append(details[-1]+(" 阵亡" if after[hit.target].hp == 0 else ""))
+		if hit.hp_lost > 0 and hit.get("hp_after_hit",0) > 0: details[-1] += " · 余 %d" % hit.hp_after_hit
 	for e in events:
 		match e.type:
 			&"ultimate_sealed": title += "（封技改普攻）"
-			&"control_applied": _note(e.target,"眩晕")
-			&"control_blocked": _note(e.target,"抵抗控制")
+			&"control_applied": _note(e.target,KeywordRuntime.control_name(e))
+			&"control_blocked": _note(e.target,"挡住"+KeywordRuntime.control_name(e))
 			&"immunity_consumed":
 				for id in e.protected: _note(id,"共御" if e.shared else "免疫消耗")
 			&"unit_died": _note(e.entity,"阵亡")
-			&"extra_action_granted": _note(e.actor,"追加行动")
+			&"extra_action_granted":
+				if e.extra_kind not in [&"imprint",&"delayed"]: _note(e.actor,"追加行动")
+			&"equipment_morale":
+				var line := preload("res://scripts/ui/opening_forecast.gd").gear_text(e)
+				details.append(_name_of(e.entity) + " " + line)
+				highlights.append(line)
+				_note(e.entity,String(e.label).get_slice(" ",0) + (" +%d气" % e.amount if e.amount else " · 满气"))
+			&"imprint_triggered":
+				if e.phase in ["command","relay"] and e.owner != e.target:
+					_handoffs.append(e)
+				var msg := preload("res://scripts/ui/opening_forecast.gd").imprint_text(sim,e)
+				details.append(msg)
+				highlights.append(msg)
+				var tag: String = {"charge":"蓄势 · 150气","combo":"合击","command":"传令",
+					"delayed":"再动待发","relay":"接力待发","limit":"再动上限"}.get(e.phase,e.mark)
+				_note(e.target if e.phase not in ["combo","charge"] else e.owner,tag)
+				if e.phase in ["command","delayed","relay"]: recipients[e.target] = true
 			&"overtime_hp_lost": _note(e.entity,"超限 -%d" % e.hp_lost)
 			&"spirit_souls_gained":
 				souls[e.entity] = e.souls_after
@@ -329,8 +369,13 @@ func play(sim: BattleSimulation, action: Dictionary, events: Array) -> void:
 			&"spirit_transformed":
 				transforms[e.entity] = e
 				_note(e.entity,"通灵复生" if e.revived else "通灵变身")
+			&"field_order":
+				_note(e.entity,e.label)
 			&"encounter_buff_triggered":
 				_note(e.entity,_buff_text(e))
+			&"relic_support":
+				_note(e.entity,e.label)
+				details.append(_name_of(e.entity) + " " + e.label)
 			&"relic_triggered":
 				_note(e.entity,_relic_text(e))
 	for entry in sim.effects.presentation:
@@ -339,6 +384,8 @@ func play(sim: BattleSimulation, action: Dictionary, events: Array) -> void:
 		var change: String = entry.label
 		if entry.hp != 0: change = "生命 %+d" % entry.hp
 		elif entry.morale != 0: change = "气势 %+d" % entry.morale
+		if (entry.hp != 0 or entry.morale != 0) and (String(entry.label).begins_with("锻印·") or String(entry.label).begins_with("成装·")):
+			change = String(entry.label).get_slice(" ",0) + " " + change
 		if effect == "support" and entry.source == actor:
 			recipients[entry.target] = true
 			highlights.append(_name_of(entry.target)+" "+change)
@@ -432,7 +479,7 @@ func _header() -> void:
 			_text("在场  %d / %d" % [alive,deployed],Vector2(center,28 if stacked else 42),300,17,color)
 			continue
 		for id in before:
-			var u: Dictionary = before[id]
+			var u: Dictionary = _frame_unit(id)
 			if u.team != team or u.threshold <= 0: continue
 			var total: int = u.souls
 			if time >= impact:
@@ -462,6 +509,7 @@ func _draw() -> void:
 		if id != actor: _fighter(id,fade)
 	if before.has(actor): _fighter(actor,fade)
 	if before.has(actor) and not skipped: _cast()
+	if not _handoffs.is_empty() and time >= impact: _draw_handoffs()
 	_header()
 	if ultimate and time < impact and not paused:
 		_panel(Rect2(buff_panel.get_center().x-155,120,310,54),Color("152e30e8"),16)
@@ -487,7 +535,13 @@ func _draw() -> void:
 	_text(line,Vector2(440,682),804,16,MINT)
 	if buff_names != "":
 		_panel(buff_panel,Color("152e30ed"),12)
-		_text("敌方强化   "+buff_names,buff_panel.get_center(),buff_panel.size.x-8,15,RED)
+		var detail := buff_detail if time < impact else next_detail
+		var label := buff_names if order_caption.is_empty() else order_caption
+		if detail.begins_with("号令已解除"): label = "号令解除" + (" +" + order_caption.get_slice("+",1) if "+" in order_caption else "")
+		elif "号令已暂停" in detail: label = "号令受制"
+		if buff_panel.size.x < 200 and label.length() > 9: label = "敌方强化 · 详情"
+		elif buff_panel.size.x > 200: label = "敌方强化   "+label
+		_text(label,buff_panel.get_center(),buff_panel.size.x-8,15,RED)
 	if paused and pause_button.text == "继续": _text("已暂停",Vector2(640,144),170,19,GOLD)
 
 func _draw_result() -> void:
@@ -570,12 +624,41 @@ func _fighter(id: StringName, fade: float) -> void:
 		_text(HIT.get(result,"")+" "+amount,p-Vector2(0,10+elapsed*44),196,32 if result=="CRITICAL" else 24,tint)
 	if notes.has(id) and elapsed > 0.18:
 		var note_index := mini(notes[id].size()-1,int((elapsed-0.18)*3.5))
-		_text(notes[id][note_index],p+Vector2(0,37),192,17,GOLD)
+		var note: String = notes[id][note_index]
+		if note.begins_with("成装·") or note.begins_with("锻印·"):
+			note = note.trim_prefix("成装·").trim_prefix("锻印·").replace("[","").replace("]","")
+		_text(note,p+Vector2(0,37),192,15 if note.length() > 10 else 17,GOLD)
 	if reborn and elapsed < 1.65:
 		var t := elapsed-0.65
 		for j in 3:
 			draw_arc(p,30+t*58+j*8,t*6+j*2,t*6+j*2+PI,36,Color(GOLD,1-t),4,true)
 		_text("通灵",p,140,29,GOLD)
+
+func _draw_handoffs() -> void:
+	var t := clampf((time-impact)/0.76,0,1)
+	for event in _handoffs:
+		if not before.has(event.owner) or not before.has(event.target): continue
+		var start := _pos(before[event.owner])
+		var finish := _pos(before[event.target])
+		var rise := Vector2.ZERO if absf(start.y-finish.y) < 1 else Vector2(0,-24)
+		var line := (finish-start).normalized()
+		start += line*43
+		finish -= line*43
+		var middle := (start+finish)*0.5 + rise
+		var tint := GOLD if event.phase == "command" else MINT
+		var path := PackedVector2Array()
+		for i in 19:
+			var p := float(i)/18.0
+			path.append(start.lerp(finish,p) + rise*sin(p*PI))
+		draw_polyline(path,Color("163b38"),6,true)
+		draw_polyline(path,tint,3,true)
+		var pointer := start.lerp(finish,t) + rise*sin(t*PI)
+		draw_circle(pointer,7,Color(tint,0.45))
+		draw_circle(pointer,4,WHITE)
+		draw_colored_polygon(PackedVector2Array([finish+line*8,finish-line.rotated(0.52)*9,finish-line.rotated(-0.52)*9]),tint)
+		var message: String = event.mark + (" +%d气" % event.morale if event.morale else " · 满气")
+		_panel(Rect2(middle-Vector2(51,37),Vector2(102,28)),Color("163b38f0"),9)
+		_text(message,middle-Vector2(0,23),97,16,tint)
 
 func _cast() -> void:
 	var a := _pos(before[actor])

@@ -16,16 +16,16 @@ func run() -> void:
 		ui.relic_view._choose(ui.flow, ui.flow.opening_relic_choices[0], ui.flow.run_id, ui.flow.visit_id)
 		ui.flow.shop.owned = {0:{"grade":0,"tier":0,"route":""},1:{"grade":1,"tier":1,"route":"A"},2:{"grade":0,"tier":0,"route":""}}
 		ui.flow.player_promotions = ui.flow.shop.owned.duplicate(true)
-		ui.flow.shop.equipment_offers.assign(["C04","R07","G03"])
 		ui.shop_view.sync()
 		await process_frame
 		await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://.godot/equipment-shop-%d.png" % dimensions.x)
-		# Equipment and recruitment now share the same viewport.
+		ui.shop_view._workshop("combine")
 		await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://.godot/equipment-shop-items-%d.png" % dimensions.x)
+		ui.shop_view._return_market()
 		var inv: EquipmentInventory = ui.flow.shop.equipment
 		for id in ["C04","R07","G03","T03"]:
 			var uid := inv.acquire(id)

@@ -37,7 +37,10 @@ func report_coverage() -> bool:
 			check(binding.validation_errors.is_empty(), "Valid effective binding")
 			if binding.effect.kind == "healing_block": healing_blocks.append(row)
 	check(forms == 105 and routes.size() == 34, "105 form panels and 34 distinct routes")
-	check(healing_blocks.size() == 1 and healing_blocks[0].id == &"zhuli" and healing_blocks[0].route == &"B" and healing_blocks[0].tier == 2, "Only Zhuli B2 supplies healing block")
+	var control_blocks := healing_blocks.filter(func(row): return row.id == &"zhuli")
+	var erosion_blocks := healing_blocks.filter(func(row): return row.id == &"warlock")
+	check(control_blocks.size()==1 and control_blocks[0].route==&"B" and control_blocks[0].tier==2, "Zhuli B2 supplies control-triggered healing block")
+	check(erosion_blocks.size()==5 and healing_blocks.size()==6, "Warlock retains conditional healing block from base through both promotions")
 	check(REPORT.generate() == report, "Resource report repeats identically without mutation")
 	return true
 

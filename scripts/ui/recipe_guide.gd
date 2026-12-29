@@ -1,0 +1,239 @@
+extends ColorRect
+## Lightweight bridge for the market, the preparation tray and the workshop.
+const Paper := preload("res://scripts/ui/paper_ui.gd")
+const Guide := preload("res://scripts/ui/field_guide.gd")
+const Patterns := preload("res://scripts/skills/workshop_patterns.gd")
+const HOLD_TIME := 0.48
+var _host: Control
+var _run: String
+var _flow: RunFlowState
+var _visit: int
+var _layer: CanvasLayer
+
+static func components(id: String) -> Array:
+	for i in Patterns.PARTS.size():
+		for j in range(i,Patterns.PARTS.size()):
+			var a: String = Patterns.PARTS[i]
+			var b: String = Patterns.PARTS[j]
+			if EquipmentInventory.recipe(a,b) == id: return [a,b]
+	return []
+
+static func pair(bag: EquipmentInventory, a: String, b: String, preferred := -1) -> Array:
+	var result := []
+	var ids := bag.loose_parts()
+	if preferred in ids:
+		ids.erase(preferred)
+		ids.push_front(preferred)
+	for part in [a,b]:
+		for uid in ids:
+			if uid not in result and bag.instances[uid].definition == part:
+				result.append(uid)
+				break
+	return result
+
+static func owner_name(index: int) -> String:
+	var roster := RunFlowState.STARTER_ROSTER.characters
+	return roster[index].display_name if index >= 0 and index < roster.size() else "队员"
+
+## Display only. Only pair() can supply instance IDs to the combine action.
+static func stock(bag: EquipmentInventory) -> Dictionary:
+	var result := {}
+	for part in Patterns.PARTS: result[part] = {"loose":0,"held":[]}
+	for record: Dictionary in bag.instances.values():
+		if not result.has(record.definition): continue
+		if record.owner < 0: result[record.definition].loose += 1
+		else: result[record.definition].held.append(owner_name(record.owner))
+	return result
+
+static func holders(item: Dictionary, limit := 2) -> String:
+	var names: Array = item.held
+	if names.is_empty(): return ""
+	var caption := "、".join(names.slice(0,limit))
+	return caption if names.size() <= limit else "%s等%d人" % [caption,names.size()]
+
+static func stock_text(item: Dictionary) -> String:
+	var caption := "闲置 ×%d" % item.loose
+	if not item.held.is_empty(): caption += "  ·  %s已穿" % holders(item)
+	return caption
+
+## Allocate the two recipe positions independently, including identical parts.
+## A worn item's own card always starts with the specific item being inspected.
+static func locations(bag: EquipmentInventory, items: Dictionary, a: String, b: String, owner := -1) -> Dictionary:
+	var out := {"slots":[],"missing":0,"held":0,"short":"","hint":"","direct":""}
+	var parts := [a,b]
+	var piles := {}
+	for i in 2:
+		var id: String = parts[i]
+		if not piles.has(id): piles[id] = items[id].duplicate(true)
+		var pile: Dictionary = piles[id]
+		var wearer := ""
+		if owner >= 0 and i == 0:
+			wearer = owner_name(owner)
+			pile.held.erase(wearer)
+		elif pile.loose:
+			pile.loose -= 1
+			out.slots.append("备战栏")
+			continue
+		elif not pile.held.is_empty(): wearer = pile.held.pop_front()
+		else:
+			out.slots.append("缺少")
+			out.missing += 1
+			continue
+		out.held += 1
+		out.slots.append(wearer + "已穿")
+		out.short = "拖给" + wearer
+		out.direct = "把%s拖给%s" % [bag.catalog[parts[1-i]].display_name,wearer]
+		out.hint = "%s，或先卸下%s再合成。" % [out.direct,bag.catalog[id].display_name]
+	if out.missing:
+		out.short = "缺 %d 件" % out.missing
+		out.hint = ""
+		out.direct = ""
+	elif out.held == 2:
+		out.short = "卸下两件"
+		out.direct = "分别卸下两件即可合成"
+		out.hint = "两件散件都在队员身上，右键分别卸下，再回图谱合成。"
+	elif out.held == 0:
+		out.short = "可合成"
+		out.direct = "已有两件，图谱可直接合成"
+	return out
+
+static func _icon(id: String) -> String:
+	return "[img=23x23]%sitem_%s.png[/img]" % [Paper.DIR,id]
+
+static func morale(def: EquipmentDefinition) -> int:
+	return def.entry_morale()
+
+static func equipment_data(def: EquipmentDefinition, record: Dictionary = {}, bag: EquipmentInventory = null) -> Dictionary:
+	var id := String(def.id)
+	var data := Guide.equipment_data(def)
+	var part := id in Patterns.PARTS
+	var materials := components(id)
+	if not part and materials.is_empty():
+		data.body = def.describe(record).replace("[","[lb]")
+		return data
+	data.caption = def.quality + ("散件" if part else "成装")
+	if record.has("owner"): data.caption += "  ·  %s已穿戴" % owner_name(record.owner) if record.owner >= 0 else "  ·  备战栏"
+	var lines := PackedStringArray()
+	var bonus := morale(def)
+	if bonus > 0:
+		lines.append("[color=#a84d16]入场气势 +%d[/color]   [font_size=13]装备合计上限 +50[/font_size]" % bonus)
+	for line in def.describe(record).split("\n",false):
+		if bonus > 0 and line.begins_with("入场气势"): continue
+		# Keep the final stat and its value together in the 286 px inspection body.
+		if line.length() > 26 and line.count(" · ") >= 2:
+			var last := line.rfind(" · ")
+			line = line.left(last) + "\n" + line.substr(last+3)
+		lines.append(line.replace("[","[lb]"))
+	if bag != null:
+		var items := stock(bag)
+		if part:
+			lines.append("[font_size=14]%s[/font_size]" % stock_text(items[id]))
+			lines.append("[color=#27644d]可合成方向[/color]")
+			for partner: String in Patterns.PARTS:
+				var result := EquipmentInventory.recipe(id,partner)
+				var loc := locations(bag,items,id,partner,record.get("owner",-1))
+				var tint := "#a84d16" if loc.held else "#27644d"
+				var action: String = loc.short if not loc.missing else ""
+				lines.append("+ %s  →  %s %s  [font_size=14][color=%s]%s[/color][/font_size]" % [
+					_icon(partner),_icon(result),bag.catalog[result].display_name,tint,action])
+				var names := holders(items[partner],items[partner].held.size())
+				if names and partner != id:
+					lines.append("[font_size=14]%s已穿%s[/font_size]" % [names,bag.catalog[partner].display_name])
+			if record.get("owner",-1) >= 0:
+				lines.append("[font_size=14]把另一件拖给持有人，或先右键卸下。[/font_size]")
+			elif items.values().any(func(stack): return not stack.held.is_empty()):
+				lines.append("[font_size=14]可拖给持有人，或先右键卸下再合成。[/font_size]")
+		else:
+			var a: String = materials[0]
+			var b: String = materials[1]
+			lines.append("[color=#27644d]合成材料[/color]")
+			lines.append("%s %s + %s %s" % [_icon(a),bag.catalog[a].display_name,_icon(b),bag.catalog[b].display_name])
+			for key in ([a] if a == b else [a,b]):
+				if not items[key].held.is_empty():
+					lines.append("[font_size=14]%s已穿%s[/font_size]" % [holders(items[key]),bag.catalog[key].display_name])
+	data.body = "\n".join(lines)
+	return data
+
+static func bind_hold(node: Control, right_click := true) -> void:
+	if node.has_meta("recipe_hold"): return
+	var timer := Timer.new()
+	timer.one_shot = true
+	timer.wait_time = HOLD_TIME
+	node.add_child(timer)
+	node.set_meta("recipe_hold",true)
+	timer.timeout.connect(func():
+		if node.is_visible_in_tree() and not node.get_viewport().gui_is_dragging() and node.has_meta(Guide.KEY):
+			node.set_meta("gear_held",true)
+			Guide.pin(node))
+	node.mouse_exited.connect(timer.stop)
+	node.visibility_changed.connect(timer.stop)
+	node.gui_input.connect(func(event: InputEvent):
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+			if right_click and node.has_meta("gear_uid") and node.has_meta(Guide.KEY): Guide.pin(node)
+		elif event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+			if event.pressed:
+				node.set_meta("gear_held",false)
+				timer.set_meta("start",event.position)
+				timer.start()
+			else:
+				timer.stop()
+				node.call_deferred("set_meta","gear_held",false)
+		elif (event is InputEventMouseMotion or event is InputEventScreenDrag) and not timer.is_stopped():
+			if event.position.distance_to(timer.get_meta("start")) > 8.0: timer.stop())
+
+static func open(host: Control, flow: RunFlowState, source_uid := -1, refresh := Callable()) -> Control:
+	if flow == null or flow.workshop == null or not host.is_inside_tree(): return null
+	var overlay = load("res://scripts/ui/recipe_guide.gd").new()
+	overlay._show_book(host,flow,source_uid,refresh)
+	return overlay
+
+func _show_book(host: Control, flow: RunFlowState, uid: int, refresh: Callable) -> void:
+	_host = host
+	_run = flow.run_id
+	_visit = flow.visit_id
+	_flow = flow
+	_layer = CanvasLayer.new()
+	_layer.name = "RecipeLayer"
+	_layer.layer = 24
+	host.add_child(_layer)
+	_layer.add_child(self)
+	name = "RecipePopup"
+	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	color = Color("162f35ad")
+	theme = Paper.page_theme(null)
+	for guide in get_tree().get_nodes_in_group("field_guides"):
+		if guide.get_viewport() == get_viewport(): guide.dismiss()
+	var center := CenterContainer.new()
+	add_child(center)
+	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	center.mouse_filter = MOUSE_FILTER_PASS
+	var page = load("res://scripts/ui/workshop_view.gd").new()
+	center.add_child(page)
+	page.custom_minimum_size = Vector2(978,582)
+	page.finished.connect(close)
+	if refresh.is_valid(): page.updated.connect(refresh)
+	page.open(flow,"combine",uid,true)
+
+func _process(_delta: float) -> void:
+	if not is_instance_valid(_host) or not _host.is_visible_in_tree() or _flow.run_id != _run or _flow.visit_id != _visit or _flow.phase not in [&"shopping",&"preparing_battle"]:
+		close()
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		accept_event()
+		close()
+
+func _input(event: InputEvent) -> void:
+	if not event.is_action_pressed("ui_cancel"): return
+	for guide in get_tree().get_nodes_in_group("field_guides"):
+		if guide.get_viewport() == get_viewport() and guide.pinned:
+			guide.dismiss()
+			get_viewport().set_input_as_handled()
+			return
+	get_viewport().set_input_as_handled()
+	close()
+
+func close() -> void:
+	if is_instance_valid(_layer):
+		hide()
+		_layer.queue_free()

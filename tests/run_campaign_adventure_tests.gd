@@ -7,6 +7,8 @@ const POLICY := preload("res://scripts/analysis/first_act_strategy_report.gd")
 const OUT := "res://.godot/supply-choices-20261218/adventure/"
 var checks := 0
 var failures := 0
+var builds := preload("res://tests/expedition_route.gd").new()
+var use_workshop := "--use-workshop" in OS.get_cmdline_user_args()
 var battles := 0
 var visual := false
 var route: Array[Dictionary] = []
@@ -37,7 +39,7 @@ func run() -> void:
 		"events": events, "chapter_relics": chapter_relics,
 		"final": final_state,
 		"visual": visual, "scope": "One actual-purchase campaign route. Native rendering uses fast battle stepping with --fast-battles, otherwise default ActionTimer. No asset or victory injection. No difficulty or balance certification."}
-	var file := FileAccess.open(OUT + ("native.json" if visual else "headless.json"), FileAccess.WRITE)
+	var file := FileAccess.open(OUT + ("hunt.json" if "--hunt" in OS.get_cmdline_user_args() else "workshop.json" if use_workshop else "native.json" if visual else "headless.json"), FileAccess.WRITE)
 	file.store_string(JSON.stringify(report, "\t"))
 	print("CAMPAIGN_ADVENTURE_TESTS: %d checks, %d actual battles, %d failures" % [checks, battles, failures])
 	quit(1 if failures else 0)
@@ -86,7 +88,8 @@ func adventure() -> bool:
 				check(ui.flow.act_index == previous + 1, "Continue enters next real chapter")
 			&"shopping":
 				# Existing buyer consumes actual offers and budget, never injected items or gold.
-				policy.consume_shop(ui.flow, "public_threat", 0, purchases)
+				if use_workshop: builds.shop(ui.flow)
+				else: policy.consume_shop(ui.flow, "public_threat", 0, purchases)
 				ui.shop_view.sync()
 				ui.shop_view.leave_shop()
 			&"choosing":
@@ -96,6 +99,11 @@ func adventure() -> bool:
 					if ui.flow.inspect_node(id).map_type == &"unknown":
 						next = id
 						break
+				if use_workshop and "--hunt" in OS.get_cmdline_user_args() and ui.flow.workshop.first_elite:
+					for id in available:
+						if ui.flow.inspect_node(id).map_type == &"elite":
+							next = id
+							break
 				ui.select_node(next)
 				ui.confirm_enter()
 			&"in_room":
@@ -114,6 +122,9 @@ func adventure() -> bool:
 						if bool(candidate.enabled) and candidate.id == &"equipment": option = candidate
 					check(not option.is_empty(), "Event has an affordable choice")
 					if option.is_empty(): return false
+					if use_workshop and "--hunt" in OS.get_cmdline_user_args():
+						for candidate: Dictionary in choices:
+							if candidate.enabled and candidate.id == &"hunt": option = candidate
 					var button: Button = ui.event_view.find_child("ChooseEvent_" + String(option.id), true, false)
 					check(button != null, "Actual event option is presented")
 					if button == null: return false
@@ -162,6 +173,8 @@ func adventure() -> bool:
 	# A genuine loss is a valid route attempt; report missing chapter coverage explicitly.
 	if "--require-third-act" in OS.get_cmdline_user_args():
 		check(ui.flow.act_index == 2, "Real route reaches third chapter")
+	if use_workshop:
+		check(builds.errors.is_empty() and not builds.equipped.is_empty(),"Workshop choices applied "+str(builds.errors))
 	check(policy.errors.is_empty(), "All actual purchases succeed")
 	check(not events.is_empty(), "Actual route encounters a choice event")
 	check(observed_reward and ui.flow.relic_ids.size() >= 2, "Actual route collects a treasure relic")

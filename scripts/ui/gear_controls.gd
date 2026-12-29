@@ -1,18 +1,126 @@
 extends Node
 ## One interaction model for inventory, shop and formation. Only RunFlowState commits moves.
 signal moved
+signal selecting
 signal inspected(index: int)
 signal hint(message: String)
 const Paper := preload("res://scripts/ui/paper_ui.gd")
 const GUIDE := preload("res://scripts/ui/field_guide.gd")
+const Recipes := preload("res://scripts/ui/recipe_guide.gd")
+const Patterns := preload("res://scripts/skills/workshop_patterns.gd")
 var flow: RunFlowState
 var selected := -1
 var last_owner := -1
 var version := -1
 var run := ""
 var targets: Array[Button] = []
+var visit := -1
+var _preview := preload("res://scripts/ui/gear_preview.gd").new()
+var _anchor: Control
+var _point := Vector2.ZERO
+var _highlight := Panel.new()
+var _dragging := -1
+var _guide: Control
+
+func _ready() -> void:
+	get_parent().visibility_changed.connect(func():
+		if not get_parent().is_visible_in_tree(): cancel_selection())
+	var layer := CanvasLayer.new()
+	layer.layer = 25
+	add_child(layer)
+	layer.add_child(_highlight)
+	_highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var outline := Paper.outline(Color("ffe88a"))
+	outline.bg_color = Color("ffda651c")
+	outline.set_border_width_all(2)
+	outline.set_corner_radius_all(7)
+	_highlight.add_theme_stylebox_override("panel",outline)
+	_highlight.hide()
+	layer.add_child(_preview)
+	set_process(false)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_END and _dragging >= 0:
+		_dragging = -1
+		_clear_preview()
+		set_process(selected >= 0)
+
+func _clear_preview() -> void:
+	if is_instance_valid(_anchor): _anchor.remove_meta("gear_preview")
+	_anchor = null
+	_preview.hide()
+	_highlight.hide()
+
+func _process(_delta: float) -> void:
+	var uid := _dragging if _dragging >= 0 else selected
+	if uid < 0 or flow == null or not get_parent().is_visible_in_tree() or flow.shop == null or flow.phase not in [&"shopping",&"preparing_battle"]:
+		cancel_selection()
+		set_process(false)
+		return
+	var view := get_viewport()
+	var control := view.gui_get_hovered_control()
+	if _dragging >= 0:
+		# Godot reports the source as hovered on some backends during drag.
+		# The actual receiver is supplied by _can_drop on the hovered control.
+		if is_instance_valid(_anchor) and _anchor.get_global_rect().has_point(_point):
+			_preview.present(flow,_anchor.get_meta("gear_preview"),_point,false)
+			return
+		_clear_preview()
+		return
+	while control != null and not control.has_meta("gear_receiver"):
+		control = control.get_parent_control()
+	if control == null or control.get_meta("gear_receiver") != get_instance_id():
+		_clear_preview()
+		return
+	var owner: int = control.get_meta("gear_owner")
+	var slot: int = control.get_meta("gear_slot",-2)
+	if slot == -2:
+		slot = flow.shop.equipment.quick_slot(uid,owner,flow.workshop != null)
+		if slot < 0:
+			_clear_preview()
+			return
+	_show_plan(control,_plan(uid,owner,slot,control.get_meta("gear_uid",-1)),true)
+
+func _show_plan(node: Control, plan: Dictionary, clicking: bool) -> void:
+	if _anchor != node or plan.is_empty(): _clear_preview()
+	if plan.is_empty() or node == null: return
+	_anchor = node
+	node.set_meta("gear_preview",plan)
+	# Keep the cursor anchor for drag cancellation. Mark where the item will
+	# actually land, even if the player aimed at a different slot or portrait.
+	var destination := node.get_global_rect()
+	if plan.partner >= 0 and plan.owner >= 0:
+		var closest := INF
+		for b: Button in targets:
+			if not is_instance_valid(b) or not b.is_visible_in_tree() or b.get_meta("gear_uid") != plan.partner: continue
+			var bounds := b.get_global_rect()
+			var distance := bounds.get_center().distance_squared_to(node.get_global_rect().get_center())
+			if distance < closest:
+				destination = bounds
+				closest = distance
+	_highlight.position = destination.position
+	_highlight.size = destination.size
+	_highlight.show()
+	_preview.present(flow,plan,_point,clicking)
+
+func _plan(uid: int, index: int, slot: int, target := -1) -> Dictionary:
+	if flow.run_id != run or flow.visit_id != visit: return {}
+	return flow.shop.equipment.move_plan(uid,index,slot,flow.shop.owned,version,flow.workshop != null,target)
+
+func open_recipes(uid := -1) -> void:
+	if is_instance_valid(_guide) or flow.workshop == null: return
+	cancel_selection()
+	_guide = Recipes.open(get_parent(),flow,uid,func(): moved.emit())
+
+func cancel_selection() -> void:
+	selected = -1
+	_clear_preview()
+	for b in targets:
+		if is_instance_valid(b): b.get_meta("gear_frame").hide()
+	set_process(_dragging >= 0)
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouse: _point = event.position
 	if not event.is_action_pressed("ui_cancel") or not get_parent().is_visible_in_tree(): return
 	var viewport := get_viewport()
 	var data: Variant = viewport.gui_get_drag_data()
@@ -20,25 +128,22 @@ func _input(event: InputEvent) -> void:
 		viewport.gui_cancel_drag()
 	elif selected < 0 or viewport.gui_is_dragging():
 		return
-	selected = -1
-	for b in targets:
-		if is_instance_valid(b): b.get_meta("gear_frame").hide()
+	cancel_selection()
 	hint.emit("已取消装备操作")
 	viewport.set_input_as_handled()
 
 func reset(value: RunFlowState) -> void:
 	flow = value
-	if run != flow.run_id or version != flow.shop.equipment.revision:
-		selected = -1
+	if run != flow.run_id or visit != flow.visit_id or version != flow.shop.equipment.revision:
+		cancel_selection()
+	visit = flow.visit_id
 	run = flow.run_id
 	version = flow.shop.equipment.revision
 	targets.clear()
+	set_process(selected >= 0 or _dragging >= 0)
 
 func at(index: int, slot: int) -> int:
-	for uid: int in flow.shop.equipment.instances:
-		var item: Dictionary = flow.shop.equipment.instances[uid]
-		if item.owner == index and item.slot == slot: return uid
-	return -1
+	return flow.shop.equipment.at(index,slot)
 
 func tile(parent: Node, uid: int, index: int, slot: int, pixels: int) -> Button:
 	var b := Button.new()
@@ -65,20 +170,28 @@ func _gear_info(uid: int, owner: int) -> Dictionary:
 	var item: Dictionary = flow.shop.equipment.instances.get(uid,{})
 	if item.is_empty(): return {}
 	var def: EquipmentDefinition = flow.shop.equipment.catalog[item.definition]
-	return {"title":def.display_name, "caption":def.quality + ("  ·  备战栏" if owner < 0 else "  ·  已穿戴"),
-		"body":def.describe(item).replace(" · ","\n").replace("[","[lb]"), "icon":Paper.equipment_icon(def.id),
-		"loadout":"拖动转移  ·  点击选择" + ("  ·  右键卸下" if owner >= 0 else "")}
+	var data := Recipes.equipment_data(def,item,flow.shop.equipment) if flow.workshop != null else GUIDE.equipment_data(def)
+	if flow.workshop == null:
+		data.body = def.describe(item).replace(" · ","\n").replace("[","[lb]")
+		data.caption = def.quality + ("  ·  备战栏" if owner < 0 else "  ·  已穿戴")
+	data.loadout = "拖动或点选  ·  长按固定"
+	if owner >= 0: data.loadout += "  ·  右键卸下"
+	elif flow.workshop != null: data.loadout += "  ·  右键查合成"
+	return data
 
 func _activate(b: Button) -> void:
+	if b.get_meta("gear_held",false): return
 	_click(b.get_meta("gear_uid"), b.get_meta("gear_owner"), b.get_meta("gear_slot"))
 
 func connect_slot(b: Button, uid: int, index: int, slot: int) -> void:
 	b.set_meta("gear_owner",index)
+	b.set_meta("gear_receiver",get_instance_id())
+	Recipes.bind_hold(b,false)
 	b.set_meta("gear_slot",slot)
 	b.set_meta("gear_uid", uid)
 	if uid >= 0: GUIDE.bind_to(b, _gear_info.bind(uid,index))
 	elif b.has_meta(GUIDE.KEY): b.remove_meta(GUIDE.KEY)
-	b.set_drag_forwarding(_drag.bind(b), _can_drop.bind(index, slot), _drop.bind(index, slot))
+	b.set_drag_forwarding(_drag.bind(b), _can_drop.bind(index,slot,uid,b), _drop.bind(index,slot,uid,b))
 	if not b.has_meta("gear_frame"):
 		b.pressed.connect(_activate.bind(b))
 		Paper.Motion.button(b)
@@ -99,52 +212,103 @@ func connect_slot(b: Button, uid: int, index: int, slot: int) -> void:
 func _right_click(event: InputEvent, b: Button) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 		var uid: int = b.get_meta("gear_uid")
-		if uid >= 0: _commit.call_deferred(uid, -1, -1, version, run)
+		if uid < 0: return
+		b.accept_event()
+		if b.get_meta("gear_owner") >= 0:
+			_commit.call_deferred(uid,-1,-1,version,run,-1,visit)
+		elif flow.workshop != null: open_recipes.call_deferred(uid)
+		else: GUIDE.pin(b)
 
 func _click(uid: int, index: int, slot: int) -> void:
-	if selected >= 0 and selected != uid and (index >= 0 or uid < 0):
-		_commit(selected, index, slot, version, run)
+	if selected >= 0 and selected != uid and not _plan(selected,index,slot,uid).is_empty():
+		_commit(selected,index,slot,version,run,uid,visit)
 		return
 	selected = -1 if selected == uid else uid
+	if selected >= 0: selecting.emit()
+	_clear_preview()
+	set_process(selected >= 0)
 	for b in targets:
 		if is_instance_valid(b): b.get_meta("gear_frame").visible = selected >= 0 and b.get_meta("gear_uid") == selected
-	hint.emit("点击目标格穿戴或替换 · 点击备战空格卸下 · 再点原装备取消" if selected >= 0 else "拖动装备到目标格 · 右键卸下")
+	var prompt := "点头像穿戴 · 点装备格替换 · 点备战空格卸下"
+	if flow.workshop != null and flow.shop.equipment.is_part(selected): prompt = "点另一件散件合成 · 同一角色穿第二件自动合成 · Esc 取消"
+	hint.emit(prompt if selected >= 0 else "拖到头像穿戴 · 右键卸下")
+
+func bind_portrait(node: Control, index: int) -> void:
+	node.set_meta("gear_owner",index)
+	node.set_meta("gear_receiver",get_instance_id())
+
+func click_portrait(index: int) -> bool:
+	if selected < 0 or index < 0: return false
+	var slot := flow.shop.equipment.quick_slot(selected,index,flow.workshop != null)
+	if slot < 0:
+		hint.emit("该角色已穿戴这件装备" if flow.shop.equipment.instances.get(selected,{}).get("owner",-1) == index else "装备已满 · 请点选要替换的格子")
+	else: _commit(selected,index,slot,version,run,-1,visit)
+	return true
+
+func can_portrait(pos: Vector2, data: Variant, index: int, node: Control) -> bool:
+	if not _valid(data) or index < 0: return false
+	var slot := flow.shop.equipment.quick_slot(data.uid,index,flow.workshop != null)
+	if slot < 0:
+		_clear_preview()
+		if flow.shop.equipment.instances[data.uid].owner != index: hint.emit("装备已满 · 请拖到指定格替换")
+		return false
+	return _can_drop(pos,data,index,slot,-1,node)
+
+func drop_portrait(pos: Vector2, data: Variant, index: int, node: Control) -> void:
+	if not can_portrait(pos,data,index,node): return
+	var slot := flow.shop.equipment.quick_slot(data.uid,index,flow.workshop != null)
+	_drop(pos,data,index,slot,-1,node)
 
 func _drag(_pos: Vector2, b: Button) -> Variant:
 	var uid: int = b.get_meta("gear_uid")
-	if uid < 0 or b.icon == null: return null
+	if uid < 0 or b.icon == null or b.get_meta("gear_held",false): return null
+	cancel_selection()
+	_dragging = uid
+	selecting.emit()
+	set_process(true)
 	var ghost := TextureRect.new()
 	ghost.texture = b.icon
 	ghost.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ghost.custom_minimum_size = Vector2(46,46)
 	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	b.set_drag_preview(ghost)
-	return {"gear_source": get_instance_id(), "uid": uid, "version": version, "run": run}
+	return {"gear_source": get_instance_id(), "uid": uid, "version": version, "run": run, "visit":visit}
 
-func _can_drop(_pos: Vector2, data: Variant, index: int, slot: int) -> bool:
+func _valid(data: Variant) -> bool:
 	if not data is Dictionary or data.get("gear_source") != get_instance_id() or not data.get("uid") is int: return false
-	if data.get("run") != flow.run_id or data.get("version") != flow.shop.equipment.revision: return false
-	var item: Dictionary = flow.shop.equipment.instances.get(data.uid, {})
-	return not item.is_empty() and (item.owner != index or item.slot != slot)
+	if flow.shop == null or flow.phase not in [&"shopping",&"preparing_battle"]: return false
+	if data.get("run") != flow.run_id or data.get("visit") != flow.visit_id or data.get("version") != flow.shop.equipment.revision: return false
+	return flow.shop.equipment.instances.has(data.uid)
 
-func _drop(pos: Vector2, data: Variant, index: int, slot: int) -> void:
-	if _can_drop(pos, data, index, slot):
-		_commit.call_deferred(data.uid, index, slot, data.version, data.run)
+func _can_drop(_pos: Vector2, data: Variant, index: int, slot: int, uid := -1, node: Control = null) -> bool:
+	if not _valid(data): return false
+	var plan := _plan(data.uid,index,slot,uid)
+	_show_plan(node,plan,false)
+	return not plan.is_empty()
 
-func _commit(uid: int, index: int, slot: int, revision: int, source_run: String) -> void:
-	if not get_parent().is_visible_in_tree() or flow.shop == null: return
+func _drop(pos: Vector2, data: Variant, index: int, slot: int, uid := -1, node: Control = null) -> void:
+	if _can_drop(pos,data,index,slot,uid,node):
+		_commit.call_deferred(data.uid,index,slot,data.version,data.run,uid,data.visit)
+
+func _commit(uid: int, index: int, slot: int, revision: int, source_run: String, target := -1, source_visit := -1) -> void:
+	if not get_parent().is_visible_in_tree() or flow.shop == null or flow.phase not in [&"shopping",&"preparing_battle"]: return
+	if source_visit >= 0 and source_visit != flow.visit_id: return
+	var plan := _plan(uid,index,slot,target)
+	if plan.is_empty(): return
 	var previous: int = flow.shop.equipment.instances.get(uid,{}).get("owner",-1)
 	var origin := get_viewport().get_mouse_position()
 	for b in targets:
 		if is_instance_valid(b) and b.is_visible_in_tree() and b.get_meta("gear_uid") == uid:
 			origin = b.get_global_rect().get_center()
 			if b.is_hovered() or b.has_focus(): break
-	if not flow.move_equipment(uid, index, slot, revision, source_run): return
+	if not flow.move_equipment(uid,index,slot,revision,source_run,target): return
 	last_owner = previous if index == -1 else index
-	selected = -1
+	cancel_selection()
 	moved.emit()
-	land.call_deferred(uid, origin, flow.shop.equipment.revision)
-	hint.emit("已卸下 · 装备回到备战栏" if index < 0 else "已装备到 %s · 第 %d 格" % [RunFlowState.STARTER_ROSTER.characters[index].display_name, slot + 1])
+	land.call_deferred(plan.result,origin,flow.shop.equipment.revision)
+	var dest := "备战栏" if index < 0 else "%s · 第 %d 格" % [RunFlowState.STARTER_ROSTER.characters[index].display_name,plan.slot+1]
+	if plan.partner >= 0: hint.emit("合成 %s  →  %s" % [flow.shop.equipment.catalog[plan.definition].display_name,dest])
+	else: hint.emit("已卸下 · 装备回到备战栏" if index < 0 else "已装备到 " + dest)
 
 func land(uid: int, origin: Vector2, revision: int) -> void:
 	if not is_inside_tree(): return
@@ -203,8 +367,24 @@ func party(parent: Control, pixels: int = 34) -> void:
 		var unit := RecruitmentShop.make_recruit(def,flow.shop.owned[index],&"team_card")
 		flow.shop.equipment.apply_to(unit, index)
 		b.accessibility_name = "%s · %s 级" % [unit.display_name, RecruitmentShop.GRADES[grade]]
-		GUIDE.bind_to(b, GUIDE.unit_data.bind(unit, "%s 级  ·  队伍  ·  含装备" % RecruitmentShop.GRADES[grade], def.definition_id))
-		b.pressed.connect(func(): inspected.emit(index))
+		GUIDE.bind_to(b, GUIDE.unit_data.bind(unit, "%s 级  ·  队伍  ·  含装备" % RecruitmentShop.GRADES[grade], def.definition_id,{},flow.preview_morale(index,unit)))
+		bind_portrait(b,index)
+		b.set_drag_forwarding(Callable(),can_portrait.bind(index,b),drop_portrait.bind(index,b))
+		b.pressed.connect(func():
+			if not click_portrait(index): inspected.emit(index))
+		if flow.workshop != null:
+			var initial := flow.preview_morale(index,unit)
+			var threshold := Patterns.ultimate_threshold(unit)
+			var tag := Paper.label(b,"%d/%d" % [initial,threshold],13,Color("ffe097") if initial >= threshold else Paper.IVORY)
+			tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+			tag.offset_left = -66
+			tag.offset_right = -5
+			tag.offset_top = -19
+			tag.offset_bottom = -1
+			tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tag.add_theme_constant_override("outline_size",5)
+			tag.add_theme_color_override("font_outline_color",Color("183631"))
 		var name_tag := Paper.label(box, unit.display_name, 15, Paper.IVORY)
 		name_tag.clip_text = true
 		name_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

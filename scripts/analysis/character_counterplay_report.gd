@@ -6,6 +6,8 @@ const SHOP = preload("res://scripts/run/recruitment_shop.gd")
 const FACTORY = preload("res://scripts/run/first_act_enemy_candidates.gd")
 const C1 = preload("res://scripts/analysis/character_capability_report.gd")
 const OUTPUT := "res://.godot/milestone-20261202/character-counterplay/"
+const ROWS_20261202 := {&"heavy_patrol":10, &"healing_patrol":12, &"ward_patrol":15}
+const SCOPE := "Current battle engine with the three-enemy baseline from the 2026-12-02 placement experiment."
 
 static func buy_opening(wanted: Array) -> Dictionary:
 	# Bounded seed search proves existence, not availability frequency in a run.
@@ -40,10 +42,13 @@ static func event_stamp(event: Dictionary, sequence: int) -> Dictionary:
 
 static func simulate(candidate: StringName, layout: Dictionary, supply: Dictionary, seed_value: int) -> Dictionary:
 	var factory := FACTORY.new()
-	var spec: Dictionary = factory.specification(candidate)
-	var row := int(spec.row_max)
-	var encounter: EncounterDefinition = factory.for_row(ACT, candidate, row)
-	if encounter == null: return {"error": "Candidate unavailable", "candidate": candidate}
+	# for_row() now adds campaign reinforcements and pressure. The original C2
+	# comparisons measured the authored trio at these row-specific multipliers.
+	var row := int(ROWS_20261202.get(candidate, 0))
+	var encounter := factory.template(candidate)
+	if row == 0 or encounter == null: return {"error": "Candidate unavailable", "candidate": candidate}
+	encounter.hp_multiplier = 0.30 + (row - 1) * 0.025
+	encounter.attack_multiplier = 0.60 + (row - 1) * 0.025
 	var party := {}
 	var acquired: Array = []
 	for slot: int in layout:
@@ -113,7 +118,7 @@ static func simulate(candidate: StringName, layout: Dictionary, supply: Dictiona
 		var actor: Dictionary = actors[entity]
 		actor["ultimate_before_key"] = actor.first_ultimate != null and first_key != null and actor.first_ultimate.action < first_key.action
 		actor["key_never_cast"] = first_key == null
-	return {"candidate": candidate, "row": row, "seed": seed_value, "scope": "purchased-opening isolated encounter; not full-run supply",
+	return {"candidate": candidate, "row": row, "seed": seed_value, "scope": SCOPE,
 		"shop_seed": supply.seed, "layout": layout.duplicate(), "acquired": acquired, "enemy_preview": factory.threat_summary(encounter),
 		"chapter_hp_multiplier": encounter.hp_multiplier, "chapter_attack_multiplier": encounter.attack_multiplier,
 		"result": sim.result, "phase": sim.phase, "rounds": sim.round_number, "steps": steps, "actions": sim.action_number,
@@ -153,7 +158,7 @@ static func generate() -> Dictionary:
 	for path: String in ["res://data/characters", "res://data/builds", "res://data/skills", "res://data/battle"]: C1.collect_sources(path,sources)
 	return {"schema":"character-counterplay-v1", "date":"2026-12-02", "source_sha256":sources,
 		"config_version":JSON.stringify(sources,"",true).sha256_text(), "supplies":supplies, "comparisons":comparisons,
-		"alternatives":alternatives, "boundary":"Seed-searched real opening offers; no map traversal, battle rewards, refresh, equipment or free promotions.",
+		"alternatives":alternatives, "boundary":SCOPE + " Purchases use a seed-searched standalone shop. Campaign supply, reinforcement and difficulty are outside this experiment. No battle rewards, refresh, equipment or free promotions.",
 		"s_growth_text":"当前沿用 A 阶属性与技能，暂无额外晋升增幅"}
 
 static func save_report(report: Dictionary) -> Error:

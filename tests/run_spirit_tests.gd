@@ -335,20 +335,38 @@ func test_scene() -> bool:
 	var ui := SCENE.instantiate()
 	root.add_child(ui)
 	await process_frame
-	check(ui.get_node("%Roster").get_child_count() == 16 and ui.get_node("%Roster").get_child(7).text.contains("艾米"), "Amy remains selectable as eighth character")
+	ui.formation_ui.open_editor()
+	var cards := ui.get_node("%Roster")
+	var card = cards.get_child(7)
+	check(cards.get_child_count() == ui.roster.characters.size() and card.is_visible_in_tree() and not card.disabled and card.title.text == "艾米", "Amy remains selectable as eighth character")
+	card.pressed.emit()
+	check(ui.selected_character == 7 and ui.formation_ui.inspect_popup.visible and "通灵" in ui.formation_ui.inspect_body.get_parsed_text(), "Amy's card opens the spirit rules")
 	check(ui.place_character(7, 2), "Amy can enter formation")
-	check("通灵" in ui.get_node("%SelectionDetail").text, "Amy detail explains spirit rules")
+	ui.formation_ui.finish_editing()
 	ui.start_battle()
 	ui.get_node("ActionTimer").stop()
 	var amy: BattleUnit = ui.simulation.get_unit(&"ally", 2)
 	amy.gain_spirit_souls(9)
 	amy.gain_morale(50)
-	ui._advance_battle()
-	var slot: Button = ui.get_node("%AllyGrid").get_node("Slot2")
-	check("通灵艾米" in slot.get_node("Margin/Content/UnitName").text and "魂 0/10" in slot.get_node("Margin/Content/SlotLabel").text, "Battle cell shows transformed name and soul counter")
+	var stage = ui.stage
+	stage.paused = true
+	ui._advance_battle(true)
+	check(stage.is_visible_in_tree() and stage.transforms.has(amy.entity_id) and stage.transforms[amy.entity_id].transform_count == 1, "Playback records Amy's first transformation")
+	stage.time = stage.length
+	var frame: Dictionary = stage.inspection_frame(amy.entity_id)
+	check(frame.name == "通灵艾米" and frame.spirit and frame.souls == 0 and frame.threshold == 10, "Post-transformation frame has the spirit name and empty soul gauge")
 	check("第1次" in ui.get_node("%BattleLog").get_parsed_text() and "额外出手 +1" in ui.get_node("%BattleLog").get_parsed_text(), "Log shows spirit activation and damaging ultimate extra grant")
-	ui._advance_battle()
-	check("魂 2/10" in slot.get_node("Margin/Content/SlotLabel").text and "本场已通灵 1 次" in slot.tooltip_text, "Extra soul gain updates counter and tooltip")
+	ui._advance_battle(true)
+	stage.time = stage.length
+	frame = stage.inspection_frame(amy.entity_id)
+	check("通灵追击" in stage.title and frame.souls == 2 and frame.threshold == 10, "Immediate spirit action refills two soul segments")
+	var motion := InputEventMouseMotion.new()
+	motion.position = stage.global_position + stage.origin + stage._pos(frame) * stage.view_scale
+	motion.global_position = motion.position
+	root.push_input(motion, true)
+	await create_timer(0.36).timeout
+	var guide = ui.get_node("FieldGuide")
+	check(guide.card.visible and guide.source == stage and guide.heading.text == "通灵艾米" and "积魂 2 / 10" in guide.body.get_parsed_text(), "Live fighter hover displays the transformed name and updated soul gauge")
 	check("立刻出手 +1" in ui.get_node("%BattleLog").get_parsed_text() and "通灵·通灵艾米" in ui.get_node("%BattleLog").get_parsed_text(), "UI distinguishes spirit action from skill extra")
 	ui.free()
 	var limited := SCENE.instantiate()

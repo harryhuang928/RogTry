@@ -7,10 +7,12 @@
   "A": [
     {
       "name": "回响艾米",
+      "spirit_threshold": 14,
       "spirit_name": "通灵·回响艾米",
       "skills": {
         "ultimate": {"extra": 0, "target": {"mode": "enemy", "count": 1}},
-        "spirit_ultimate": {"extra": 0, "target": {"mode": "enemy", "count": 1}}
+        "spirit_basic": {"multiplier": 0.70},
+        "spirit_ultimate": {"multiplier": 1.0, "extra": 0, "target": {"mode": "enemy", "count": 1}}
       },
       "bindings": {
         "double_ultimate": {
@@ -23,7 +25,7 @@
     {
       "name": "万象回响·艾米",
       "spirit_name": "通灵·万象回响艾米",
-      "soul": "chain", "first_death_souls": 2, "soul_chain_cap": 4,
+      "soul": "chain", "first_death_souls": 2, "soul_chain_cap": 3,
       "bindings": {
         "double_spirit_basic": {
           "trigger": "after", "skill": "basic", "form": "spirit", "target": {"mode": "self"},

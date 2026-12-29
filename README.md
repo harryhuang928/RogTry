@@ -1,12 +1,16 @@
 # RogTry
 
-项目状态更新：**2026-12-29**。本次定时同步工作区作者：**xinhai15**。
+Godot 4.7.2 单人 Roguelite · 2026-12-30 · xinhai16
 
-Godot 4.7.2 单人 Roguelite：分支选路、招募构筑、战前布阵与自动战斗。项目已有三幕、17 个角色、34 条晋升路线、48 件装备、14 件遗物。成长采用招募／晋升、装备和遗物，无经验机制，小兵已删除。
+## 先试一次开场连动
 
-## 本次工作区快照
+Windows 完整工作区双击 [Try-Supply-4.cmd](tools/Try-Supply-4.cmd)。选反攻壁垒，按第 1、4、3 张牌招募，前两站走上路，第三站走中路拿锻印。按[首轮试玩指南](docs/opening-play-20261230.md)给烛黎和法师配装，在第四站对照推演看两次连续大招。脚本只指定种子，所有购买和战斗照常进行。可在本地打开[离线复盘](docs/preview-20261230/index.html)，或直接查看[首轮推演截图](docs/preview-20261230/06-command-plan.png)。
 
-本次同步当前项目源码、配置、素材、测试及开发记录，以恢复的12月28日完整归档为基础，包含12月29日已实现的界面与交互更新。原归档作者及历史记录保留。本轮范围与检查见[每日同步记录](docs/workspace-upload-20261229.md)，原归档见[12月28日同步说明](docs/workspace-upload-20261228.md)。
+- [开局补给](docs/opening-rewards-20261230.md)让玩家看完两次随机散件再决定如何用自选。商店招募角色，行军工坊可领取散件、查看图谱和锻造技能。
+- [配装与图谱](docs/recipe-interface-20261230.md)支持互拖散件、给同一人穿第二件自动合成、点选操作、悬停和长按。右键闲置散件查配方，右键已穿装备卸下。
+- [九种锻印](docs/imprint-synergy-20261230.md)与[敌方号令](docs/formation-counterplay-20261230.md)把开场气势、站位、控制和出手时机放在同一次决策里。录像观察见[参考记录](docs/opening-references-20261230.md)。
+
+正式三幕共有 17 个角色、34 条晋升路线、14 件遗物。原 48 件装备中本轮投放 5 件散件和 15 件成装。无经验机制，小兵已删除。
 
 ## 最近实现记录
 
@@ -32,6 +36,6 @@ Godot 4.7.2 单人 Roguelite：分支选路、招募构筑、战前布阵与自�
 ## 资料与验证
 
 - [项目记忆](docs/memory/README.md)、[当前状态](docs/memory/current-state.md)、[持续决定](docs/memory/decisions.md)。独立检出使用仓库内记忆；完整工作区以工作区根目录 `memory/` 为准。
-- [专题索引](docs/README.md)、[当前里程碑](docs/current-milestone.md)、[上传记录](docs/workspace-upload-20261229.md)。
+- [专题索引](docs/README.md)、[当前里程碑](docs/current-milestone.md)、[12 月 29 日发布基线](docs/workspace-upload-20261229.md)。
 - 验证命令：`godot --headless --path . --script res://tests/<相关脚本>.gd`。首次检出先导入，按风险选择相关检查；本次Godot导入与行军册素材、悬停说明、地图交互、冒险流程相关检查通过；程序验证不代表玩家对美术、操作或平衡的验收。
 - `.godot/` 缓存、本机安装包及忽略规则中的生成日志不上传；资源原图、运行时素材和 `.import` 配置保留。

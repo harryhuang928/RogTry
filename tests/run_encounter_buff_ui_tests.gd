@@ -75,7 +75,8 @@ func capture(label: String) -> void:
 
 func shop_snapshot(flow: RunFlowState) -> String:
 	return var_to_str([flow.phase, flow.current_node_id, flow.visit_history, flow.shop.gold,
-		flow.shop._rng.state, flow.shop._equipment_rng.state, flow.shop.offers,
+		flow.shop._rng.state, flow.shop._equipment_rng.state if flow.shop._equipment_rng != null else null,
+		flow.shop.equipment.snapshot(), flow.shop.equipment.revision, flow.shop.offers,
 		flow.shop.equipment_offers, flow.shop.transactions, flow.shop.revision])
 
 func layouts() -> bool:

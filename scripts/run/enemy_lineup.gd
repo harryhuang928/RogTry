@@ -13,7 +13,7 @@ const WINGS := {
 }
 const CORNERS := [[1,9,3,7],[3,7,1,9],[7,9,1,3],[9,1,7,3]]
 
-static func apply(fight: EncounterDefinition, chapter: StringName, row: int, kind: StringName) -> void:
+static func apply(fight: EncounterDefinition, chapter: StringName, row: int, kind: StringName, supply_battle := false) -> void:
 	if chapter not in [&"first_act",&"second_act",&"third_act"]: return
 	var variant := int(String(fight.id).hash()) + row
 	var slots := [2,4,6,5,8] if variant%2 == 0 else [2,6,4,8,5]
@@ -54,6 +54,8 @@ static func apply(fight: EncounterDefinition, chapter: StringName, row: int, kin
 		var pool := FRONT if slot <= 3 or slot in [4,6] and fight.enemy_slots.size() < 3 else BACK
 		for index in pool.size():
 			var role: StringName = WINGS[fight.id][slot] if WINGS.has(fight.id) else pool[(variant+index+slot)%pool.size()]
+			# The hero grants flat party HP after scaling. Keep that spike out of supply fights.
+			if supply_battle and role == &"hero": continue
 			if used.has(role): continue
 			var hero := _hero(role,chapter)
 			fight.enemy_characters.append(hero)

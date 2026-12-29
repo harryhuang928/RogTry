@@ -225,6 +225,8 @@ func refresh(focus_choice: bool = false) -> void:
 			_add_relic(heading, offer.relic_id, "获得")
 			summary = "支付 %d 金币，交出 %s\n获得 %s，下场战斗生效" % [offer.cost,
 				RELICS.name_of(offer.old_relic), RELICS.name_of(offer.relic_id)]
+		elif offer.get("relic_id", &"") != &"":
+			_add_relic(heading, offer.relic_id, "获得")
 		var content := VBoxContainer.new()
 		content.size_flags_horizontal = SIZE_EXPAND_FILL
 		content.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -262,7 +264,13 @@ func _arrow(row: HBoxContainer) -> void:
 func _add_gear(row: HBoxContainer, definition: EquipmentDefinition) -> void:
 	var badge := PAPER.equipment_badge(definition, 52)
 	row.add_child(badge)
-	GUIDE.bind_to(badge, GUIDE.equipment_data.bind(definition))
+	if _flow.workshop != null:
+		GUIDE.bind_to(badge,func():
+			var data := GUIDE.equipment_data(definition)
+			data.caption = "散件  ·  可在工坊合成"
+			return data)
+	else:
+		GUIDE.bind_to(badge, GUIDE.equipment_data.bind(definition))
 
 
 func _add_relic(row: HBoxContainer, id: StringName, action: String) -> void:

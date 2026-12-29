@@ -28,6 +28,9 @@ var player_layout: Dictionary = INITIAL_PLAYER_LAYOUT.duplicate()
 var player_promotions: Dictionary = {}
 var diagnostics: Array[String] = []
 var last_error: String = ""
+const EXPEDITION := preload("res://scripts/run/expedition_rewards.gd")
+const FIELD_ORDERS := preload("res://scripts/run/field_order.gd")
+var workshop: EXPEDITION
 var shop: RecruitmentShop
 var shop_reason: StringName = &""
 var last_gold_reward: int = 0
@@ -46,7 +49,7 @@ var _last_event_id: StringName = &""
 var _pending_result: RoomResult
 
 
-func start_run(act_definition: ActDefinition, seed: String = "") -> bool:
+func start_run(act_definition: ActDefinition, seed: String = "", opening_rewards := false) -> bool:
 	_reset()
 	act = act_definition
 	root_seed = seed if not seed.is_empty() else Crypto.new().generate_random_bytes(16).hex_encode()
@@ -55,7 +58,7 @@ func start_run(act_definition: ActDefinition, seed: String = "") -> bool:
 		return _fail("章节配置为空。")
 	if root_seed.contains("\n") or root_seed.contains("\r"):
 		return _fail("种子不能包含换行。")
-	map = ActMapGenerator.generate(act, root_seed)
+	map = ActMapGenerator.generate(act, root_seed, opening_rewards)
 	if map == null:
 		return _fail("地图生成器没有返回地图。")
 	diagnostics.append_array(map.diagnostics)
@@ -89,8 +92,13 @@ func start_campaign(acts: Array[ActDefinition], seed: String = "") -> bool:
 			_reset()
 			return _fail("冒险章节为空或标识重复。")
 		ids.append(definition.id)
-	if not start_run(definitions[0], seed): return false
+	if not start_run(definitions[0], seed, definitions[0].recruitment_act): return false
 	campaign_acts = definitions
+	if act.recruitment_act:
+		workshop = EXPEDITION.new()
+		workshop.enter_act()
+		shop.use_workshop()
+		FIELD_ORDERS.prepare_map(map,act)
 	return true
 
 
@@ -104,9 +112,11 @@ func advance_act(source_run_id: String, source_act_id: StringName) -> bool:
 	var next_map := ActMapGenerator.generate(next_act, root_seed)
 	if not next_map.is_valid(): return _fail("下一幕地图生成失败：\n" + "\n".join(next_map.errors))
 	act_index += 1
+	if workshop != null: workshop.enter_act()
 	act = next_act
 	shop.unlock_offer_grade(act.recruitment_max_grade)
 	map = next_map
+	if workshop != null: FIELD_ORDERS.prepare_map(map,act)
 	diagnostics.append_array(map.diagnostics)
 	completed_nodes.clear()
 	unknown_odds = BASE_UNKNOWN_ODDS.duplicate()
@@ -191,6 +201,40 @@ func battle_seed() -> int:
 	return RunRandom.create_rng(root_seed, act.id, &"battle", current_node_id).seed \
 		if act != null and current_node_id != &"" else 0
 
+
+## Run friendly entry effects on disposable fighters. No room callbacks, enemy
+## rolls or writes to the roster. Reserves only assume the unconditional banner.
+func preview_morale(index: int, unit: RunUnit) -> int:
+	const Patterns := preload("res://scripts/skills/workshop_patterns.gd")
+	var slot: Variant = player_layout.find_key(index)
+	var base := act.battle_rules.initial_morale
+	if slot == null or shop == null or not shop.owned.has(index):
+		if &"war_banner" in relic_ids: base += RELICS.BANNER_MORALE
+		return Patterns.initial_morale(unit,base)
+	var sim := BattleSimulation.new()
+	sim.formation = active_formation()
+	sim.rules = act.battle_rules
+	sim.round_number = 1
+	sim.effects = KeywordRuntime.new()
+	sim.effects.setup(sim)
+	for position in sim.formation.slots_for(BattleSimulation.ALLY):
+		var other: int = player_layout.get(position,-1)
+		if not shop.owned.has(other): continue
+		var recruit := unit
+		if other != index:
+			recruit = RecruitmentShop.make_recruit(STARTER_ROSTER.characters[other],shop.owned[other],StringName("preview%d" % other))
+			if recruit == null: continue
+			shop.equipment.apply_to(recruit,other)
+		sim.units.append(BattleUnit.create_from_run(recruit,StringName("ally:%d" % position),BattleSimulation.ALLY,StringName(str(position)),-1,base))
+	var recipient := sim.get_unit(BattleSimulation.ALLY,slot)
+	if recipient == null: return Patterns.initial_morale(unit,base)
+	BattleEntrySetup.apply(sim.units)
+	sim.relic_runtime = preload("res://scripts/relics/relic_battle_runtime.gd").new()
+	sim.relic_runtime.setup(sim,relic_ids)
+	for fighter: BattleUnit in sim.units:
+		sim.effects.emit(&"entry",fighter,{"groups":{},"hostile_phase":false})
+	sim.relic_runtime.apply_entry()
+	return recipient.current_morale
 
 func active_formation() -> FormationDefinition:
 	if player_pattern.is_empty(): return act.formation
@@ -279,7 +323,7 @@ func complete_room(result: RoomResult) -> bool:
 	_last_completed_node_id = current_node_id
 	last_completed_type = current_room_type()
 	last_relic_reward = &""
-	if act.relics_enabled and ((result.outcome == &"victory" and last_completed_type == &"elite") \
+	if workshop == null and act.relics_enabled and ((result.outcome == &"victory" and last_completed_type == &"elite") \
 		or (result.outcome == &"completed" and last_completed_type == &"treasure" and inspect_node(current_node_id).row == act.treasure_row)):
 		_grant_room_relic()
 	if shop != null and result.outcome == &"completed":
@@ -296,19 +340,27 @@ func complete_room(result: RoomResult) -> bool:
 		phase = &"choosing"
 	if shop != null and result.outcome == &"victory" and last_completed_type in COMBAT_TYPES:
 		shop.equipment.commit_victory("%s:%d" % [run_id, visit_id], result.equipment_metrics)
-		last_gold_reward = int(shop.rules.battle_gold_base) + int(shop.rules.battle_gold_per_row) * maxi(1, inspect_node(current_node_id).row)
-		if act.recruitment_act:
-			last_gold_reward = act.battle_gold_base + act.battle_gold_per_row * maxi(1, inspect_node(current_node_id).row)
-			if last_completed_type == &"elite": last_gold_reward += act.elite_gold_bonus
-			if last_completed_type == &"boss": last_gold_reward += act.boss_gold_bonus
+		var node := inspect_node(current_node_id)
+		if workshop != null: workshop.victory(last_completed_type, node.row, self)
+		last_gold_reward = battle_gold(node, last_completed_type)
 		shop.gold += last_gold_reward
 		visit_history[-1][&"gold_reward"] = last_gold_reward
 		_after_shop_phase = phase
 		shop_reason = &"battle"
 		if last_completed_type == &"boss" and not campaign_acts.is_empty() and not has_next_act(): return true
-		shop.open_shop()
+		shop.open_shop(false, player_layout.values())
 		phase = &"shopping"
 	return true
+
+
+func battle_gold(node: RunMapNode, kind: StringName) -> int:
+	if node.opening_gold > 0: return node.opening_gold
+	if not act.recruitment_act:
+		return int(shop.rules.battle_gold_base) + int(shop.rules.battle_gold_per_row) * maxi(1, node.row)
+	var reward := act.battle_gold_base + act.battle_gold_per_row * maxi(1, node.row)
+	if kind == &"elite": reward += act.elite_gold_bonus
+	if kind == &"boss": reward += act.boss_gold_bonus
+	return reward
 
 
 func room_gold_reward() -> int:
@@ -539,17 +591,48 @@ func refresh_shop(expected_revision: int, source_run_id: String) -> bool:
 	return phase == &"shopping" and shop != null and source_run_id == run_id and shop.refresh(expected_revision)
 
 
+func workshop_action(action: String, params: Array, source_run: String, visit: int, shop_version: int, bag_version: int) -> bool:
+	if workshop == null or shop == null: return false
+	var prep_combine := phase == &"preparing_battle" and action == "combine"
+	if not prep_combine and (phase != &"shopping" or not shop.is_open): return false
+	if source_run != run_id or visit != visit_id or shop.revision != shop_version or shop.equipment.revision != bag_version: return false
+	const PATTERNS := preload("res://scripts/skills/workshop_patterns.gd")
+	match action:
+		"claim":
+			if params.size() != 1 or params[0] not in PATTERNS.PARTS or workshop.supplies < 1: return false
+			if shop.equipment.acquire(params[0]) < 0: return false
+			workshop.supplies -= 1
+		"combine":
+			if params.size() != 2 or not params[0] is int or not params[1] is int: return false
+			if shop.equipment.combine(params[0],params[1],bag_version) < 0: return false
+		"forge":
+			if params.size() != 3 or not shop.owned.has(params[0]) or workshop.stamps < 1: return false
+			if params[1] not in ["basic","ultimate"] or params[2] not in PATTERNS.MARKS: return false
+			var record: Dictionary = shop.owned[params[0]]
+			if not workshop.mark_error(shop.owned,params[0],params[1],params[2]).is_empty(): return false
+			var recruit := RecruitmentShop.make_recruit(STARTER_ROSTER.characters[params[0]],record,&"forge_check")
+			if recruit == null or not PATTERNS.compatible(recruit,params[1],params[2]): return false
+			if not record.has("imprints"): record.imprints = {}
+			record.imprints[params[1]] = params[2]
+			workshop.stamps -= 1
+			player_promotions = shop.owned.duplicate(true)
+		_: return false
+	shop.transactions.append({"workshop":action,"selection":params.duplicate(),"visit":visit})
+	shop.revision += 1
+	return true
+
+
 func buy_equipment(slot: int, expected_revision: int, source_run_id: String) -> bool:
-	return phase == &"shopping" and shop != null and source_run_id == run_id and shop.buy_equipment(slot, expected_revision)
+	return workshop == null and phase == &"shopping" and shop != null and source_run_id == run_id and shop.buy_equipment(slot, expected_revision)
 
 
 func lock_equipment_slot(slot: int, expected_revision: int, source_run_id: String) -> bool:
-	return phase == &"shopping" and shop != null and source_run_id == run_id and shop.toggle_equipment_lock(slot, expected_revision)
+	return workshop == null and phase == &"shopping" and shop != null and source_run_id == run_id and shop.toggle_equipment_lock(slot, expected_revision)
 
 
-func move_equipment(uid: int, owner: int, slot: int, expected_revision: int, source_run_id: String) -> bool:
+func move_equipment(uid: int, owner: int, slot: int, expected_revision: int, source_run_id: String, target_uid := -1) -> bool:
 	if phase not in [&"shopping", &"choosing", &"in_room", &"preparing_battle"] or shop == null or source_run_id != run_id: return false
-	return shop.equipment.move(uid, owner, slot, shop.owned, expected_revision)
+	return shop.equipment.move(uid, owner, slot, shop.owned, expected_revision, workshop != null, target_uid)
 
 
 func equipment_result_valid(value: RoomResult) -> bool:
@@ -605,11 +688,14 @@ func _resolve_room(node: RunMapNode) -> Dictionary:
 					chosen = encounter
 					break
 			resolved[&"encounter"] = act.scaled_encounter(chosen, node.row, kind)
+			if workshop != null: FIELD_ORDERS.assign(resolved[&"encounter"],map.seed,act.id,node)
 		elif kind == &"event":
 			var event := _choose_event(node.row)
 			if event == null:
 				return {&"error": "问号事件缺少合格内容：%s" % node.id}
-			resolved[&"event"] = event
+			resolved[&"event"] = event.duplicate() if workshop != null else event
+	elif kind == &"treasure" and workshop != null and node.row == act.treasure_row:
+		resolved[&"event"] = workshop.cache_event(act.treasure_gold)
 	elif kind in COMBAT_TYPES:
 		if node.encounter == null:
 			return {&"error": "战斗节点缺少遭遇：%s" % node.id}
@@ -645,6 +731,10 @@ func _choose_event(row: int = 0) -> NeutralEventDefinition:
 
 
 func _is_event_eligible(event: NeutralEventDefinition, row: int = 0) -> bool:
+	if workshop != null:
+		match event.choice_kind:
+			&"quartermaster_conversion", &"equipment_recovery": return not shop.equipment.loose_parts().is_empty()
+			&"field_reforge", &"last_forge", &"relic_repurposing", &"breach_supply", &"frontline_loadout", &"final_logistics", &"merchant_cache": return true
 	return EVENT_CHOICES.is_eligible(event, self, row) and event.is_eligible({
 		&"act_id": act.id, &"root_seed": root_seed,
 		&"completed_nodes": completed_nodes.duplicate(),
@@ -666,6 +756,7 @@ func _fail(message: String) -> bool:
 
 
 func _reset() -> void:
+	workshop = null
 	campaign_acts.clear()
 	act_index = 0
 	cleared_act_ids.clear()
