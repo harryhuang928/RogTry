@@ -18,6 +18,9 @@ var chain_actions: Dictionary = {}
 var pending_limits: Dictionary = {}
 var _extra_batch: int = 0
 var skill_counts: Dictionary = {}
+# Optional UI trace, separate from the deterministic event stream.
+var trace_enabled := false
+var presentation: Array[Dictionary] = []
 
 func setup(battle) -> void:
 	_battle = weakref(battle)
@@ -108,7 +111,13 @@ func emit(trigger: StringName, owner: BattleUnit, context: Dictionary) -> void:
 		var pending_start := pending_extras.size()
 		for target: BattleUnit in selected:
 			if not target.is_alive() and not binding.target.include_dead: continue
+			var hp_before := target.current_hp
+			var morale_before := target.current_morale
 			context["previous_success"] = binding.effect.execute(self, owner, target, binding, context)
+			if trace_enabled and context.previous_success:
+				presentation.append({"source":owner.entity_id,"target":target.entity_id,
+					"kind":binding.effect.kind,"label":binding.effect.label(),
+					"hp":target.current_hp-hp_before,"morale":target.current_morale-morale_before})
 			applied = bool(context.previous_success) or applied
 		if applied or binding.limit.get("consume", "success") == "attempt":
 			if binding.effect.kind == &"extra":

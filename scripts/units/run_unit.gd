@@ -80,10 +80,13 @@ func get_soul_chain_cap() -> int:
 	return int(_build.get("soul_chain_cap", 4))
 
 func describe_souls() -> String:
-	var modes := {&"action": "出手+1，额外再+1", &"chain": "本链按每位出手者分别递增1/2/3…，每次最多%d魂" % get_soul_chain_cap(),
+	return soul_description(get_soul_mode(), get_soul_chain_cap(), get_first_death_souls(), spirit_threshold)
+
+static func soul_description(mode: StringName, chain_cap: int, death_souls: int, threshold: int) -> String:
+	var modes := {&"action": "出手+1，额外再+1", &"chain": "本链按每位出手者分别递增1/2/3…，每次最多%d魂" % chain_cap,
 		&"targets": "攻击每目标+1，每次最多3", &"control": "有效控制（含被保护抵消）+2", &"immunity": "实际免疫消耗+2，每次最多6"}
 	return "通灵积魂：%s；己阵每位角色首次死亡+%d。每%d魂解控/解禁疗、满血变身并立刻出手。" % [
-		modes.get(get_soul_mode(), ""), get_first_death_souls(), spirit_threshold]
+		modes.get(mode, ""), death_souls, threshold]
 
 func promotion_name(route: StringName) -> String:
 	if _profile == null or not _profile.data.has(String(route)): return "无晋升"

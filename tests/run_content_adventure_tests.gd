@@ -112,11 +112,10 @@ func adventure() -> bool:
 	var observed_inventory := false
 	for visit in range(85):
 		if ui.flow.phase in [&"won", &"lost", &"error"]: break
-		if ui.relic_view.visible:
-			if not observed_inventory:
-				await capture(ui, "relic-reward")
-				observed_inventory = true
-			ui.relic_view.dismiss()
+		if not observed_inventory and ui.flow.last_relic_reward != &"":
+			check(not ui.relic_view.visible, "No mandatory inventory after reward")
+			await capture(ui, "relic-reward")
+			observed_inventory = true
 		match ui.flow.phase:
 			&"shopping":
 				# Existing buyer consumes actual offers and budget, never injected items or gold.

@@ -382,7 +382,8 @@ func two_battles() -> bool:
 		battle.return_to_formation()
 		check(ui.flow.phase == &"shopping" and ui.flow.shop.gold == wallet + 12 + encounter_index * 2, "Victory enters paid shop with expected income")
 		check(ui.flow.shop.offers[0] == carried_card and ui.flow.shop.locked == [0], "Real victory shop preserves locked offer and route")
-		check(ui.shop_view._cards.get_child(0).get_child(0).get_child(3).text == "已锁定 · 点击解锁", "Next shop UI displays retained lock")
+		var lock := ui.shop_view._cards.find_child("Lock0", true, false) as Button
+		check(lock.text.is_empty() and lock.button_pressed and lock.icon == RecruitmentShopView.CLOSED_LOCK, "Next shop UI displays retained lock icon")
 		check(not ui.flow.complete_room(frozen), "Victory replay cannot reopen reward")
 		if encounter_index == 0:
 			offer(ui.flow.shop, 2, 0)

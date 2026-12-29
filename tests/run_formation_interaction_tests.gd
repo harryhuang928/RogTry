@@ -65,6 +65,7 @@ func run() -> void:
 	await settle()
 	var from: Vector2 = ui._cells[&"ally"][2].get_global_rect().get_center()
 	var to: Vector2 = ui._cells[&"ally"][4].get_global_rect().get_center()
+	check(not view.bench.visible, "Bench appears only during drag")
 	await gesture(from, to)
 	check(ui.placements[4] == 0 and ui.placements[2] == 1, "Viewport drag swaps via forwarded Control callbacks")
 	check(not view.inspect_popup.visible and view.dragging_character == -1, "Drag release does not open click inspector; drag state cleared")
@@ -75,7 +76,7 @@ func run() -> void:
 	from = ui._roster_buttons[5].get_global_rect().get_center()
 	await gesture(from, to)
 	check(ui.placements[4] == 5 and 0 not in ui.placements.values(), "Viewport roster drag deploys / replaces")
-	await gesture(to, view.bench.get_global_rect().get_center())
+	await gesture(to, view.roster_scroll.get_global_rect().get_center())
 	check(not ui.placements.has(4), "Viewport drag to bench removes")
 	# Restore the default fixture before independent state / layout checks.
 	ui.placements = {2: 0, 4: 1, 5: 3, 6: 4, 8: 2}
@@ -89,7 +90,7 @@ func run() -> void:
 	escape.pressed = true
 	root.push_input(escape, true)
 	await settle()
-	check(not root.gui_is_dragging() and ui.placements[2] == 0, "Escape cancels drag atomically")
+	check(not view.bench.visible and not root.gui_is_dragging() and ui.placements[2] == 0, "Escape cancels drag atomically")
 	await pointer(to, false)
 	await create_timer(0.18).timeout
 	await pointer(from, false, false)
@@ -99,6 +100,10 @@ func run() -> void:
 	check(view.inspect_popup.visible and ui.placements[2] == 0 and ui.placements[4] == 1, "Viewport click opens inspector without changing formation")
 	view.inspect_popup.hide()
 	var board_before: Rect2 = ui.get_node("%AllyGrid").get_global_rect()
+	# Force overflow separately from the normal five-column layout.
+	var grid: GridContainer = ui.get_node("%Roster")
+	grid.columns = 3
+	await settle()
 	var wheel := InputEventMouseButton.new()
 	wheel.position = view.roster_scroll.get_global_rect().get_center()
 	wheel.global_position = wheel.position
@@ -108,6 +113,7 @@ func run() -> void:
 	await settle()
 	check(view.roster_scroll.scroll_vertical > 0 and ui.get_node("%AllyGrid").get_global_rect() == board_before, "Wheel scrolls roster without moving formation")
 	view.roster_scroll.scroll_vertical = 0
+	grid.columns = 5
 	for resolution: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
 		root.size = resolution
 		await settle()
@@ -116,13 +122,14 @@ func run() -> void:
 		check(bounds.encloses(ui.get_node("%AllyGrid").get_global_rect()), "Board fits " + str(resolution))
 		check(bounds.encloses(view.done_button.get_global_rect()), "Done button fits " + str(resolution))
 		check(ui.get_node("%AllyGrid").get_global_rect().end.x < view.roster_panel.global_position.x, "Board left, roster right")
-		check(view.roster_scroll.get_v_scroll_bar().max_value > view.roster_scroll.size.y, "Roster overflows into independent scroll")
+		check(view.roster_scroll.get_global_rect().encloses(ui._roster_buttons.back().get_global_rect()), "Full roster fits without scrolling")
 		await capture("formation-%d" % resolution.x)
 		var before: Dictionary = ui.placements.duplicate()
 		ui._on_roster_pressed(7)
 		await settle()
 		check(view.inspect_popup.visible and ui.placements == before, "Roster click opens info without changing layout")
-		check(view.inspect_body.text.contains(ui.selected_recruit().get_basic_skill().summary()), "Inspector contains actual current skill")
+		var skill: AttackSkillDefinition = ui.selected_recruit().get_basic_skill()
+		check(view.inspect_body.get_parsed_text().contains("普攻") and view.inspect_body.get_parsed_text().contains("%d%%" % roundi(skill.multiplier * 100)), "Inspector contains the current attack multiplier")
 		check(view.inspect_body.text.contains("通灵"), "Spirit details included")
 		check(Rect2(Vector2.ZERO, Vector2(view.inspect_popup.size)).encloses(view.close_button.get_global_rect()), "Close fits popup")
 		await capture("inspector-%d" % resolution.x)

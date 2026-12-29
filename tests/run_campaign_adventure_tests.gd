@@ -74,11 +74,10 @@ func adventure() -> bool:
 			if keep == null: return false
 			await capture(ui, "act-%d-opening" % ui.flow.act_index)
 			keep.pressed.emit()
-		if ui.relic_view.visible:
-			if not observed_inventory:
-				await capture(ui, "relic-reward")
-				observed_inventory = true
-			ui.relic_view.dismiss()
+		if not observed_inventory and ui.flow.last_relic_reward != &"":
+			check(not ui.relic_view.visible, "No mandatory inventory after reward")
+			await capture(ui, "relic-reward")
+			observed_inventory = true
 		match ui.flow.phase:
 			&"between_acts":
 				await capture(ui, "act-%d-complete" % ui.flow.act_index)

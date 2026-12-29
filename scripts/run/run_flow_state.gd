@@ -23,6 +23,7 @@ var visit_history: Array[Dictionary] = []
 var completed_nodes: Array[StringName] = []
 var unknown_odds: Dictionary = BASE_UNKNOWN_ODDS.duplicate()
 var last_completed_type: StringName = &""
+var player_pattern := ""
 var player_layout: Dictionary = INITIAL_PLAYER_LAYOUT.duplicate()
 var player_promotions: Dictionary = {}
 var diagnostics: Array[String] = []
@@ -191,10 +192,20 @@ func battle_seed() -> int:
 		if act != null and current_node_id != &"" else 0
 
 
-func begin_battle() -> bool:
+func active_formation() -> FormationDefinition:
+	if player_pattern.is_empty(): return act.formation
+	return act.formation.with_pattern(player_pattern)
+
+
+func begin_battle(pattern: String = "", layout: Dictionary = {}) -> bool:
 	if phase != &"preparing_battle" or current_encounter() == null:
 		return false
-	if shop != null and not is_player_layout_valid(player_layout, false): return false
+	if not pattern.is_empty():
+		if not FormationDefinition.PATTERNS.has(pattern): return false
+		if not is_player_layout_valid(layout, false, pattern): return false
+		player_pattern = pattern
+		player_layout = layout.duplicate()
+	elif shop != null and not is_player_layout_valid(player_layout, false): return false
 	phase = &"battling"
 	return true
 
@@ -376,13 +387,16 @@ func promotions_valid(values: Dictionary) -> bool:
 	return true
 
 
-func is_player_layout_valid(layout: Dictionary, allow_empty: bool = true) -> bool:
+func is_player_layout_valid(layout: Dictionary, allow_empty: bool = true, pattern: String = player_pattern) -> bool:
 	if layout.is_empty():
 		return allow_empty
 	if act == null or layout.size() > 5:
 		return false
 	var legal_slots: Array[int] = act.allowed_enemy_slots.duplicate()
-	if act.formation != null:
+	if not pattern.is_empty():
+		if not FormationDefinition.PATTERNS.has(pattern): return false
+		legal_slots.assign(FormationDefinition.PATTERNS[pattern])
+	elif act.formation != null:
 		legal_slots.assign(act.formation.ordered_slots)
 	var used_indices: Array[int] = []
 	var spirit_media := 0
@@ -472,20 +486,46 @@ func _open_node(node: RunMapNode) -> bool:
 	return true
 
 
-func buy_character(slot: int, expected_revision: int, source_run_id: String, route: StringName = &"") -> bool:
-	if phase != &"shopping" or shop == null or source_run_id != run_id: return false
-	if not shop.buy(slot, expected_revision, route): return false
-	player_promotions = shop.owned.duplicate(true)
-	_fill_player_positions()
+func can_reopen_shop() -> bool:
+	if shop == null or shop.is_open: return false
+	return phase in [&"choosing", &"preparing_battle"] or (phase == &"in_room" and _event_choices == null)
+
+
+func reopen_shop(source_run_id: String, source_visit_id: int, pattern: String = "", layout: Dictionary = {}) -> bool:
+	if run_id != source_run_id or visit_id != source_visit_id or not can_reopen_shop(): return false
+	if phase == &"preparing_battle" and not pattern.is_empty():
+		if not FormationDefinition.PATTERNS.has(pattern) or not is_player_layout_valid(layout, true, pattern): return false
+	if not shop.resume_shop(): return false
+	_after_shop_phase = phase
+	shop_reason = &"preparation" if phase == &"preparing_battle" else &"map"
+	if phase == &"preparing_battle" and not pattern.is_empty():
+		player_pattern = pattern
+		player_layout = layout.duplicate()
+	phase = &"shopping"
 	return true
 
 
-func _fill_player_positions() -> void:
+func buy_character(slot: int, expected_revision: int, source_run_id: String, route: StringName = &"") -> bool:
+	if phase != &"shopping" or shop == null or source_run_id != run_id: return false
+	var index := int(shop.quote(slot).get("index", -1))
+	var newly_owned := not shop.owned.has(index)
+	if not shop.buy(slot, expected_revision, route): return false
+	player_promotions = shop.owned.duplicate(true)
+	if shop_reason != &"preparation":
+		_fill_player_positions()
+	elif newly_owned:
+		# Never put an intentionally benched ally back into the player's edited formation.
+		_fill_player_positions(index)
+	return true
+
+
+func _fill_player_positions(only_index: int = -1) -> void:
 	# New recruits fill legal vacant positions; surplus units remain on the bench.
 	for index: int in shop.owned:
+		if only_index >= 0 and index != only_index: continue
 		if index in player_layout.values(): continue
 		var slots: Array[int] = []
-		slots.assign(act.formation.ordered_slots if act.formation != null else act.allowed_enemy_slots)
+		slots.assign(active_formation().ordered_slots if act.formation != null else act.allowed_enemy_slots)
 		for slot_id: int in slots:
 			if player_layout.has(slot_id): continue
 			var candidate := player_layout.duplicate()
@@ -525,8 +565,11 @@ func close_shop(expected_revision: int, source_run_id: String) -> bool:
 	if shop.owned.is_empty():
 		shop.last_error = "至少招募一名角色后再出发。"
 		return false
-	shop.close_shop()
-	if shop_reason == &"battle":
+	if shop_reason == &"battle" and _after_shop_phase in [&"won", &"between_acts"]:
+		shop.close_shop()
+	else:
+		shop.suspend_shop()
+	if shop_reason in [&"battle", &"map", &"preparation"]:
 		phase = _after_shop_phase
 		return true
 	phase = &"in_room"
@@ -636,6 +679,7 @@ func _reset() -> void:
 	completed_nodes.clear()
 	unknown_odds = BASE_UNKNOWN_ODDS.duplicate()
 	last_completed_type = &""
+	player_pattern = ""
 	player_layout = {}
 	player_promotions.clear()
 	shop = null

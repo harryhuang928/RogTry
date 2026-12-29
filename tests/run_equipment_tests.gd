@@ -327,28 +327,31 @@ func ui_and_battle() -> bool:
 		ui.shop_view.sync()
 		ui.shop_view._buy_equipment(0,ui.flow.shop.revision,ui.flow.run_id)
 		check(ui.flow.shop.gold == 38 and ui.flow.shop.equipment.instances.size() == 1, "Shop UI performs real equipment purchase")
-		ui._open_equipment()
-		var view: EquipmentView = ui.equipment_view
-		view.selected_owner = 1
-		view.sync()
-		view._move(1,1,0,ui.flow.shop.equipment.revision,ui.flow.run_id)
+		var view = ui.shop_view
+		view._bag.get_child(0).pressed.emit()
+		for tile in view.gear.targets:
+			if tile.get_meta("gear_owner") == 1 and tile.get_meta("gear_slot") == 0:
+				tile.pressed.emit()
+				break
 		await process_frame
 		await process_frame
-		check(view._stats.text.contains("18000"), "Loadout preview shows equipment attack")
-		for control: Control in [view,view._characters,view._slots,view._stats]: check(ui.get_viewport_rect().grow(1).encloses(control.get_global_rect()), "Equipment UI fits " + str(dimensions))
-		view._catalog_toggle.button_pressed = true
-		check(view._items.get_child_count() == 48, "All 48 items visible in codex")
-		view.hide()
+		view._inspect_owned(1)
+		var guide = ui.get_node("FieldGuide")
+		check(guide.pinned and "18000" in guide.body.get_parsed_text(), "Equipped attack in inline character info")
+		guide.dismiss()
+		for control: Control in [view,view._team,view._bag]: check(ui.get_viewport_rect().grow(1).encloses(control.get_global_rect()), "Inline loadout fits " + str(dimensions))
+		check(ui.flow.shop.equipment.catalog.size() == 48, "Removing codex preserves all equipment definitions")
 		ui.shop_view.leave_shop()
 		ui.select_node(ui.flow.get_available_nodes()[0])
 		ui.confirm_enter()
 		var battle: Control = ui.battle_view
 		check(battle.simulation.get_unit(&"ally",2).get_stats().physical_attack == 19800, "Equipment applies before entry passive")
-		ui._open_equipment()
-		view._move(1,-1,-1,ui.flow.shop.equipment.revision,ui.flow.run_id)
+		var editor = battle.formation_ui
+		battle._cells[&"ally"][2]._items[0].pressed.emit()
+		editor.reserve.get_child(0).pressed.emit()
 		check(battle.simulation.get_unit(&"ally",2).get_stats().physical_attack == 16500, "Prebattle unequip rebuilds battle preview")
-		view._move(1,1,0,ui.flow.shop.equipment.revision,ui.flow.run_id)
-		view.hide()
+		editor.reserve.get_child(0).pressed.emit()
+		battle._cells[&"ally"][2]._items[0].pressed.emit()
 		battle.start_battle()
 		battle.get_node("ActionTimer").stop()
 		var steps := 0

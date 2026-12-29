@@ -60,6 +60,20 @@ func open_shop(opening: bool = false) -> bool:
 	return true
 
 
+func suspend_shop() -> void:
+	# Leaving the page invalidates callbacks but keeps this visit's shelves and refresh price.
+	is_open = false
+	revision += 1
+
+
+func resume_shop() -> bool:
+	if is_open or offers.is_empty(): return false
+	is_open = true
+	last_error = ""
+	revision += 1
+	return true
+
+
 func close_shop() -> void:
 	is_open = false
 	# Locks belong to the run: keep the exact card (including its route) for the next visit.
@@ -288,6 +302,11 @@ func recruit_from_event(card_id: int, price: int) -> bool:
 	gold -= price
 	owned[int(selected.index)] = record
 	stock = stock.filter(func(card: Dictionary) -> bool: return int(card.id) != card_id)
+	# An event can sell the exact physical copy left on an unlocked shelf.
+	for slot in offers.size():
+		if int(offers[slot].get("id", -1)) == card_id:
+			offers[slot] = {}
+			locked.erase(slot)
 	transactions.append({"source": "event", "index": selected.index, "card_id": card_id,
 		"purchased_grade": 0, "result": record.duplicate(true), "price": price, "gold_after": gold})
 	revision += 1

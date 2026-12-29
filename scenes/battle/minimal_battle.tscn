@@ -67,7 +67,7 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 22
-text = "ROG TRY   /   格挡阵"
+text = "ROG TRY   /   十字阵"
 
 [node name="PhaseLabel" type="Label" parent="Margin/Layout/Header"]
 unique_name_in_owner = true
@@ -101,7 +101,7 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 18
-text = "我方  /  格挡阵"
+text = "我方  /  十字阵"
 
 [node name="Direction" type="Label" parent="Margin/Layout/Boards/Ally/Content/Heading"]
 layout_mode = 2
@@ -158,7 +158,7 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 18
-text = "敌方  /  格挡阵"
+text = "敌方  /  十字阵"
 
 [node name="Direction" type="Label" parent="Margin/Layout/Boards/Enemy/Content/Heading"]
 layout_mode = 2

@@ -4,8 +4,6 @@ extends Control
 signal battle_started
 signal battle_finished(result: RoomResult)
 signal result_confirmed(result: RoomResult)
-signal equipment_requested
-signal relics_requested
 
 @export var roster: CharacterRoster
 @export var formation: FormationDefinition
@@ -39,12 +37,14 @@ var _room_context: RoomResult
 var _frozen_result: RoomResult
 var _confirmed: bool = false
 var _equipment_definitions := EquipmentDefinition.load_catalog()
-var _equipment_button: Button
 var _buff_button: Button
 var _buff_dialog: ColorRect
 var _buff_close: Button
 var _buff_detail: RichTextLabel
 var formation_ui: Node
+const PAPER := preload("res://scripts/ui/paper_ui.gd")
+# Off-tree encounter previews never attach a stage. Allocate it only at scene startup.
+@onready var stage := preload("res://scripts/ui/battle_stage.gd").new()
 
 
 ## Called before entering the tree. Enemy definitions never use player roster indices.
@@ -60,6 +60,8 @@ func configure_run(value: EncounterDefinition, layout: Dictionary, seed_value: i
 
 
 func _ready() -> void:
+	if get_tree().get_first_node_in_group("field_guides") == null:
+		add_child(preload("res://scripts/ui/field_guide.gd").new())
 	for team: StringName in [BattleSimulation.ALLY, BattleSimulation.ENEMY]:
 		_cells[team] = {}
 		var grid: GridContainer = %AllyGrid if team == BattleSimulation.ALLY else %EnemyGrid
@@ -77,37 +79,29 @@ func _ready() -> void:
 		_roster_buttons.append(button)
 		button.visible = not flow_mode or index in available_roster
 		button.text = roster.characters[index].display_name
-		if flow_mode and promotions.has(index): button.text += " · " + RecruitmentShop.GRADES[int(promotions[index].grade)]
 		button.pressed.connect(_on_roster_pressed.bind(index))
 	_start_button.pressed.connect(start_battle)
 	_return_button.pressed.connect(return_to_formation)
 	if flow_mode:
-		_equipment_button = Button.new()
-		_equipment_button.text = "装备背包"
-		_start_button.get_parent().add_child(_equipment_button)
-		_equipment_button.pressed.connect(func() -> void:
-			if mode == &"formation": equipment_requested.emit())
-		var relic_button := Button.new()
-		relic_button.name = "BattleRelics"
-		relic_button.text = "本局遗物（%d）" % _room_context.relic_ids.size()
-		_start_button.get_parent().add_child(relic_button)
-		relic_button.pressed.connect(func() -> void: relics_requested.emit())
-	_timer.timeout.connect(_advance_battle)
+		var strip := preload("res://scripts/ui/relic_strip.gd").new()
+		var layout_box := get_node("Margin/Layout")
+		layout_box.add_child(strip)
+		layout_box.move_child(strip, layout_box.get_node("Header").get_index() + 1)
+		strip.sync(_room_context.relic_ids)
+	_timer.one_shot = true
+	_timer.timeout.connect(_next_visual_action)
 	if encounter != null and not encounter.battle_buffs.is_empty():
 		_buff_button = Button.new()
 		_buff_button.name = "EncounterBuffButton"
-		_buff_button.text = "敌阵与 BUFF（%d）" % encounter.battle_buffs.size()
+		_buff_button.text = "敌方强化 · %d 项" % encounter.battle_buffs.size()
 		_start_button.get_parent().add_child(_buff_button)
+		PAPER.Motion.button(_buff_button)
 		_buff_dialog = ColorRect.new()
-		_buff_dialog.color = Color(0, 0, 0, 0.75)
+		_buff_dialog.color = Color("142924ac")
 		add_child(_buff_dialog)
 		_buff_dialog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		var panel := PanelContainer.new()
-		var panel_style := StyleBoxFlat.new()
-		panel_style.bg_color = Color("f1eadd")
-		panel_style.set_content_margin_all(16)
-		panel_style.set_corner_radius_all(8)
-		panel.add_theme_stylebox_override("panel", panel_style)
+		panel.add_theme_stylebox_override("panel", PAPER.extra_style("reward_panel", 28))
 		_buff_dialog.add_child(panel)
 		panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 		panel.offset_left = -330
@@ -115,9 +109,12 @@ func _ready() -> void:
 		panel.offset_top = -230
 		panel.offset_bottom = 230
 		var body := VBoxContainer.new()
+		body.add_theme_constant_override("separation", 12)
 		panel.add_child(body)
 		var title := Label.new()
-		title.text = "本场威胁 · 敌阵与特殊 BUFF"
+		title.text = "本场威胁 · 敌阵与强化效果"
+		PAPER.Journal.heading(title,24)
+		title.add_theme_color_override("font_color", PAPER.JADE)
 		body.add_child(title)
 		_buff_detail = RichTextLabel.new()
 		_buff_detail.custom_minimum_size = Vector2(560, 300)
@@ -127,7 +124,9 @@ func _ready() -> void:
 		_buff_close = Button.new()
 		_buff_close.text = "关闭 · 返回战场"
 		_buff_close.custom_minimum_size.y = 42
+		_buff_close.size_flags_horizontal = Control.SIZE_SHRINK_END
 		body.add_child(_buff_close)
+		PAPER.Motion.button(_buff_close)
 		_buff_close.pressed.connect(func() -> void:
 			_buff_dialog.hide()
 			_buff_button.grab_focus())
@@ -136,6 +135,7 @@ func _ready() -> void:
 			_buff_detail.text = _encounter_threat_text()
 			_buff_detail.scroll_to_line(0)
 			_buff_dialog.show()
+			PAPER.Motion.enter(panel)
 			_buff_close.grab_focus())
 	%PromoteA.pressed.connect(promote_selected.bind(&"A"))
 	%PromoteB.pressed.connect(promote_selected.bind(&"B"))
@@ -143,6 +143,10 @@ func _ready() -> void:
 	formation_ui = preload("res://scripts/ui/formation_interaction.gd").new()
 	add_child(formation_ui)
 	formation_ui.setup(self)
+	add_child(stage)
+	if flow_mode: stage.relic_strip.sync(_room_context.relic_ids)
+	stage.completed.connect(_on_playback_complete)
+	stage.confirmed.connect(return_to_formation)
 	_preview()
 	if flow_mode:
 		_return_button.text = "继续冒险"
@@ -162,7 +166,7 @@ func _create_party(layout: Dictionary, team: StringName) -> Dictionary:
 	var party: Dictionary = {}
 	if flow_mode and team == &"enemy":
 		return encounter.create_party() if encounter != null else party
-	for slot: int in formation.ordered_slots:
+	for slot: int in formation.slots_for(team):
 		if layout.has(slot):
 			var index := int(layout[slot])
 			if index < 0 or index >= roster.characters.size():
@@ -183,10 +187,22 @@ func _apply_promotion(recruit: RunUnit, index: int) -> void:
 
 
 func selected_recruit() -> RunUnit:
-	var recruit := RunUnit.create(roster.characters[selected_character], &"preview")
-	_apply_promotion(recruit, selected_character)
-	if flow_mode: EquipmentInventory.apply_snapshot(recruit, selected_character, _room_context.equipment_snapshot, _equipment_definitions)
+	return preview_recruit(selected_character)
+
+func preview_recruit(index: int) -> RunUnit:
+	var recruit := RunUnit.create(roster.characters[index], &"preview")
+	_apply_promotion(recruit, index)
+	if flow_mode: EquipmentInventory.apply_snapshot(recruit, index, _room_context.equipment_snapshot, _equipment_definitions)
 	return recruit
+
+
+func resume_preparation(context: RoomResult) -> void:
+	if not flow_mode or mode != &"formation" or context.run_id != _room_context.run_id or context.visit_id != _room_context.visit_id: return
+	_room_context = context
+	placements = context.player_layout.duplicate()
+	promotions = context.player_promotions.duplicate(true)
+	available_roster = context.available_roster.duplicate()
+	_preview()
 
 
 func update_equipment(snapshot_value: Dictionary) -> void:
@@ -252,6 +268,19 @@ func placement_error(index: int, slot: int) -> String:
 	return ""
 
 
+func switch_formation(pattern: String) -> bool:
+	if mode != &"formation" or not FormationDefinition.PATTERNS.has(pattern): return false
+	if pattern == formation.display_name or get_viewport().gui_is_dragging(): return false
+	formation = formation.with_pattern(pattern)
+	placements.clear()
+	_last_actor = &""
+	_last_target = &""
+	formation_ui.reset_selection()
+	_preview()
+	_status.text = "已切换至%s · 全员下阵，穿戴装备保留" % pattern
+	return true
+
+
 func remove_character(index: int) -> bool:
 	if mode != &"formation": return false
 	for slot: int in placements:
@@ -288,6 +317,7 @@ func place_character(index: int, slot: int) -> bool:
 
 
 func start_battle() -> void:
+	if flow_mode and is_inside_tree() and not is_visible_in_tree(): return
 	if mode != &"formation":
 		return
 	if placements.is_empty():
@@ -310,12 +340,41 @@ func start_battle() -> void:
 	if flow_mode and not _room_context.relic_ids.is_empty():
 		_log.append_text("本局遗物：\n" + preload("res://scripts/relics/relic_catalog.gd").describe(_room_context.relic_ids) + "\n")
 	_refresh()
-	_timer.start()
+	$Margin.hide()
+	simulation.effects.trace_enabled = true
+	var intro := "绿色与红色为双方生命，金色为气势"
+	if encounter != null and not encounter.battle_buffs.is_empty():
+		intro = "敌方强化  " + EncounterBuffCatalog.names(encounter.battle_buffs)
+	stage.begin(simulation,intro)
 
 
-func _advance_battle() -> void:
+func _on_playback_complete() -> void:
+	if mode != &"battle": return
+	if simulation.phase == &"finished":
+		_finish_battle()
+		_refresh()
+	else:
+		_timer.start(0.01)
+
+
+func _next_visual_action() -> void:
+	if mode != &"battle": return
+	if stage.paused:
+		_timer.start(0.05)
+		return
+	if stage.fast_forward:
+		for i in 12:
+			if mode != &"battle": return
+			_advance_battle()
+		if mode == &"battle": _timer.start(0.01)
+	else:
+		_advance_battle(true)
+
+
+func _advance_battle(animate: bool = false) -> void:
 	if mode != &"battle":
 		return
+	simulation.effects.presentation.clear()
 	var event_cursor := simulation.events.size()
 	var event := simulation.step()
 	if simulation.overtime_active and not _overtime_announced:
@@ -364,13 +423,18 @@ func _advance_battle() -> void:
 			_log.append_text("  %s：%s\n" % ["眩晕" if update.type == &"control_applied" else "控制保护抵消（仍按额度积魂）", simulation._find_entity(update.target).display_name])
 		elif update.type == &"immunity_consumed":
 			_log.append_text("  %s消耗 1 次，保护 %d 人\n" % ["共御" if update.shared else "攻击免疫", update.protected.size()])
+	if animate or stage.fast_forward:
+		stage.play(simulation,event,simulation.events.slice(event_cursor))
+		if animate: return
+		stage.playing = false
 	if simulation.phase == &"finished":
 		_finish_battle()
-	_refresh()
+	if mode != &"battle" or not stage.fast_forward: _refresh()
 
 
 func _finish_battle() -> void:
 	_timer.stop()
+	stage.playing = false
 	mode = &"result"
 	_status.text = "%s · %d 大回合 / %d 次出手 · %s" % [
 		_result_text(), simulation.round_number, simulation.action_number,
@@ -383,10 +447,13 @@ func _finish_battle() -> void:
 	if flow_mode and _frozen_result == null:
 		var outcomes := {&"ally": &"victory", &"enemy": &"defeat", &"draw": &"draw"}
 		_freeze_result(outcomes.get(simulation.result, &"error"), simulation.last_error)
+	stage.finish(simulation,_result_text(),_return_button.text if flow_mode else "重新布阵",_log.text)
 
 
 func _report_error(message: String) -> void:
 	_timer.stop()
+	stage.hide()
+	$Margin.show()
 	mode = &"result"
 	_status.text = "战斗诊断：" + message
 	_log.append_text("\n" + _status.text + "\n")
@@ -419,10 +486,13 @@ func return_to_formation() -> void:
 	if flow_mode:
 		if mode == &"result" and not _confirmed and _frozen_result != null:
 			_confirmed = true
+			stage.exit_button.disabled = true
 			_return_button.disabled = true
 			result_confirmed.emit(_frozen_result)
 		return
 	_timer.stop()
+	stage.hide()
+	$Margin.show()
 	mode = &"formation"
 	_last_actor = &""
 	_last_target = &""
@@ -442,7 +512,6 @@ func _refresh() -> void:
 	if _buff_button != null:
 		_buff_button.tooltip_text = _encounter_buff_text()
 		if _buff_dialog.visible: _buff_detail.text = _encounter_threat_text()
-	if _equipment_button != null: _equipment_button.disabled = not editable
 	_start_button.disabled = not editable or placements.is_empty()
 	_return_button.disabled = mode != &"result"
 	if flow_mode and _confirmed:
@@ -467,9 +536,14 @@ func _refresh() -> void:
 			if preview_party.has(slot): fighter = BattleUnit.create_from_run(preview_party[slot], StringName("enemy:%d" % slot), team, StringName(str(slot)), -1, rules.initial_morale)
 			var chosen := editable and team == &"ally" and int(placements.get(slot, -1)) == selected_character
 			var active := fighter != null and fighter.entity_id in [_last_actor, _last_target]
-			_cells[team][slot].present(slot, formation.action_order(slot), fighter,
+			_cells[team][slot].present(slot, formation.action_order(slot,team), fighter,
 				editable and team == &"ally", chosen, active)
 			if fighter != null and simulation.effects != null: _cells[team][slot].tooltip_text += "\n" + simulation.effects.describe(fighter)
+			if editable and fighter != null:
+				var detail := "%s  ·  %d 号位" % ["我方" if team == &"ally" else "敌方", slot]
+				if team == &"ally": detail += "  ·  出手 %d" % formation.action_order(slot,team)
+				var guide := preload("res://scripts/ui/field_guide.gd")
+				guide.bind_to(_cells[team][slot], guide.unit_data.bind(fighter, detail, PAPER.battle_role(fighter)))
 	for index: int in range(_roster_buttons.size()):
 		_roster_buttons[index].disabled = not editable
 		_roster_buttons[index].button_pressed = editable and index == selected_character

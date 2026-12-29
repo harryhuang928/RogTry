@@ -2,6 +2,7 @@ extends Button
 ## Artwork and equipment belong to this cell; combat and inventory mutation stay in controllers.
 signal equipment_inspected(title: String, description: String)
 const Paper := preload("res://scripts/ui/paper_ui.gd")
+const GUIDE := preload("res://scripts/ui/field_guide.gd")
 var _slot_label: Label
 var _name_label: Label
 var _hp_label: Label
@@ -15,14 +16,22 @@ var _details: Array[Dictionary] = [{}, {}, {}]
 var _plate: PanelContainer
 var _fighter_present := false
 var _open := false
+var _order := 0
+var _paper_mode := false
+var _enemy := false
+var _slot := 0
 var _stage: Control
+var _portrait: Texture2D
 var _footer: VBoxContainer
 
 func _ready() -> void:
 	$Margin.hide()
+	resized.connect(fit_card)
 	custom_minimum_size = Vector2(112, 126)
 	clip_contents = true
-	Paper.card_styles(self)
+	for state in ["normal","disabled","pressed","hover_pressed","hover"]:
+		add_theme_stylebox_override(state, Paper.Journal.gap())
+	add_theme_stylebox_override("focus",Paper.outline())
 	_stage = Control.new()
 	Paper.full(_stage, self)
 	_stage.offset_top = 14
@@ -34,7 +43,7 @@ func _ready() -> void:
 	_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_slot_label = Paper.label(self, "", 11, Paper.MUTED)
-	_slot_label.position = Vector2(8, 5)
+	_slot_label.position = Vector2(8, 10)
 	_empty = Paper.label(self, "", 22, Paper.MUTED)
 	_empty.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -68,7 +77,7 @@ func _ready() -> void:
 		item.expand_icon = true
 		item.add_theme_constant_override("icon_max_width", 23)
 		item.add_theme_font_size_override("font_size", 10)
-		for state in ["normal", "hover", "pressed", "disabled"]:
+		for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			item.add_theme_stylebox_override(state, Paper.style("equipment_slot", 2))
 		item.add_theme_stylebox_override("focus", Paper.outline())
 		item.pressed.connect(_inspect_item.bind(i))
@@ -91,7 +100,10 @@ func _ready() -> void:
 	_morale.add_theme_stylebox_override("fill", morale_fill)
 
 func present(slot: int, order: int, fighter: BattleUnit, editable: bool, selected: bool, highlighted: bool) -> void:
+	_slot = slot
 	_open = order > 0
+	queue_redraw()
+	_order = order
 	_fighter_present = fighter != null
 	disabled = not editable or not _open
 	button_pressed = selected and _open
@@ -104,12 +116,15 @@ func present(slot: int, order: int, fighter: BattleUnit, editable: bool, selecte
 	_hp_label.visible = fighter != null
 	_morale.visible = fighter != null
 	_empty.text = "+" if _open else "—"
-	self_modulate = Color.WHITE if _open else Color(1, 1, 1, 0.40)
+	self_modulate = Color.WHITE
 	modulate = Color("ffe7bc") if highlighted else Color.WHITE
 	if fighter == null:
-		tooltip_text = "格挡阵不可用位置" if not _open else "拖入角色上阵；或在角色资料中选择格位"
+		if has_meta(GUIDE.KEY): remove_meta(GUIDE.KEY)
+		tooltip_text = "当前阵型不可用位置" if not _open else "拖入角色上阵；或在角色资料中选择格位"
 		return
-	_art.texture = Paper.bust(fighter.definition_id)
+	var role := Paper.battle_role(fighter)
+	_portrait = Paper.character(role, true)
+	_art.texture = Paper.bust(role)
 	# Approved profession drawings face left; allied stage faces its opponent on the right.
 	_art.flip_h = fighter.team_id == &"ally"
 	_name_label.text = fighter.display_name + (" · 阵亡" if not fighter.is_alive() else "")
@@ -126,12 +141,72 @@ func present(slot: int, order: int, fighter: BattleUnit, editable: bool, selecte
 	if fighter.profession == CharacterDefinition.Profession.SPIRIT_MEDIUM: tooltip_text += "\n本场已通灵 %d 次" % fighter.spirit_transform_count
 	if not fighter.is_alive(): modulate = Color(0.6, 0.6, 0.65)
 
-func set_preparing(value: bool) -> void:
+func set_preparing(value: bool, editing: bool = false) -> void:
+	_paper_mode = value
+	queue_redraw()
+	custom_minimum_size = Vector2(112, 126) if not value else Vector2(100, 110)
+	_slot_label.visible = not value or (_open and editing)
+	if value and not _fighter_present and not editing:
+		_empty.text = ""
+		tooltip_text = "空位" if _open else "封闭位置"
+	if value and _fighter_present:
+		tooltip_text = ""
+		_art.texture = _portrait
+	if value:
+		_empty.visible = not _fighter_present and editing and _open
+		_empty.text = "+\n拖入角色"
+		_empty.add_theme_font_size_override("font_size",16)
+		_empty.add_theme_color_override("font_color",Paper.JADE)
+	if value and editing and _open:
+		_slot_label.text = str(_order)
+		_slot_label.position = Vector2(1,2)
+		_slot_label.custom_minimum_size = Vector2(26,28)
+		_slot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_slot_label.add_theme_font_size_override("font_size",16)
+		_slot_label.add_theme_stylebox_override("normal", Paper.Journal.skin("tab",1))
+		_slot_label.reset_size()
+		_slot_label.add_theme_color_override("font_color",Paper.IVORY)
+	else:
+		_slot_label.remove_theme_stylebox_override("normal")
+		_slot_label.add_theme_font_size_override("font_size", 11)
+		_slot_label.position = Vector2(8, 5)
+		_slot_label.add_theme_color_override("font_color", Paper.MUTED)
+	_stage.offset_top = 16 if value else 14
+	_stage.offset_left = 4 if value else 10
+	_stage.offset_right = -_stage.offset_left
+	_footer.offset_left = 4 if value else 10
+	_footer.offset_right = -_footer.offset_left
+	_name_label.add_theme_font_size_override("font_size", 13 if value else 14)
+	for item in _items:
+		item.custom_minimum_size = Vector2(23, 23) if value else Vector2(27, 27)
+		item.add_theme_constant_override("icon_max_width", 20 if value else 23)
 	_health.visible = _fighter_present and not value
 	_hp_label.visible = false # Exact health remains available in the cell tooltip.
 	_morale.visible = _fighter_present and not value
-	_footer.offset_top = -53 if value else -64
-	_stage.offset_bottom = -22 if value else -34
+	_footer.offset_top = -54 if value else -64
+	_footer.offset_bottom = -7
+	_stage.offset_bottom = -49 if value else -34
+	fit_card()
+
+func show_opponent() -> void:
+	_enemy = true
+	_rack.hide()
+	fit_card()
+
+func fit_card() -> void:
+	if not _paper_mode: return
+	var s := clampf(minf(size.x / 126.0, size.y / 148.0),1.0,1.5)
+	_name_label.add_theme_font_size_override("font_size",roundi(15*s))
+	_stage.offset_top = 15*s
+	_stage.offset_bottom = -52*s
+	_footer.offset_top = -55*s
+	if _enemy:
+		_stage.offset_bottom = -34*s
+		_footer.offset_top = -33*s
+	_footer.offset_bottom = -6*s
+	for tile in _items:
+		tile.custom_minimum_size = Vector2.ONE*roundi(23*s)
+		tile.add_theme_constant_override("icon_max_width",roundi(20*s))
 
 func set_equipment(records: Array, definitions: Dictionary) -> void:
 	for i in 3:
@@ -142,19 +217,38 @@ func set_equipment(records: Array, definitions: Dictionary) -> void:
 		item.text = ""
 		item.tooltip_text = "空装备槽 · %d/3" % (i + 1)
 		item.disabled = record.is_empty()
-		if record.is_empty(): continue
 		var definition: EquipmentDefinition = definitions.get(String(record.get("definition", "")))
+		Paper.Quality.apply(item, Paper.Quality.tier(definition.quality) if definition != null else -1)
+		for state in ["normal","hover","pressed","hover_pressed","disabled"]:
+			item.add_theme_stylebox_override(state,Paper.Journal.skin("hole" if definition == null else "well",1))
 		if definition == null: continue
-		var key := String(definition.id)
-		if key in ["C01", "C02", "C03", "C04", "C06"]:
-			item.icon = Paper.texture("item_" + key)
-		else:
-			# Until its illustration is authored, show the actual item name rather than a false icon.
+		item.icon = Paper.equipment_icon(definition.id)
+		if item.icon == null:
 			item.text = definition.display_name.substr(0, 2)
 		var description := definition.quality + "\n" + definition.describe(record)
 		item.tooltip_text = definition.display_name + "\n" + description
 		_details[i] = {"title": definition.display_name, "description": description}
 
 func _inspect_item(index: int) -> void:
-	if not _details[index].is_empty():
+	if not _items[index].has_meta("gear_uid") and not _details[index].is_empty():
 		equipment_inspected.emit(_details[index].title, _details[index].description)
+
+func _draw() -> void:
+	if not _paper_mode or _fighter_present: return
+	if not _open or disabled:
+		var d := minf(size.x,size.y)*0.75
+		draw_texture_rect(Paper.Journal.image("stamp"+str((_slot/2)%4)),Rect2((size-Vector2.ONE*d)/2,Vector2.ONE*d),false,Color(1,1,1,0.43))
+		return
+	var rect := Rect2(Vector2(6,6), size-Vector2(12,12))
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("86a07039")
+	box.set_corner_radius_all(9)
+	box.corner_radius_top_left = int(rect.size.x*0.48)
+	box.corner_radius_top_right = box.corner_radius_top_left
+	draw_style_box(box,rect)
+	var r := rect.size.x/2
+	for i in 19:
+		draw_arc(rect.position+Vector2(r,r),r,PI+i*PI/19,PI+(i+0.6)*PI/19,6,Paper.JADE,1.6,true)
+	for x in [rect.position.x,rect.end.x]:
+		draw_dashed_line(Vector2(x,rect.position.y+r),Vector2(x,rect.end.y-3),Paper.JADE,1.6,5)
+	draw_dashed_line(Vector2(rect.position.x,rect.end.y),rect.end,Paper.JADE,1.6,5)

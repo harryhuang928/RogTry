@@ -38,6 +38,7 @@ static func create_act() -> ActDefinition:
 	act.boss_encounters = boss_pool()
 	act.events = event_pool()
 	act.events.append_array(preload("res://scripts/run/chapter_choice_events.gd").second_events())
+	act.expand_enemy_formation()
 	return act
 
 static func ordinary_pool() -> Array[EncounterDefinition]:

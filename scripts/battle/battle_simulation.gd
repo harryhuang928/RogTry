@@ -60,7 +60,7 @@ func start(ally: Dictionary, enemy: Dictionary, seed_value: int, relic_ids: Arra
 	effects.setup(self)
 	for team: StringName in [ALLY, ENEMY]:
 		var placements: Dictionary = ally if team == ALLY else enemy
-		for slot: int in formation.ordered_slots:
+		for slot: int in formation.slots_for(team):
 			if not placements.has(slot):
 				continue
 			var recruit: RunUnit = placements[slot]
@@ -98,13 +98,14 @@ func _validate(ally: Dictionary, enemy: Dictionary) -> String:
 		return "Invalid formation"
 	if rules == null or not rules.validation_errors().is_empty():
 		return "Invalid rules"
-	for party: Dictionary in [ally, enemy]:
+	for team in [ALLY, ENEMY]:
+		var party: Dictionary = ally if team == ALLY else enemy
 		if party.is_empty():
 			return "Both teams need at least one fighter"
 		var ids: Array[StringName] = []
 		var spirit_media := 0
 		for key: Variant in party:
-			if not key is int or not formation.is_open(int(key)):
+			if not key is int or int(key) not in formation.slots_for(team):
 				return "Placement outside formation"
 			var recruit := party[key] as RunUnit
 			if recruit == null or recruit.run_unit_id in ids:

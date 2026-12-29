@@ -12,7 +12,7 @@ static func third_events() -> Array[NeutralEventDefinition]:
 	return [
 		_event(&"third_last_forge", &"last_forge", "终战熔炉", "最后一炉只能完成一次重铸。同一件闲置稀有装备与一笔金币，可以投向史诗武器或承伤防具；结果在交付旧物前已经展示。", 20, 20),
 		_event(&"third_relic_repurposing", &"relic_repurposing", "灵枢整备所", "整备师提供两种方案：付费替换一件局内遗物，调整全队配合；或者保留遗物、花更多金币购入一件史诗防具。只能选择一项，也可原样离开。", 8, 40),
-		_event(&"third_final_logistics", &"final_logistics", "终战辎重", "终战前最后一车辎重。将预算集中于一件史诗防具，或用稀有攻防两件分别补强。需要自己安排装备位，领取后可在背包调配。", 40, 40),
+		_event(&"third_final_logistics", &"final_logistics", "终战辎重", "终战前最后一车辎重。将预算集中于一件史诗防具，或用稀有攻防两件分别补强。领取后可在商店或出战准备时调配。", 40, 40),
 	]
 
 static func _event(id: StringName, kind: StringName, label: String, text: String, price: int, premium: int) -> NeutralEventDefinition:

@@ -41,12 +41,12 @@ func validation_errors() -> PackedStringArray:
 		errors.append("Limit requires a positive count and a supported scope")
 	return errors
 
-func describe() -> String:
+func trigger_label() -> String:
 	var trigger_names := {&"entry":"入场", &"pre_immunity":"本次攻击免疫判定前", &"after":"出手后", &"hit":"命中后", &"power":"本次攻击", &"damage":"造成伤害", &"defense":"受到伤害", &"block":"格挡后", &"control_blocked":"自身控制被保护抵消", &"control_applied":"自身眩晕落地后", &"immune":"自身受免疫保护", &"owned_immune":"自身授予的个人免疫被消耗", &"spirit":"通灵后", &"grant_completed":"所授予的出手完成后"}
-	var parts: PackedStringArray = []
-	if form_filter != &"": parts.append("通灵形态" if form_filter == &"spirit" else "普通形态")
-	if skill_filter != &"": parts.append("大招" if skill_filter == &"ultimate" else "普攻")
-	parts.append(trigger_names.get(trigger, String(trigger)))
+	return trigger_names.get(trigger, String(trigger))
+
+func condition_labels() -> PackedStringArray:
+	var parts := PackedStringArray()
 	if condition.has("ultimate_period"): parts.append("第1次及之后每%d次大招" % int(condition.ultimate_period))
 	if condition.has("targets_min"): parts.append("至少攻击%d人" % int(condition.targets_min))
 	if condition.has("targets_exact"): parts.append("只攻击%d人" % int(condition.targets_exact))
@@ -59,6 +59,14 @@ func describe() -> String:
 	if condition.has("target_status"): parts.append("目标已有破甲" if condition.target_status == "armor_down" else "目标已有蚀魔")
 	if condition.has("target_controlled"): parts.append("目标已眩晕" if condition.target_controlled else "目标未眩晕")
 	if condition.has("previous_success"): parts.append("确实新增免疫层后")
+	return parts
+
+func describe() -> String:
+	var parts := PackedStringArray()
+	if form_filter != &"": parts.append("通灵形态" if form_filter == &"spirit" else "普通形态")
+	if skill_filter != &"": parts.append("大招" if skill_filter == &"ultimate" else "普攻")
+	parts.append(trigger_label())
+	parts.append_array(condition_labels())
 	var text := "·".join(parts) + "：" + target.label() + " → " + effect.label()
 	if effect.kind == &"cleanse" and not effect.parameters.get("control",false) and not effect.parameters.get("healing",false): return ""
 	if effect.parameters.has("max_targets"): text += "（仅前%d位接收者）" % int(effect.parameters.max_targets)

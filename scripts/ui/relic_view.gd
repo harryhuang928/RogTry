@@ -1,117 +1,123 @@
 extends PanelContainer
 const PAPER := preload("res://scripts/ui/paper_ui.gd")
-## Opening choice and a read-only inventory share one small, scrollable screen.
+## Only the mandatory chapter opening decision owns a full screen.
 
 signal chosen
-signal closed
 const CATALOG := preload("res://scripts/relics/relic_catalog.gd")
 var _title: Label
 var _hint: Label
-var _items: VBoxContainer
-var _close: Button
-var _choosing := false
-var _previous_focus: Control
+var _items: GridContainer
+var _body: VBoxContainer
+var _scroll: ScrollContainer
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = PAPER.page_theme(theme)
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	add_theme_stylebox_override("panel", PAPER.extra_style("reward_panel", 28))
-	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 16)
-	add_child(body)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var backdrop := TextureRect.new()
+	backdrop.texture = PAPER.Journal.image("canvas")
+	backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	backdrop.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	backdrop.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(backdrop)
+	var center := CenterContainer.new()
+	add_child(center)
+	_body = VBoxContainer.new()
+	_body.add_theme_constant_override("separation", 14)
+	center.add_child(_body)
 	var header := HBoxContainer.new()
-	body.add_child(header)
-	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 28)
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(_title)
-	_close = Button.new()
-	_close.name = "CloseRelics"
-	_close.text = "返回"
-	_close.custom_minimum_size = Vector2(110, 40)
-	header.add_child(_close)
-	_close.pressed.connect(dismiss)
-	_hint = Label.new()
+	_body.add_child(header)
+	_title = PAPER.label(header, "", 34, PAPER.IVORY)
+	header.alignment = BoxContainer.ALIGNMENT_CENTER
+	_title.custom_minimum_size = Vector2(310,64)
+	PAPER.Journal.title(_title,30)
+	_hint = PAPER.label(_body, "", 17, Color("ffe3a9"))
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.custom_minimum_size.x = 300
-	body.add_child(_hint)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = true
-	body.add_child(scroll)
-	_items = VBoxContainer.new()
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	_body.add_child(_scroll)
+	_items = GridContainer.new()
 	_items.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_items.add_theme_constant_override("separation", 12)
-	scroll.add_child(_items)
+	_items.add_theme_constant_override("h_separation", 22)
+	_items.add_theme_constant_override("v_separation", 12)
+	_scroll.add_child(_items)
+	resized.connect(_fit)
 	hide()
 
-func present(flow: RunFlowState, choosing: bool = false) -> void:
-	_previous_focus = get_viewport().gui_get_focus_owner()
-	_choosing = choosing
-	var replacing := choosing and flow.act_index > 0
-	_title.text = "幕首遗物 · 保留或更换" if replacing else "幕首馈赠 · 选择一件高品质遗物" if choosing else "本局遗物（%d）" % flow.relic_ids.size()
-	_hint.text = "保留当前幕首遗物，或更换为另一件；局内遗物保留。选择后进入商店，当前持有%d金币。" % flow.shop.gold if replacing else "选择后带着%d金币进入商店。遗物在本局持续生效，不占角色装备位；每场重新结算效果。" % flow.shop.gold if choosing else "本局持有，重新开局清空。战斗中的触发次数与效果每场重置。"
-	if not choosing and flow.last_relic_reward != &"":
-		_hint.text = "新获得：【%s】\n%s" % [CATALOG.display_name_of(flow.last_relic_reward), _hint.text]
-	_close.visible = not choosing
+func _fit() -> void:
+	if _scroll == null: return
+	_body.custom_minimum_size.x = clampf(size.x - 218, 340, 1240)
+	_scroll.custom_minimum_size.y = clampf(size.y - 166, 240, 540)
+	_items.columns = 3 if size.x >= 1040 else 1
+
+func _offer(id: StringName, flow: RunFlowState, replacing: bool, held: bool) -> Button:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", PAPER.extra_style("offer_jade" if held else "offer_light", 25))
+	panel.size_flags_horizontal = SIZE_EXPAND_FILL
+	panel.custom_minimum_size.y = clampf(size.y - 188, 458, 526)
+	var grade := PAPER.Quality.tier(CATALOG.quality_of(id))
+	PAPER.Quality.apply(panel, grade, PAPER.Quality.Kind.RELIC)
+	panel.tooltip_text = CATALOG.display_name_of(id)
+	_items.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	panel.add_child(column)
+	var ink := PAPER.IVORY if held else PAPER.INK
+	if held:
+		PAPER.label(column, "当前持有", 16, Color("ffe19d")).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var emblem := preload("res://scripts/ui/relic_emblem.gd").new()
+	emblem.relic = id
+	emblem.accent = PAPER.Quality.LIGHTS[grade] if held else PAPER.Quality.EDGES[grade]
+	emblem.custom_minimum_size.y = 160
+	emblem.size_flags_vertical = SIZE_EXPAND_FILL
+	column.add_child(emblem)
+	PAPER.label(column, CATALOG.name_of(id), 26, ink).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var description := PAPER.label(column, CATALOG.description_of(id), 16, ink)
+	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	description.add_theme_constant_override("line_spacing", 3)
+	description.custom_minimum_size.y = 122
+	var button := Button.new()
+	button.name = "Choose_" + String(id)
+	button.tooltip_text = CATALOG.display_name_of(id)
+	button.accessibility_name = "选择" + CATALOG.display_name_of(id)
+	button.text = ("保留这件" if held else "换为这件") if replacing else "选择这件"
+	button.custom_minimum_size = Vector2(178, 46)
+	button.size_flags_horizontal = SIZE_SHRINK_CENTER
+	PAPER.Journal.action(button, "ember" if held else "jade", 19)
+	column.add_child(button)
+	PAPER.Motion.button(button)
+	button.pressed.connect(_choose.bind(flow, id, flow.run_id, flow.visit_id))
+	panel.mouse_entered.connect(emblem.highlight.bind(true))
+	panel.mouse_exited.connect(emblem.highlight.bind(false))
+	button.focus_entered.connect(emblem.highlight.bind(true))
+	button.focus_exited.connect(emblem.highlight.bind(false))
+	return button
+
+func present(flow: RunFlowState) -> void:
+	if flow.phase != &"choosing_relic": return
+	var replacing := flow.act_index > 0
+	_fit()
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.text = "幕首遗物" if replacing else "幕首馈赠"
+	_hint.text = "保留或更换幕首遗物，其他遗物不变    ·    当前 %d 金币" % flow.shop.gold if replacing else "选择一件本局生效的遗物，携带 %d 金币进入商店" % flow.shop.gold
 	for child in _items.get_children():
 		_items.remove_child(child)
 		child.queue_free()
-	var ids: Array[StringName] = (flow.opening_relic_choices if choosing else flow.relic_ids).duplicate()
-	# Keep the newly awarded effect visible even when the run owns many relics.
-	if not choosing and flow.last_relic_reward in ids:
-		ids.erase(flow.last_relic_reward)
-		ids.push_front(flow.last_relic_reward)
-	_items.get_parent().scroll_vertical = 0
+	_scroll.scroll_vertical = 0
 	var first_button: Button
-	for id in ids:
-		var panel := PanelContainer.new()
-		var held := id in flow.relic_ids
-		panel.add_theme_stylebox_override("panel", PAPER.extra_style("offer_jade" if held else "offer_light", 20))
-		_items.add_child(panel)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 16)
-		panel.add_child(row)
-		var text := Label.new()
-		text.add_theme_color_override("font_color", PAPER.IVORY if held else PAPER.INK)
-		text.text = CATALOG.display_name_of(id) + "\n" + CATALOG.description_of(id)
-		text.custom_minimum_size = Vector2(300, 80)
-		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		row.add_child(text)
-		if choosing:
-			var button := Button.new()
-			button.name = "Choose_" + String(id)
-			button.text = ("保留这件" if id in flow.relic_ids else "换为这件") if replacing else "选择这件"
-			button.custom_minimum_size = Vector2(140, 44)
-			button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			row.add_child(button)
-			button.pressed.connect(_choose.bind(flow, id, flow.run_id, flow.visit_id))
-			if first_button == null: first_button = button
-	if ids.is_empty():
-		var empty := Label.new()
-		empty.text = "当前没有遗物。"
-		_items.add_child(empty)
+	for id in flow.opening_relic_choices:
+		var offer := _offer(id, flow, replacing, id in flow.relic_ids)
+		if first_button == null: first_button = offer
 	show()
+	PAPER.Motion.enter(_title, Vector2(0, -12))
+	PAPER.Motion.cascade(_items)
 	if first_button != null: first_button.grab_focus()
-	else: _close.grab_focus()
 
 func _choose(flow: RunFlowState, id: StringName, source_run_id: String, source_visit_id: int) -> void:
 	if not flow.choose_opening_relic(id, source_run_id, source_visit_id): return
-	_choosing = false
 	hide()
 	chosen.emit()
-
-func dismiss() -> void:
-	if _choosing: return
-	hide()
-	closed.emit()
-	if is_instance_valid(_previous_focus) and _previous_focus.is_visible_in_tree():
-		_previous_focus.grab_focus()
-
-func _unhandled_key_input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed(&"ui_cancel"):
-		dismiss()
-		get_viewport().set_input_as_handled()

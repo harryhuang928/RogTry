@@ -22,8 +22,7 @@ func run() -> void:
 		await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://.godot/equipment-shop-%d.png" % dimensions.x)
-		var scroll: ScrollContainer = ui.shop_view._equipment_cards.get_parent().get_parent()
-		scroll.scroll_vertical = 10000
+		# Equipment and recruitment now share the same viewport.
 		await process_frame
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://.godot/equipment-shop-items-%d.png" % dimensions.x)
@@ -33,13 +32,12 @@ func run() -> void:
 			if uid < 4: inv.move(uid,1,uid-1,ui.flow.shop.owned,inv.revision)
 		inv.instances[3].layers = 2
 		inv.instances[4].progress = 2
-		ui._open_equipment()
-		ui.equipment_view.selected_owner = 1
-		ui.equipment_view.sync()
+		ui.shop_view.sync()
+		ui.shop_view._inspect_owned(1)
 		await process_frame
 		await process_frame
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("res://.godot/equipment-inventory-%d.png" % dimensions.x)
+		root.get_texture().get_image().save_png("res://.godot/equipment-inline-%d.png" % dimensions.x)
 		ui.free()
-	print("EQUIPMENT_VISUAL_SMOKE: rendered shop, offers and inventory at 1280x720 and 1920x1080")
+	print("EQUIPMENT_VISUAL_SMOKE: rendered shop, offers and inline equipment at 1280x720 and 1920x1080")
 	quit(0)

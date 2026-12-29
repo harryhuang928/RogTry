@@ -63,18 +63,16 @@ func run() -> void:
 		iterations += 1
 		match ui.flow.phase:
 			&"shopping":
-				if not ui.shop_view._threat.disabled:
-					await click(ui.shop_view._threat)
-					check(ui.threat_view.visible, "Mouse can inspect before this purchase")
-					if not ui.threat_view._node_ids.is_empty(): ui.threat_view._select(seed_index % ui.threat_view._node_ids.size())
-					if fights == 0: await capture("opening-threat")
-					await click(ui.threat_view._return)
 				policy.consume_shop(ui.flow, policy_name, seed_index, report)
 				ui.shop_view.sync()
 				await process_frame
 				await click(ui.shop_view._leave)
 			&"choosing":
 				var routes: Array[StringName] = ui.flow.get_available_nodes()
+				ui.map_ui.show_formation(routes[seed_index % routes.size()])
+				check(ui.map_ui.formation_popup.visible, "Map previews selected reachable node")
+				if fights == 0: await capture("opening-formation")
+				ui.map_ui.formation_popup.hide()
 				ui.select_node(routes[seed_index % routes.size()])
 				await click(ui.get_node("%EnterButton"))
 			&"in_room": await click(ui.get_node("%ContinueButton"))

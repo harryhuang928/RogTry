@@ -68,9 +68,7 @@ func prepare(event: NeutralEventDefinition, flow: RefCounted) -> void:
 			var details := "当前没有合适的雇员。"
 			if not card.is_empty():
 				var definition: CharacterDefinition = ROSTER.characters[int(card.index)]
-				var recruit := RecruitmentShop.make_recruit(definition, {"grade": 0, "tier": 0, "route": ""}, &"event_preview")
-				var stats := recruit.get_stats()
-				details = "C阶 %s · %s\n生命 %d · 速度 %d · 物攻 %d · 魔攻 %d · 双防 %d/%d\n%s\n从本局牌库消耗1张实体牌；没有合法空位时进入备战。" % [definition.display_name, definition.profession_name(), stats.max_hp, stats.speed, stats.physical_attack, stats.magic_attack, stats.physical_defense, stats.magic_defense, recruit.describe_build()]
+				details = "C阶 %s · %s  ·  悬停查看技能\n从本局牌库消耗1张实体牌，没有合法空位时进入备战。" % [definition.display_name, definition.profession_name()]
 			proposals.append({"id": &"recruit", "title": "雇用同行", "description": "支付%d金币。\n%s" % [event.offer_price, details], "kind": &"recruit", "cost": event.offer_price, "card": card})
 			add_gold(&"delivery", "帮忙送信", event.fallback_gold)
 		&"equipment_recovery":
@@ -103,7 +101,26 @@ func views(flow: RefCounted) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for proposal: Dictionary in proposals:
 		var reason := unavailable_reason(proposal, flow)
-		result.append({"id": proposal.id, "title": proposal.title, "description": proposal.description, "enabled": reason.is_empty(), "reason": reason})
+		var view := {"id": proposal.id, "title": proposal.title, "description": proposal.description, "enabled": reason.is_empty(), "reason": reason}
+		# Pass only public, fixed preview data. Never expose the mutable offer or draw again.
+		match proposal.kind:
+			&"equipment": view.equipment_ids = [proposal.equipment]
+			&"reforge":
+				view.equipment_ids = [proposal.equipment]
+				view.old_equipment = proposal.old_definition
+				view.old_uid = proposal.uid
+				view.cost = proposal.cost
+			&"equipment_bundle": view.equipment_ids = proposal.equipments.duplicate()
+			&"sell": view.equipment_ids = [proposal.old_definition]
+			&"relic":
+				view.relic_id = proposal.new_relic
+				view.old_relic = proposal.old_relic
+				view.cost = proposal.cost
+			&"recruit":
+				if not proposal.card.is_empty():
+					view.recruit_id = ROSTER.characters[proposal.card.index].definition_id
+					view.grade = proposal.card.grade
+		result.append(view)
 	return result
 
 func unavailable_reason(proposal: Dictionary, flow: RefCounted) -> String:

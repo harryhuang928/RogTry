@@ -75,13 +75,21 @@ func fixture(id: StringName) -> bool:
 	ui._sync()
 	await process_frame
 	await process_frame
-	check(ui.relic_view.visible, "Reward opens actual relic view")
-	var first_label: Label = ui.relic_view._items.get_child(0).get_child(0).get_child(0)
-	check(first_label.text == CATALOG.display_name_of(id) + "\n" + CATALOG.description_of(id), "New effect appears first with quality and full description")
-	check(first_label.get_global_rect().end.y <= root.size.y, "New description fits screen")
+	check(not ui.relic_view.visible, "A reward does not force the inventory open")
+	var strip: Control = ui.shop_view._relics if ui.shop_view.visible else ui._relic_button
+	var icon: Button = strip.get_node(String(id))
+	check(icon.is_visible_in_tree(), "New reward visible in strip")
+	icon.pressed.emit()
+	await process_frame
+	await process_frame
+	var guide = ui.get_node("FieldGuide")
+	check(not ui.relic_view.visible and guide.pinned and guide.source == icon, "Icon pins a note in place")
+	check(guide.heading.text == CATALOG.name_of(id) and guide.body.get_parsed_text() == CATALOG.description_of(id).replace("；","。"), "Exact reward effect in note")
+	check(icon.get_meta("quality_tier") == CATALOG.QUALITIES.find(CATALOG.quality_of(id)) and CATALOG.quality_name(id) in guide.caption.text, "Frame and caption show quality")
+	check(guide.card.get_global_rect().end.y <= root.size.y, "Description fits screen")
 	check(flow.relic_ids == order, "Viewing never reorders owned state")
 	await capture(ui, String(id) + "-reward")
-	ui.relic_view.dismiss()
+	guide.dismiss()
 	if flow.shop.is_open: check(flow.close_shop(flow.shop.revision, flow.run_id), "Close elite shop")
 	# Same explicit ownership fixture isolates the new relic as the only exchange target.
 	flow.relic_ids.erase(id)

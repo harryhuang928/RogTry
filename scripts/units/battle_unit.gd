@@ -156,6 +156,18 @@ func get_stats() -> UnitStats:
 	return _temporary.evaluate(_entry_effects.evaluate(_entry_stats))
 
 
+func skill_title(id: StringName) -> String:
+	for skill in [_basic_skill, _ultimate_skill, _spirit_basic_skill, _spirit_ultimate_skill]:
+		if skill != null and skill.skill_id == id: return skill.display_name
+	return ""
+
+func inspection_skill(ultimate: bool, spirit: bool) -> AttackSkillDefinition:
+	var skill := (_spirit_ultimate_skill if ultimate else _spirit_basic_skill) if spirit else (_ultimate_skill if ultimate else _basic_skill)
+	return skill.copy() if skill != null else null
+
+func describe_souls() -> String:
+	return RunUnit.soul_description(soul_mode, soul_chain_cap, first_death_souls, spirit_threshold)
+
 func prepare_basic_attack() -> AttackPayload:
 	var skill := _spirit_basic_skill if _is_spirit_form else _basic_skill
 	return skill.prepare(get_stats()) if skill != null else null

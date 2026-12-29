@@ -66,22 +66,14 @@ func fixture(id: StringName) -> bool:
 	if target == null: return false
 	var enemy := target.encounter
 	check(enemy.id == id and enemy.battle_buffs.size() == 1, "Generated encounter retains one random buff")
-	check(is_equal_approx(enemy.hp_multiplier, (act.enemy_hp_start + (target.row - 1) * act.enemy_hp_per_row) * act.elite_stat_multiplier), "Chapter scaling applied exactly once")
+	var expected_hp := (act.enemy_hp_start + (target.row - 1) * act.enemy_hp_per_row) * act.elite_stat_multiplier
+	expected_hp *= 1.0 - 0.057 * (enemy.enemy_slots.size() - 5)
+	if act.id == &"second_act": expected_hp *= 0.93
+	check(is_equal_approx(enemy.hp_multiplier, expected_hp), "Chapter, elite and lineup modifiers applied once")
 	# Skip path only in this preview fixture; actual adventure uses generated connections.
 	flow.map.get_node(flow.current_node_id).children.assign([target.id])
 	ui._sync()
-	var before := snapshot(flow, enemy)
-	ui.shop_view.threat_requested.emit()
-	await process_frame
-	await process_frame
-	check(ui.threat_view.visible and flow.phase == &"shopping", "Shop preview opens before spending")
-	check(ui.threat_view._detail.text.contains(INFO.escape(source.description)), "Preview contains exact authored counterplay")
 	var bounds := Rect2(Vector2.ZERO, Vector2(root.size))
-	check(bounds.encloses(ui.threat_view._detail.get_global_rect()) and bounds.encloses(ui.threat_view._return.get_global_rect()), "Preview text and return fit viewport")
-	await capture(ui, String(id) + "-shop")
-	ui.threat_view._select(0)
-	ui.threat_view.dismiss()
-	check(snapshot(flow, enemy) == before, "Preview does not reroll buffs or spend assets")
 	var bought := false
 	for slot in range(flow.shop.offers.size()):
 		var quote := flow.shop.quote(slot)
@@ -95,8 +87,16 @@ func fixture(id: StringName) -> bool:
 		await process_frame
 		return false
 	ui.shop_view.leave_shop()
-	ui.select_node(target.id)
-	ui.confirm_enter()
+	var before := snapshot(flow, enemy)
+	ui.map_ui.show_formation(target.id)
+	await process_frame
+	await process_frame
+	check(ui.map_ui.formation_popup.visible and ui.map_ui.preview.grid.get_child_count() == 9, "Map previews elite formation")
+	check(bounds.encloses(Rect2(Vector2(ui.map_ui.formation_popup.position), Vector2(ui.map_ui.formation_popup.size))), "Preview fits viewport")
+	await capture(ui, String(id) + "-map")
+	ui.map_ui.formation_popup.hide()
+	check(snapshot(flow, enemy) == before, "Preview does not reroll buffs or spend assets")
+	ui._activate_map_node(target.id)
 	await process_frame
 	await process_frame
 	check(flow.phase == &"preparing_battle" and ui.battle_view != null and ui.battle_view.encounter == enemy, "Battle keeps previewed encounter")

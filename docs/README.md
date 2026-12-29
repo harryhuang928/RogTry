@@ -1,6 +1,6 @@
 # RogTry 设计专题索引
 
-更新：2026-12-25。三幕可玩原型，17角色／34晋升路线／48装备／14遗物；后两幕各8普通／4精英／2首领／6事件。最新应对型角色轮已完成，体验与整体平衡未验收。
+更新：2026-12-29。三幕可玩原型，17角色／34晋升路线／48装备／14遗物；后两幕各8普通／4精英／2首领／6事件。最新应对型角色轮已完成，体验与整体平衡未验收。
 
 **当前基线：完善交互体验、完善美术表现、完善数值体验；围绕现有内容，不需要再额外设计。** 此安排替代此前内容优先、完善后补的阶段安排，详见[当前里程碑](current-milestone.md)。
 
@@ -8,6 +8,7 @@
 
 | 主题 | 文档 |
 |---|---|
+| 现行界面 | [行军册美术与操作](../art/ui/journal/README.md)、[布阵设计与离线预览](../art/ui/formation-journal/README.md) |
 | 当前交付 | [里程碑](current-milestone.md)、[支线](milestone-parallel-plan.md)、[概览](project-overview.md) |
 | 反馈待办 | [试玩反馈](playtest-feedback-20261208.md)、[数值风险](current-numeric-gaps.md) |
 | 角色招募 | [角色库](starter-roster.md)、[晋升](roster-promotions-implementation.md)、[购买](character-purchase-implementation.md)、[艾米](amy-promotions.md) |
@@ -17,14 +18,13 @@
 | 整备选择 | [2事件与配装对照](supply-choices-20261218.md) |
 | 新普通战 | [交付](next-milestone-ordinary-20261215.md)、[第二幕](second-act-ordinary-20261217.md)、[第三幕](third-act-ordinary-20261217.md) |
 | 精英首领 | [精英扩充](next-milestone-elites-20261214.md)、[首领扩充](chapter-enemy-expansion-20261211.md)、[本场BUFF](encounter-buffs.md) |
-| 角色敌人美术 | [奶蛙参考与生成规范](naiwa-art-direction-20261222.md)／[17职业图册](../art/concepts/naiwa/index.html)／[头像评估与试改](naiwa-portrait-review-20261223.md)／[六名最新修订](../art/concepts/naiwa/identity-refinements.html)（母版v2及修订已认可，12月25日已接入出战准备／布阵） |
+| 角色敌人美术 | [奶蛙参考与生成规范](naiwa-art-direction-20261222.md)／[17职业图册](../art/concepts/naiwa/index.html)／[头像评估与试改](naiwa-portrait-review-20261223.md)／[六名最新修订](../art/concepts/naiwa/identity-refinements.html)（母版v2与修订已认可并接入，12月29日行军册沿用职业形象） |
 | UI视觉标准 | [认可组件库／布阵效果图](../art/ui/approved-paper-ui/README.md)、[固定提示词](../art/ui/approved-paper-ui/prompts.md)／[切图与游戏接入](paper-ui-integration-20261225.md)（2026-12-25定版并完成布阵接入，待试玩） |
-| 交互 | [地图](map-interaction-20261216.md)、[布阵](formation-interaction-20261216.md)、[出战准备UI方向修正](prebattle-ui-direction-20261223.md) |
-| 战斗 | [最小战斗](minimal-battle-implementation.md)、[敌人技能](enemy-skill-implementation.md)、[速度与HTK](combat-readability-and-htk.md) |
-| 环境 | [运行与开发](../README.md#运行与开发) |
+| 交互 | [商店、配装及晋升试版](market-ui-20261226.md)、[地图](map-interaction-20261216.md)、[布阵](formation-interaction-20261216.md)、[出战准备UI方向修正](prebattle-ui-direction-20261223.md) |
+| 战斗 | [三幕敌阵与难度试调](enemy-lineup-20261227.md)、[最小战斗](minimal-battle-implementation.md)、[敌人技能](enemy-skill-implementation.md)、[速度与HTK](combat-readability-and-htk.md) |
+| 环境 | [运行与开发](../README.md#开发方向与运行) |
 
 已确认需求、当前实现、建议和历史证据须区分；旧样本不覆盖新版体验。完整旧索引保留于 [历史全文](history-readme-20261218.md)，不默认加载。
 
 - [其他界面轻纸艺切图接入（2026-12-25）](other-paper-ui-integration-20261225.md)：地图、商店、背包、遗物、事件与奖励弹窗的正式接入与验证。
-
-本次发布范围为2026-12-25及以前，工作区作者xinhai15。同步日期与后续排除范围见[上传记录](workspace-upload-20261228.md)。
+- [战斗表现录像对照（2026-12-27）](battle-review-20261227.html) · 13段原片定位与展示建议。[战斗播放试版与实机画面](battle-stage-20261227.md)已接入，待试玩。

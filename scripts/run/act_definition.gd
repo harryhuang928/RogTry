@@ -59,15 +59,23 @@ extends Resource
 @export var relics_enabled: bool = false
 
 
+func expand_enemy_formation() -> void:
+	formation = formation.duplicate(true) as FormationDefinition
+	allowed_enemy_slots.assign(range(1,10))
+	formation.enemy_slots = PackedInt32Array(allowed_enemy_slots)
+
+
 func scaled_encounter(source: EncounterDefinition, row: int, kind: StringName) -> EncounterDefinition:
 	if not recruitment_act or source == null: return source
 	var result := source.duplicate(true) as EncounterDefinition
 	var rank := elite_stat_multiplier if kind == &"elite" else boss_stat_multiplier if kind == &"boss" else 1.0
 	result.hp_multiplier = (enemy_hp_start + maxi(0, row - 1) * enemy_hp_per_row) * rank
 	result.attack_multiplier = (enemy_attack_start + maxi(0, row - 1) * enemy_attack_per_row) * rank
+	preload("res://scripts/run/enemy_lineup.gd").apply(result,id,row,kind)
 	result.description = "%s敌阵。生命 ×%.2f，双攻 ×%.2f；每场满状态开战。" % [display_name, result.hp_multiplier, result.attack_multiplier]
 	if String(source.id).begins_with("exam_"): result.description += "\n" + source.description
 	if source.has_meta(&"content_threat"): result.description += "\n" + String(source.get_meta(&"content_threat"))
+	result.description += "\n敌方上阵 %d 人" % result.enemy_slots.size()
 	return result
 
 
@@ -143,7 +151,7 @@ func validation_errors() -> Array[String]:
 		for error in formation.validation_errors():
 			errors.append("Act formation: %s" % error)
 		for slot in allowed_enemy_slots:
-			if not formation.is_open(slot):
+			if slot not in formation.slots_for(&"enemy"):
 				errors.append("Act enemy slot %d is not open in formation" % slot)
 		for error in battle_rules.validation_errors():
 			errors.append("Act battle rules: %s" % error)

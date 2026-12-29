@@ -2,7 +2,7 @@ extends SceneTree
 ## Acquired second-act assets, reused unchanged as third-act isolated fixtures.
 const THIRD = preload("res://scripts/run/third_act_content.gd")
 const ROSTER = preload("res://data/characters/starter_roster.tres")
-const INPUT := "res://.godot/build-relics-20261214/adventure/headless.json"
+const INPUT := "res://../../.validation/migration-20261217/original-godot-cache/build-relics-20261214/adventure/headless.json"
 const OUTPUT := "res://.godot/elite-expansion-20261214/third/"
 var checks := 0
 var failures := 0

@@ -5,6 +5,14 @@ const Paper := preload("res://scripts/ui/paper_ui.gd")
 const ACCENT := Color("dda45c")
 const MUTED := Color("68776b")
 var battle
+const GUIDE := preload("res://scripts/ui/field_guide.gd")
+const J := Paper.Journal
+var background: TextureRect
+var banner: Label
+var pattern_panel: PanelContainer
+var portrait_detail: TextureRect
+var camp: TextureRect
+var pattern_buttons := {}
 var roster_panel: PanelContainer
 var roster_scroll: ScrollContainer
 var search: LineEdit
@@ -30,9 +38,14 @@ var last_drag_end := -1000
 var drag_committed := false
 var shade: ColorRect
 var drag_source: Control
-var board_hint: Label
+var summary: PanelContainer
+var initiative: Label
+var speeds: Label
+var effects: RichTextLabel
 var editing := false
 var edit_button: Button
+var shop_button: Button
+signal shop_requested
 var done_button: Button
 var back_button: Button
 var only_bench := false
@@ -48,20 +61,19 @@ func setup(controller: Control) -> void:
 	battle = controller
 	name = "FormationInteraction"
 	set_process(false)
-	battle.theme = Paper.theme(battle.theme)
-	battle.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	var background := TextureRect.new()
-	background.texture = Paper.texture("woodland")
+	battle.theme = Paper.page_theme(battle.theme)
+	battle.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	background = TextureRect.new()
+	background.texture = J.image("canvas")
 	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	background.stretch_mode = TextureRect.STRETCH_SCALE
 	Paper.full(background, battle)
 	battle.move_child(background, 1)
 	battle.get_node("Margin/Layout/Header/Title").add_theme_color_override("font_color", Paper.IVORY)
 	battle.get_node("Margin/Layout/Header/Title").add_theme_font_size_override("font_size", 26)
 	battle.get_node("%PhaseLabel").add_theme_color_override("font_color", Paper.IVORY)
-	battle.get_node("%SpeedLabel").add_theme_color_override("font_color", Paper.INK)
 	battle.get_node("%Status").add_theme_color_override("font_color", Paper.INK)
-	battle.get_node("%Status").add_theme_font_size_override("font_size", 14)
+	battle.get_node("%Status").add_theme_font_size_override("font_size", 16)
 	battle._log.add_theme_stylebox_override("normal", Paper.style("panel_light", 12))
 	battle._log.size_flags_vertical = Control.SIZE_FILL
 	battle._log.custom_minimum_size.y = 76
@@ -70,21 +82,72 @@ func setup(controller: Control) -> void:
 		panel.add_theme_stylebox_override("panel", Paper.style("panel_light", 16))
 		panel.get_node("Content/Heading/Direction").add_theme_color_override("font_color", Paper.MUTED)
 	var header: HBoxContainer = battle.get_node("Margin/Layout/Header")
+	banner = Paper.label(battle,"调整布阵",30,Paper.IVORY)
+	banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	banner.offset_left = -173
+	banner.offset_right = 173
+	banner.offset_top = -4
+	banner.offset_bottom = 72
+	J.title(banner,33)
+	header.get_node("Title").text = ""
+	battle.resized.connect(_fit_pages)
+	battle.get_node("%SpeedLabel").add_theme_color_override("font_color", Paper.IVORY)
 	back_button = _button(header, "‹", finish_editing)
 	back_button.custom_minimum_size = Vector2(48, 42)
-	back_button.text = "‹"
-	Paper.card_styles(back_button)
+	back_button.text = "←  出战准备"
+	J.action(back_button,"ticket",18)
 	header.move_child(back_button, 0)
 	var footer: HBoxContainer = battle._start_button.get_parent()
 	edit_button = _button(footer, "调整布阵", open_editor)
 	done_button = _button(footer, "✓  完成布阵", finish_editing)
-	done_button.custom_minimum_size.x = 210
+	done_button.custom_minimum_size = Vector2(199,50)
+	J.action(done_button,"ember",23)
+	J.action(battle._start_button,"ember",22)
+	battle._status.reparent(footer)
+	footer.move_child(battle._status,0)
+	battle._status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	battle._status.add_theme_color_override("font_color",Paper.IVORY)
+	battle._status.add_theme_stylebox_override("normal",J.gap(10))
+	battle.get_node("Margin/Layout/Footer/Hint").hide()
 	battle._start_button.text = "开始战斗"
+	Paper.Motion.button(battle._start_button)
 	battle._start_button.custom_minimum_size = Vector2(180, 44)
 	var boards: HBoxContainer = battle.get_node("Margin/Layout/Boards")
-	boards.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var ally: Control = boards.get_node("Ally")
-	ally.size_flags_stretch_ratio = 2.3
+	summary = PanelContainer.new()
+	summary.custom_minimum_size.x = 340
+	summary.add_theme_stylebox_override("panel", Paper.style("panel_dark", 22))
+	boards.add_child(summary)
+	boards.move_child(summary, 1)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	summary.add_child(column)
+	initiative = Paper.label(column, "", 24, Color("ffda91"))
+	initiative.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	speeds = Paper.label(column, "", 16, Paper.IVORY)
+	speeds.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(HSeparator.new())
+	var effect_bar := HBoxContainer.new()
+	column.add_child(effect_bar)
+	Paper.label(effect_bar, "敌方强化", 17, Color("ffda91")).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var scroll_tip := Paper.label(effect_bar, "滚动查看  ↓", 13, Color("c5d7ce"))
+	scroll_tip.hide()
+	effects = RichTextLabel.new()
+	effects.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	effects.add_theme_color_override("default_color", Paper.IVORY)
+	effects.add_theme_font_size_override("normal_font_size", 15)
+	column.add_child(effects)
+	camp = J.miniature(column,0,120)
+	camp.custom_minimum_size.y = 148
+	camp.size_flags_vertical = Control.SIZE_FILL
+	var bar := effects.get_v_scroll_bar()
+	bar.changed.connect(func(): scroll_tip.visible = bar.max_value > bar.page + 1.0)
+	var actions := HBoxContainer.new()
+	column.add_child(actions)
+	edit_button.reparent(actions)
+	edit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	battle._start_button.reparent(column)
+	battle._start_button.add_theme_font_size_override("font_size", 21)
+	battle._start_button.custom_minimum_size.y = 52
 	var grid: GridContainer = battle.get_node("%AllyGrid")
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	battle.get_node("%EnemyGrid").size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -100,43 +163,52 @@ func setup(controller: Control) -> void:
 		marker.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		marker.hide()
 		markers[slot] = marker
-	var heading: HBoxContainer = ally.get_node("Content/Heading")
-	heading.add_theme_constant_override("separation", 12)
-	enemy_button = _button(heading, "侦察敌阵", show_enemy)
-	board_hint = Label.new()
-	board_hint.text = "点击查看资料　·　拖动调整站位"
-	board_hint.add_theme_color_override("font_color", MUTED)
-	ally.get_node("Content").add_child(board_hint)
+	enemy_button = _button(actions, "敌阵详情", show_enemy)
+	enemy_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	roster_panel = PanelContainer.new()
 	roster_panel.name = "FormationRoster"
-	roster_panel.custom_minimum_size.x = 300
+	roster_panel.custom_minimum_size.x = 534
 	roster_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	roster_panel.add_theme_stylebox_override("panel", _style(Color("101b29"), Color("263c4d")))
+	roster_panel.add_theme_stylebox_override("panel", J.gap(7))
 	boards.add_child(roster_panel)
+	_make_patterns(boards)
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 10)
+	body.add_theme_constant_override("separation", 7)
+	var toolbar := HBoxContainer.new()
+	body.add_child(toolbar)
 	roster_panel.add_child(body)
 	count_label = Label.new()
 	count_label.add_theme_font_size_override("font_size", 21)
 	body.add_child(count_label)
+	body.move_child(count_label,0)
+	J.heading(count_label,27)
+	J.divider(count_label)
+	count_label.custom_minimum_size.y = 40
 	search = LineEdit.new()
 	search.name = "RosterSearch"
 	search.placeholder_text = "搜索角色名 / 职业"
 	search.clear_button_enabled = true
+	search.right_icon = J.image("search")
+	var rule := StyleBoxFlat.new()
+	rule.bg_color = Color.TRANSPARENT
+	rule.border_color = Color("97683e")
+	rule.border_width_bottom = 1
+	rule.set_content_margin_all(6)
+	search.add_theme_stylebox_override("normal",rule)
 	search.custom_minimum_size.y = 38
-	body.add_child(search)
+	search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	toolbar.add_child(search)
 	var filters := HBoxContainer.new()
-	body.add_child(filters)
+	toolbar.add_child(filters)
 	filter_all = _button(filters, "全部", _set_filter.bind(false))
 	filter_bench = _button(filters, "未上阵", _set_filter.bind(true))
 	for tab in [filter_all, filter_bench]:
-		tab.custom_minimum_size.y = 32
+		tab.custom_minimum_size = Vector2(78, 34)
+		tab.add_theme_font_size_override("font_size", 15)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab.toggle_mode = true
-		Paper.card_styles(tab)
-		tab.add_theme_color_override("font_color", Paper.INK)
-		tab.add_theme_color_override("font_pressed_color", Paper.INK)
-		tab.add_theme_color_override("font_hover_color", Paper.INK)
+		J.brush(tab)
+		tab.custom_minimum_size.x = 98
 	filter_all.button_pressed = true
 	search.text_changed.connect(func(_value: String) -> void: _filter_roster())
 	roster_scroll = ScrollContainer.new()
@@ -148,14 +220,15 @@ func setup(controller: Control) -> void:
 	body.add_child(roster_scroll)
 	var roster: GridContainer = battle.get_node("%Roster")
 	roster.reparent(roster_scroll)
-	roster.columns = 2
+	roster.columns = 5
 	roster.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	roster.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	roster.add_theme_constant_override("h_separation", 8)
 	roster.add_theme_constant_override("v_separation", 8)
 	for index: int in range(battle._roster_buttons.size()):
 		var card: Button = battle._roster_buttons[index]
-		card.custom_minimum_size = Vector2(0, 148)
+		card.custom_minimum_size = Vector2(0, 102)
+		Paper.Motion.button(card)
 		card.clip_text = true
 		card.add_theme_font_size_override("font_size", 17)
 		card.set_drag_forwarding(_roster_drag.bind(index), _can_bench_drop, _bench_drop)
@@ -167,20 +240,25 @@ func setup(controller: Control) -> void:
 	bench = PanelContainer.new()
 	bench.name = "BenchDropZone"
 	bench.custom_minimum_size.y = 36
-	bench.add_theme_stylebox_override("panel", _style(Color("142d36"), ACCENT))
-	body.add_child(bench)
+	roster_panel.add_child(bench)
+	var dim := StyleBoxFlat.new()
+	dim.bg_color = Color("203c35da")
+	dim.set_corner_radius_all(10)
+	bench.add_theme_stylebox_override("panel", dim)
+	bench.hide()
 	bench_label = Label.new()
-	bench_label.text = "拖回此处下阵 · 保留角色与装备"
 	bench_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	bench_label.add_theme_font_size_override("font_size", 12)
+	bench_label.add_theme_font_size_override("font_size", 22)
+	bench_label.add_theme_color_override("font_color", Paper.IVORY)
+	bench_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	bench_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bench.add_child(bench_label)
 	for target: Control in [roster_panel, body, roster_scroll, roster, bench]:
 		target.set_drag_forwarding(Callable(), _can_bench_drop, _bench_drop)
 	battle.get_node("%SelectionDetail").hide()
 	battle.get_node("Margin/Layout/Footer/Hint").text = "点击查看 · 拖动布阵"
-	battle._start_button.get_parent().move_child(battle._start_button, -1)
-	battle.get_node("%Status").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	footer.move_child(done_button, -1)
+	battle._status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	shade = ColorRect.new()
 	shade.color = Color(0.01, 0.02, 0.04, 0.65)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -195,6 +273,64 @@ func setup(controller: Control) -> void:
 			cell.equipment_inspected.connect(_show_equipment)
 
 
+func _make_patterns(boards: HBoxContainer) -> void:
+	pattern_panel = PanelContainer.new()
+	pattern_panel.name = "FormationPatterns"
+	pattern_panel.add_theme_stylebox_override("panel",J.gap(2))
+	boards.add_child(pattern_panel)
+	boards.move_child(pattern_panel,0)
+	var list := VBoxContainer.new()
+	list.add_theme_constant_override("separation",4)
+	pattern_panel.add_child(list)
+	var label := Paper.label(list,"切换阵型",21,Paper.JADE)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.custom_minimum_size.y = 39
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	for pattern: String in FormationDefinition.PATTERNS:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(112,39)
+		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		b.tooltip_text = pattern+" · 无属性加成\n切换后全员下阵，装备保留"
+		J.brush(b)
+		b.toggle_mode = true
+		Paper.Motion.button(b)
+		list.add_child(b)
+		b.draw.connect(_draw_pattern.bind(b,pattern))
+		b.pressed.connect(_choose_pattern.bind(pattern))
+		pattern_buttons[pattern] = b
+	Paper.label(list,"切阵全员下阵",13,Paper.MUTED).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+func _draw_pattern(b: Button, pattern: String) -> void:
+	var s := clampf(b.size.x / 124.0,1.0,1.4)
+	var p := Vector2(roundf(10*s),roundf((b.size.y-25*s)/2))
+	if not b.button_pressed: b.draw_dashed_line(Vector2(10,b.size.y-1),Vector2(b.size.x-10,b.size.y-1),Color("94683966"),1,4)
+	var tint := J.GOLD if b.button_pressed else Paper.JADE
+	for slot in range(1,10):
+		var cell := Vector2(2-FormationDefinition.depth_of(slot),FormationDefinition.row_of(slot))
+		var active: bool = slot in FormationDefinition.PATTERNS[pattern]
+		b.draw_rect(Rect2(p+cell*roundf(9*s),Vector2.ONE*roundf(7*s)),tint if active else Color(tint,0.14))
+	b.draw_string(J.font(),Vector2(40*s,p.y+19*s),pattern,HORIZONTAL_ALIGNMENT_CENTER,b.size.x-54*s,roundi(18*s),Paper.IVORY if b.button_pressed else Paper.INK)
+
+
+func _choose_pattern(pattern: String) -> void:
+	var previous: String = battle.formation.display_name
+	if editing: battle.switch_formation(pattern)
+	if previous != battle.formation.display_name:
+		Paper.Motion.cascade(battle.get_node("%AllyGrid"))
+	for key in pattern_buttons: pattern_buttons[key].set_pressed_no_signal(key == battle.formation.display_name)
+
+
+func reset_selection() -> void:
+	pending_character = -1
+	_clear_markers()
+	inspect_popup.hide()
+	equipment_popup.hide()
+	if gear != null: gear.selected = -1
+	search.clear()
+	roster_scroll.scroll_vertical = 0
+
+
 func _style(background: Color, border: Color, _width: int = 1) -> StyleBox:
 	return Paper.outline(border) if background.a == 0.0 else Paper.style("panel_light", 14)
 
@@ -204,6 +340,7 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 	button.text = text
 	button.custom_minimum_size.y = 40
 	parent.add_child(button)
+	Paper.Motion.button(button)
 	button.pressed.connect(action)
 	return button
 
@@ -225,13 +362,22 @@ func _make_inspector() -> void:
 	body.add_theme_constant_override("separation", 12)
 	inspect_popup.add_child(body)
 	inspect_title = Label.new()
-	inspect_title.add_theme_font_size_override("font_size", 24)
+	J.heading(inspect_title,26)
 	body.add_child(inspect_title)
 	inspect_body = RichTextLabel.new()
 	inspect_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	inspect_body.add_theme_font_size_override("normal_font_size", 18)
+	inspect_body.bbcode_enabled = true
 	inspect_body.selection_enabled = true
-	body.add_child(inspect_body)
+	var spread := HBoxContainer.new()
+	spread.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spread.add_theme_constant_override("separation",18)
+	body.add_child(spread)
+	portrait_detail = Paper.portrait(spread,&"guard",150)
+	portrait_detail.custom_minimum_size.x = 160
+	portrait_detail.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	inspect_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spread.add_child(inspect_body)
 	# Standalone promotion tools stay available, but no longer occupy the formation board.
 	battle.get_node("%PromoteA").get_parent().reparent(body)
 	var actions := HBoxContainer.new()
@@ -239,6 +385,7 @@ func _make_inspector() -> void:
 	body.add_child(actions)
 	deploy_button = _button(actions, "选择格位", _begin_placement)
 	deploy_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	J.action(deploy_button,"ember",19)
 	remove_button = _button(actions, "下阵", _remove_selected)
 	close_button = _button(actions, "关闭 · Esc", inspect_popup.hide)
 	inspect_popup.popup_hide.connect(_restore_focus)
@@ -252,10 +399,14 @@ func _make_enemy_popup() -> void:
 	title.text = "敌阵侦察 · 前排 ← → 后排"
 	title.add_theme_font_size_override("font_size", 22)
 	body.add_child(title)
+	var content := HBoxContainer.new()
+	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 18)
+	body.add_child(content)
 	enemy_grid = GridContainer.new()
 	enemy_grid.columns = 3
-	enemy_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_child(enemy_grid)
+	enemy_grid.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	content.add_child(enemy_grid)
 	for source: Button in battle.get_node("%EnemyGrid").get_children():
 		var cell: Button = preload("res://scenes/battle/battle_slot.tscn").instantiate()
 		cell.name = source.name
@@ -264,27 +415,98 @@ func _make_enemy_popup() -> void:
 	enemy_body = RichTextLabel.new()
 	enemy_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	enemy_body.add_theme_font_size_override("normal_font_size", 17)
-	body.add_child(enemy_body)
-	_button(body, "返回布阵 · Esc", enemy_popup.hide)
+	enemy_body.custom_minimum_size = Vector2(340, 340)
+	enemy_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_child(enemy_body)
+	_button(body, "返回预览 · Esc", enemy_popup.hide)
+	enemy_popup.add_child(GUIDE.new())
 	enemy_popup.popup_hide.connect(func() -> void: enemy_button.grab_focus())
 
 
 func _show_popup(popup: PopupPanel, wanted: Vector2i) -> void:
 	var bounds: Vector2 = battle.get_viewport_rect().size
 	popup.popup_centered(Vector2i(mini(wanted.x, int(bounds.x) - 48), mini(wanted.y, int(bounds.y) - 48)))
+	Paper.Motion.enter(popup.get_child(0), Vector2(0, 12))
 
+
+var gear
+var gear_rail: PanelContainer
+var reserve: VBoxContainer
+var _last_view := ""
+var _shown_slots := {}
+
+func enable_loadout(flow: RunFlowState, changed: Callable) -> void:
+	var header: HBoxContainer = battle.get_node("Margin/Layout/Header")
+	shop_button = _button(header, "商店", func(): shop_requested.emit())
+	shop_button.name = "PreparationShop"
+	header.move_child(shop_button, 0)
+	J.action(shop_button, "jade", 19)
+	gear = preload("res://scripts/ui/gear_controls.gd").new()
+	battle.add_child(gear)
+	gear.reset(flow)
+	gear.moved.connect(changed)
+	gear.hint.connect(func(message): battle._status.text = message)
+	var boards: HBoxContainer = battle.get_node("Margin/Layout/Boards")
+	gear_rail = PanelContainer.new()
+	var strap := J.skin("strap",9)
+	strap.content_margin_top = 55
+	strap.content_margin_bottom = 32
+	gear_rail.add_theme_stylebox_override("panel",strap)
+	boards.add_child(gear_rail)
+	boards.move_child(gear_rail,0)
+	var body := VBoxContainer.new()
+	gear_rail.add_child(body)
+	Paper.label(body,"装备",15,Paper.IVORY).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size.x = 54
+	scroll.follow_focus = true
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(scroll)
+	reserve = VBoxContainer.new()
+	scroll.add_child(reserve)
+	reserve.add_theme_constant_override("separation",8)
+	refresh()
 
 func refresh() -> void:
 	var preparing: bool = battle.mode == &"formation"
 	if not preparing: editing = false
 	var editable: bool = preparing and editing
+	if gear != null:
+		shop_button.visible = preparing and not editing
+		shop_button.text = "商店  ·  %d 金币" % gear.flow.shop.gold
+		gear_rail.visible = preparing
+		if preparing:
+			gear.reset(gear.flow)
+			for child in reserve.get_children():
+				reserve.remove_child(child)
+				child.queue_free()
+			gear.bag(reserve,42,7)
+	pattern_panel.visible = editable
+	if editable:
+		for pattern in pattern_buttons: pattern_buttons[pattern].set_pressed_no_signal(pattern == battle.formation.display_name)
 	roster_panel.visible = editable
 	for side in ["Ally", "Enemy"]:
 		battle.get_node("Margin/Layout/Boards/" + side + "/Content/Heading").custom_minimum_size.y = 40 if preparing and not editing else 26
-	battle.get_node("Margin/Layout/Boards/Ally").size_flags_stretch_ratio = 2.3 if editable else 1.0
+	var boards: HBoxContainer = battle.get_node("Margin/Layout/Boards")
+	boards.add_theme_constant_override("separation",8 if editable else 20)
+	boards.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if preparing else Control.SIZE_FILL
+	boards.size_flags_vertical = (Control.SIZE_EXPAND | Control.SIZE_SHRINK_CENTER) if preparing else Control.SIZE_EXPAND_FILL
+	for side in ["Ally", "Enemy"]:
+		var panel: PanelContainer = boards.get_node(side)
+		if not preparing: panel.custom_minimum_size = Vector2.ZERO
+	summary.visible = preparing and not editing
+	if summary.visible:
+		var sim: BattleSimulation = battle.simulation
+		initiative.text = "等待上阵" if battle.placements.is_empty() else "我方先手" if sim.first_team == &"ally" else "敌方先手"
+		speeds.text = "上阵后计算先手速度" if battle.placements.is_empty() else "我方  %d    ·    速度    ·    %d  敌方" % [sim.team_speeds.get(&"ally", 0), sim.team_speeds.get(&"enemy", 0)]
+		effects.text = "本场无额外强化"
+		camp.visible = battle.encounter == null or battle.encounter.battle_buffs.is_empty()
+		if battle.encounter != null and not battle.encounter.battle_buffs.is_empty():
+			effects.text = EncounterBuffCatalog.describe(battle.encounter.battle_buffs).replace("；下方属性已计入", "")
+		effects.scroll_to_line(0)
 	enemy_button.visible = preparing and not editing
 	enemy_button.text = "敌阵详情"
-	board_hint.hide()
 	battle._return_button.visible = battle.mode == &"result"
 	battle._start_button.visible = preparing and not editing
 	edit_button.visible = preparing and not editing
@@ -293,14 +515,19 @@ func refresh() -> void:
 	battle.get_node("Margin/Layout/Footer/Hint").text = ""
 	battle.get_node("Margin/Layout/Boards/Enemy").visible = not editable
 	battle.get_node("%BattleLog").visible = not preparing
-	battle.get_node("%SpeedLabel").visible = not editable
-	battle.get_node("Margin/Layout/Header/Title").text = "调整布阵" if editable else "出战准备" if preparing else "战斗"
+	battle.get_node("%SpeedLabel").visible = not preparing
+	banner.text = "调整布阵" if editable else "出战准备" if preparing else "战斗"
+	banner.visible = preparing
 	if preparing:
-		battle._phase_label.text = "出战准备" if editable else (battle.encounter.display_name if battle.encounter != null else "格挡阵 · 双方预览")
+		battle._phase_label.text = "" if editable else (battle.encounter.display_name if battle.encounter != null else battle.formation.display_name+" · 双方预览")
 		if battle.encounter != null and not battle.encounter.battle_buffs.is_empty() and not editable:
 			battle._phase_label.text += " · " + EncounterBuffCatalog.names(battle.encounter.battle_buffs)
+	_fit_pages()
 	var title: Label = battle.get_node("Margin/Layout/Boards/Ally/Content/Heading/Title")
-	title.text = "已上阵 %d / 5" % battle.placements.size() if editable else "我方阵容 · %d / 5" % battle.placements.size()
+	var enemy_count: int = battle.encounter.enemy_slots.size() if battle.encounter != null else battle.enemy_placements.size()
+	battle.get_node("Margin/Layout/Boards/Enemy/Content/Heading/Title").text = "敌方阵容 · %d 人" % enemy_count
+	title.text = "%s · %d / 5" % [battle.formation.display_name,battle.placements.size()]
+	if battle._buff_button != null: battle._buff_button.visible = preparing and not editable
 	if not editable:
 		pending_character = -1
 		if not preparing: inspect_popup.hide()
@@ -310,14 +537,31 @@ func refresh() -> void:
 	for team in battle._cells:
 		for slot: int in battle._cells[team]:
 			var cell: Button = battle._cells[team][slot]
-			cell.set_preparing(preparing)
+			cell.set_preparing(preparing, editable and team == &"ally")
+			var frame_grade := -1
+			if team == &"ally" and battle.flow_mode and battle.placements.has(slot):
+				var owner: int = battle.placements[slot]
+				frame_grade = int(battle.promotions.get(owner, {}).get("grade", 0))
+				cell.tooltip_text += "\n%s 级" % RecruitmentShop.GRADES[frame_grade]
+			Paper.Quality.apply(cell, frame_grade, Paper.Quality.Kind.FIELD)
 			var records: Array = [{}, {}, {}]
 			if team == &"ally" and battle.flow_mode and battle.placements.has(slot):
 				for record: Dictionary in battle._room_context.equipment_snapshot.values():
 					if int(record.owner) == int(battle.placements[slot]) and int(record.slot) >= 0 and int(record.slot) < 3:
 						records[int(record.slot)] = record
 			cell.set_equipment(records, battle._equipment_definitions)
-	count_label.text = "角色"
+			if preparing and team == &"enemy": cell.show_opponent()
+			if gear != null and team == &"ally":
+				for i in 3:
+					var item: Button = cell._items[i]
+					if preparing and battle.placements.has(slot):
+						var index: int = battle.placements[slot]
+						item.disabled = false
+						gear.connect_slot(item,gear.at(index,i),index,i)
+					else:
+						item.set_drag_forwarding(Callable(),Callable(),Callable())
+						item.set_meta("gear_uid",-1)
+	count_label.text = "备战席"
 
 	for index: int in range(battle._roster_buttons.size()):
 		var card: Button = battle._roster_buttons[index]
@@ -330,8 +574,30 @@ func refresh() -> void:
 			battle._apply_promotion(recruit, index)
 			display_name = recruit.display_name
 		card.present(definition, display_name, grade, slot)
-		card.tooltip_text = "%s · %s\n点击查看当前属性与完整技能；拖动上阵或换位" % [display_name, definition.display_name]
+		if battle.flow_mode and editable and index in battle.available_roster:
+			card.show_equipment(index,gear,battle._room_context.equipment_snapshot,battle._equipment_definitions)
+		var context := "%s  ·  %s" % [grade + " 级" if battle.flow_mode else grade, "%d 号位" % slot if slot > 0 else "备战席"]
+		GUIDE.bind_to(card, _roster_info.bind(index,context))
 	_filter_roster()
+	var view := "edit" if editable else "preview" if preparing else ""
+	if view != _last_view and preparing:
+		Paper.Motion.enter(boards.get_node("Ally"), Vector2(-18, 0))
+		if editable:
+			Paper.Motion.enter(pattern_panel, Vector2(-28, 0))
+			Paper.Motion.enter(roster_panel, Vector2(28, 0), 0.04)
+		else:
+			Paper.Motion.enter(boards.get_node("Enemy"), Vector2(18, 0))
+			Paper.Motion.enter(summary, Vector2(0, 18), 0.06)
+	elif editable:
+		for slot in battle._cells[&"ally"]:
+			var old: int = _shown_slots.get(slot, -1)
+			var placed: int = battle.placements.get(slot, -1)
+			if old == placed: continue
+			if placed >= 0: Paper.Motion.accent(battle._cells[&"ally"][slot], 1.075)
+			if old >= 0 and old not in battle.placements.values():
+				Paper.Motion.accent(battle._roster_buttons[old])
+	_last_view = view
+	_shown_slots = battle.placements.duplicate()
 	if inspect_popup.visible: _update_inspector()
 
 
@@ -345,7 +611,19 @@ func _filter_roster() -> void:
 		battle._roster_buttons[index].visible = owned and matches and (not only_bench or _slot_of(index) < 0)
 		if owned and matches and (not only_bench or _slot_of(index) < 0): visible_count += 1
 	empty_label.visible = visible_count == 0
+	var grid: GridContainer = battle.get_node("%Roster")
+	grid.columns = 6 if visible_count > 15 else 5
+	grid.add_theme_constant_override("h_separation",4 if grid.columns == 6 else 8)
+	var wash := StyleBoxFlat.new()
+	wash.bg_color = Color("ffedccca") if visible_count > 5 else Color.TRANSPARENT
+	wash.set_corner_radius_all(9)
+	roster_scroll.add_theme_stylebox_override("panel",wash)
+	_fit_cards()
 
+
+func _roster_info(index: int, context: String) -> Dictionary:
+	var unit: RunUnit = battle.preview_recruit(index)
+	return GUIDE.unit_data(unit,context,unit.definition_id)
 
 func _slot_of(index: int) -> int:
 	for slot: int in battle.placements:
@@ -360,12 +638,13 @@ func inspect_character(index: int) -> void:
 	focus_return = battle.get_viewport().gui_get_focus_owner()
 	_update_inspector()
 	inspect_body.scroll_to_line(0)
-	_show_popup(inspect_popup, Vector2i(650, 570))
+	_show_popup(inspect_popup, Vector2i(824, 570))
 	close_button.grab_focus()
 
 
 func _update_inspector() -> void:
 	var recruit: RunUnit = battle.selected_recruit()
+	portrait_detail.texture = Paper.bust(recruit.definition_id)
 	var stats := recruit.get_stats()
 	var index: int = battle.selected_character
 	var slot := _slot_of(index)
@@ -373,7 +652,7 @@ func _update_inspector() -> void:
 	inspect_body.text = "%s\n%s\n\n生命 %d　速度 %d\n物攻 %d　魔攻 %d\n物防 %d　魔防 %d\n暴击 %.0f%%　抗暴 %.0f%%\n破击 %.0f%%　格挡 %.0f%%\n命中 %.0f%%　闪避 %.0f%%\n\n当前技能与效果\n%s" % [
 		battle.roster.characters[index].profession_name(), "基础" if recruit.promotion_tier == 0 else "%s 路线 · 晋升 %d 阶" % [recruit.promotion_route, recruit.promotion_tier],
 		stats.max_hp, stats.speed, stats.physical_attack, stats.magic_attack, stats.physical_defense, stats.magic_defense,
-		stats.critical_rate * 100, stats.anti_critical_rate * 100, stats.break_rate * 100, stats.block_rate * 100, stats.hit_rate * 100, stats.evasion_rate * 100, recruit.describe_build()]
+		stats.critical_rate * 100, stats.anti_critical_rate * 100, stats.break_rate * 100, stats.block_rate * 100, stats.hit_rate * 100, stats.evasion_rate * 100, GUIDE.SHEET.full(recruit)]
 	if battle.flow_mode:
 		inspect_body.text = "%s 级 · " % RecruitmentShop.GRADES[int(battle.promotions.get(index, {}).get("grade", 0))] + inspect_body.text
 		var equipment: PackedStringArray = []
@@ -431,14 +710,18 @@ func show_enemy() -> void:
 	enemy_body.text = "敌方技能\n"
 	if battle.encounter != null:
 		enemy_body.text = battle.encounter.display_name + "\n" + battle.encounter.description + "\n\n"
-		if not battle.encounter.battle_buffs.is_empty(): enemy_body.text += "本场 BUFF\n" + EncounterBuffCatalog.describe(battle.encounter.battle_buffs) + "\n\n"
+		if not battle.encounter.battle_buffs.is_empty(): enemy_body.text += "本场强化\n" + EncounterBuffCatalog.describe(battle.encounter.battle_buffs) + "\n\n"
 	for cell: Button in enemy_grid.get_children():
 		var slot := int(String(cell.name).trim_prefix("Slot"))
 		var fighter: BattleUnit = battle.simulation.get_unit(&"enemy", slot)
 		if fighter == null and party.has(slot): fighter = BattleUnit.create_from_run(party[slot], StringName("enemy:%d" % slot), &"enemy", StringName(str(slot)), -1, battle.rules.initial_morale)
-		cell.present(slot, battle.formation.action_order(slot), fighter, false, false, false)
+		cell.present(slot, battle.formation.action_order(slot,&"enemy"), fighter, false, false, false)
 		cell.set_preparing(true)
-		if party.has(slot): enemy_body.text += "%d 号位 · %s\n\n" % [slot, party[slot].describe_build()]
+		cell.show_opponent()
+		Paper.Quality.apply(cell,-1,Paper.Quality.Kind.FIELD)
+		if party.has(slot):
+			GUIDE.bind_to(cell, GUIDE.unit_data.bind(party[slot], "敌方  ·  %d 号位" % slot, Paper.battle_role(fighter)))
+	enemy_body.text += "悬停敌人查看技能，右键固定详情。"
 	enemy_body.scroll_to_line(0)
 	_show_popup(enemy_popup, Vector2i(760, 610))
 	enemy_popup.get_child(0).get_child(-1).grab_focus()
@@ -461,13 +744,11 @@ func _drag(index: int, source: Control) -> Variant:
 	drag_source.self_modulate.a = 0.45
 	var ghost := PanelContainer.new()
 	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ghost.add_theme_stylebox_override("panel", _style(Color("183c48"), ACCENT, 2))
-	var label := Label.new()
-	label.text = battle.roster.characters[index].display_name + "\n松开以放置 · Esc 取消"
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ghost.add_child(label)
+	ghost.add_theme_stylebox_override("panel", J.gap())
+	Paper.portrait(ghost, battle.roster.characters[index].definition_id, 94).custom_minimum_size.x = 94
+	bench.visible = _slot_of(index) > 0
 	source.set_drag_preview(ghost)
-	bench_label.text = "松开下阵 · 保留角色与装备" if _slot_of(index) > 0 else "拖到左侧亮起的格位上阵"
+	bench_label.text = "松开下阵\n保留角色与装备"
 	set_process(true)
 	return {"kind": &"formation_character", "owner": battle.get_instance_id(), "index": index}
 
@@ -487,9 +768,6 @@ func _slot_drop(position: Vector2, data: Variant, slot: int) -> void:
 	if battle.place_character(int(data.index), slot):
 		drag_committed = true
 		battle._status.text = "站位未变" if old_slot == slot else "已交换站位" if old_slot > 0 and occupied else "已替换 · 原角色返回候补" if occupied else "已上阵到 %d 号位" % slot
-		var target: Control = battle._cells[&"ally"][slot]
-		target.self_modulate = Color("b0ffeb")
-		create_tween().tween_property(target, "self_modulate", Color.WHITE, 0.22)
 
 
 func _can_bench_drop(_position: Vector2, data: Variant) -> bool:
@@ -528,7 +806,7 @@ func _notification(what: int) -> void:
 		if is_instance_valid(drag_source): drag_source.self_modulate = Color.WHITE
 		drag_source = null
 		_clear_markers()
-		bench_label.text = "拖回此处下阵 · 保留角色与装备"
+		bench.hide()
 		if not drag_committed: battle._status.text = "已取消拖动 · 阵容未改变"
 
 
@@ -558,7 +836,7 @@ func _input(event: InputEvent) -> void:
 func open_editor() -> void:
 	if battle.mode != &"formation": return
 	editing = true
-	battle._status.text = "拖动角色调整站位 · 点击头像查看详情 · 封闭位置不可放置"
+	battle._status.text = "拖动头像上阵或换位　·　悬停查看技能　·　数字为出手顺序"
 	battle._refresh()
 	done_button.grab_focus()
 
@@ -601,3 +879,92 @@ func _show_equipment(title: String, description: String) -> void:
 	equipment_body.scroll_to_line(0)
 	_show_popup(equipment_popup, Vector2i(520, 360))
 	equipment_popup.get_child(0).get_child(-1).grab_focus()
+
+func _fit_pages() -> void:
+	if not is_instance_valid(roster_panel): return
+	var editable: bool = editing and battle.mode == &"formation"
+	var boards: HBoxContainer = battle.get_node("Margin/Layout/Boards")
+	var margin: MarginContainer = battle.get_node("Margin")
+	var header: HBoxContainer = battle.get_node("Margin/Layout/Header")
+	var dims: Vector2 = battle.size
+	var scale := clampf(minf(dims.x/1280.0,dims.y/720.0),1,1.55)
+	background.texture = J.image("journal" if editable else "canvas")
+	margin.add_theme_constant_override("margin_top",roundi(4*scale) if editable else 23)
+	banner.offset_left = -173*scale
+	banner.offset_right = 173*scale
+	banner.offset_bottom = 72*scale
+	banner.add_theme_font_size_override("font_size",roundi(33*scale))
+	done_button.custom_minimum_size = Vector2(199,50)*scale
+	done_button.add_theme_font_size_override("font_size",roundi(23*scale))
+	back_button.add_theme_font_size_override("font_size",roundi(18*scale))
+	battle._status.add_theme_font_size_override("font_size",roundi(16*scale))
+	count_label.add_theme_font_size_override("font_size",roundi(27*scale))
+	if gear_rail != null:
+		gear_rail.custom_minimum_size.x = roundi(72*scale)
+		for b: Button in reserve.get_children():
+			b.custom_minimum_size = Vector2.ONE*roundi(42*scale)
+			b.add_theme_constant_override("icon_max_width",roundi(36*scale))
+	_fit_cards()
+	margin.add_theme_constant_override("margin_left",(9 if gear_rail != null else 47) if editable else 26)
+	margin.add_theme_constant_override("margin_right",roundi(dims.x*0.037) if editable else 26)
+	margin.add_theme_constant_override("margin_bottom",10 if editable else 20)
+	header.custom_minimum_size.y = roundi(46*scale) if editable else 46
+	battle._phase_label.clip_text = true
+	battle._phase_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	battle._phase_label.custom_minimum_size.x = maxf(0,dims.x*0.35-48) if not editable else 0.0
+	battle._phase_label.tooltip_text = battle._phase_label.text
+	var height := clampf(dims.y*0.746,488,810)
+	var span := dims.x*0.445
+	boards.size_flags_horizontal = Control.SIZE_FILL if editable else Control.SIZE_SHRINK_CENTER
+	pattern_panel.custom_minimum_size.x = roundi(128*scale)
+	roster_panel.custom_minimum_size = Vector2(roundi(span+18),height)
+	roster_panel.size_flags_horizontal = Control.SIZE_FILL
+	var right := J.gap(8)
+	right.content_margin_left = 32*scale
+	roster_panel.add_theme_stylebox_override("panel",right)
+	var ally: PanelContainer = boards.get_node("Ally")
+	var enemy: PanelContainer = boards.get_node("Enemy")
+	ally.custom_minimum_size = Vector2(391,height) if editable else Vector2(355*scale,484*scale)
+	enemy.custom_minimum_size = Vector2(355*scale,484*scale)
+	ally.add_theme_stylebox_override("panel",J.gap(6) if editable else Paper.style("panel_light",16))
+	for side in [ally,enemy]:
+		var heading: HBoxContainer = side.get_node("Content/Heading")
+		heading.custom_minimum_size.y = roundi(43*scale)
+		J.heading(heading.get_node("Title"),roundi((22 if editable else 19)*scale))
+		J.heading(heading.get_node("Direction"),16,Paper.MUTED)
+		if not heading.has_node("Flag"):
+			var flag := TextureRect.new()
+			flag.name = "Flag"
+			flag.texture = J.image("flag")
+			flag.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			flag.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			flag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			flag.custom_minimum_size.x = 30
+			heading.add_child(flag)
+			heading.move_child(flag,0)
+		heading.get_node("Flag").visible = editable
+		var title: Label = heading.get_node("Title")
+		title.clip_text = true
+		heading.add_theme_constant_override("separation",6)
+		if not heading.has_meta("lined"):
+			heading.set_meta("lined",true)
+			heading.draw.connect(func():
+				heading.draw_texture_rect(J.image("rule"),Rect2(0,heading.size.y-2,heading.size.x,2),false))
+			heading.resized.connect(heading.queue_redraw)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func _fit_cards() -> void:
+	if roster_scroll == null: return
+	var scale := clampf(minf(battle.size.x/1280.0,battle.size.y/720.0),1.0,1.5)
+	var grid: GridContainer = battle.get_node("%Roster")
+	var count := 0
+	for card in battle._roster_buttons:
+		if card.visible: count += 1
+	var tall := (133 if count > 10 else 144) if battle.flow_mode else 101
+	for card in battle._roster_buttons:
+		card.custom_minimum_size.y = roundi(tall*scale)
+		card.title.add_theme_font_size_override("font_size",roundi((13 if grid.columns == 6 else 16)*scale))
+		for item in card.rack.get_children():
+			item.custom_minimum_size = Vector2.ONE*roundi(22*scale)
+			item.add_theme_constant_override("icon_max_width",roundi(19*scale))

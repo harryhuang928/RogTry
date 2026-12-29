@@ -85,17 +85,34 @@ func fixture(event: NeutralEventDefinition, option: StringName = &"") -> bool:
 	check(ui.event_view.visible and not ui._map_layout.visible, "Choice screen covers the map")
 	check(ui.flow.current_event().id == event.id, "Fixture resolves the requested event")
 	var before: Array[Dictionary] = ui.flow.event_choices()
+	for offer: Dictionary in before:
+		if offer.id != &"leave": continue
+		var leave: Button = ui.event_view.find_child("ChooseEvent_leave", true, false)
+		check(leave != null and leave.is_visible_in_tree() and leave.get_parent() == ui.event_view._footer
+			and root.get_visible_rect().encloses(leave.get_global_rect()), "Leaving stays in the visible footer for " + String(event.id))
+	if event.choice_kind in [&"field_reforge", &"last_forge", &"relic_exchange", &"relic_repurposing", &"frontline_loadout", &"final_logistics"]:
+		var scroll: ScrollContainer = ui.event_view._scroll
+		for child: Control in ui.event_view._items.get_children():
+			check(scroll.get_global_rect().grow(1).encloses(child.get_global_rect()), "Compare offers without scrolling in " + String(event.id))
 	ui.continue_room()
 	check(ui.flow.phase == &"in_room" and ui.flow.event_result_text.is_empty(), "Continue cannot bypass a selection")
-	ui._open_equipment()
+	check(not ui.has_node("Equipment"), "Event does not instantiate secondary inventory")
+	ui.event_view._relics.get_child(0).pressed.emit()
 	await process_frame
-	check(ui.equipment_view.visible, "Equipment can be inspected during event")
-	ui.equipment_view.hide()
-	ui._open_relics()
-	await process_frame
-	check(ui.relic_view.visible, "Relics can be inspected during event")
-	ui.relic_view.dismiss()
-	check(ui.flow.event_choices() == before, "Inspecting inventories preserves the offers")
+	check(ui.get_node("FieldGuide").pinned and not ui.relic_view.visible, "Read a relic in place during event")
+	ui.get_node("FieldGuide").dismiss()
+	check(ui.flow.event_choices() == before, "Reading relics preserves the offers")
+	if event.choice_kind == &"stranded_recruit" and before[0].has("recruit_id"):
+		await process_frame
+		var portrait: Control = ui.event_view.find_child("ProfessionPortrait",true,false)
+		var motion := InputEventMouseMotion.new()
+		motion.position = portrait.get_global_rect().get_center()
+		motion.global_position = motion.position
+		root.push_input(motion,true)
+		await create_timer(0.35).timeout
+		var guide = ui.get_node("FieldGuide")
+		check(guide.card.visible and "普攻" in guide.body.get_parsed_text(), "Inspect fixed event recruit")
+		check(ui.flow.event_choices() == before, "Hover cannot change an offer")
 	await capture(ui, String(event.id) + "-" + String(option))
 	var chosen: Button
 	for offer: Dictionary in before:
@@ -126,6 +143,6 @@ func fixture(event: NeutralEventDefinition, option: StringName = &"") -> bool:
 
 func capture(ui: Control, label: String) -> void:
 	if not visual: return
-	await process_frame
+	await create_timer(0.45).timeout
 	await RenderingServer.frame_post_draw
 	check(ui.get_viewport().get_texture().get_image().save_png(OUT + label + ".png") == OK, "Save " + label)

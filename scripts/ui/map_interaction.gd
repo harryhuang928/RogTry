@@ -2,13 +2,13 @@ extends Node
 const PAPER := preload("res://scripts/ui/paper_ui.gd")
 ## Map chrome and reversible overlays. RunFlowState still owns route commitment.
 var adventure
-var detail_popup: PopupPanel
+var formation_popup: PopupPanel
+var preview := preload("res://scripts/ui/encounter_threat_view.gd").new()
 var room_popup: PopupPanel
 var menu_popup: PopupPanel
 var preview_title: Label
 var preview_text: Label
-var detail_enter: Button
-var detail_button: Button
+var shop_button: Button
 var current_button: Button
 var recenter_button: Button
 var menu_button: Button
@@ -19,21 +19,36 @@ var _toast_revision := 0
 var shade: ColorRect
 var _focus_return: Control
 
+var vignette: TextureRect
+
 func setup(controller: Control) -> void:
 	adventure = controller
 	name = "MapInteraction"
 	var header: HBoxContainer = adventure.get_node("MapLayout/Layout/Header")
 	header.add_theme_constant_override("separation", 14)
-	header.get_node("Title").text = "ROG TRY  /  旅途"
-	header.get_node("Title").add_theme_font_size_override("font_size", 23)
-	adventure._equipment_button.reparent(header)
+	header.get_node("Title").text = "旅途地图"
+	header.get_node("Title").custom_minimum_size = Vector2(238,54)
+	header.get_node("Title").size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	adventure.get_node("%PhaseLabel").size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	adventure.get_node("%PhaseLabel").horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	PAPER.Journal.title(header.get_node("Title"),24)
+	var chapter: Label = adventure.get_node("%ChapterLabel")
+	chapter.reparent(header)
+	header.move_child(chapter, 1)
+	chapter.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	PAPER.Journal.heading(adventure.get_node("%ChapterLabel"),21)
+	PAPER.Journal.heading(adventure.get_node("%ProgressLabel"),17,PAPER.MUTED)
 	menu_button = _button(header, "旅途菜单", show_menu)
 	var toolbar: HBoxContainer = adventure.get_node("MapLayout/Layout/Toolbar")
 	var map_header: HBoxContainer = adventure.get_node("%ProgressLabel").get_parent()
 	adventure.get_node("%ProgressLabel").reparent(toolbar)
-	adventure.get_node("%ProgressLabel").size_flags_horizontal = Control.SIZE_SHRINK_END
+	adventure.get_node("%ProgressLabel").size_flags_horizontal = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
+	var overview: CheckButton = adventure.get_node("%OverviewButton")
+	for key in ["checked","unchecked","checked_disabled","unchecked_disabled"]:
+		overview.add_theme_icon_override(key,PAPER.Journal.image("switch_on" if key.begins_with("checked") else "switch_off"))
 	var map_title := Label.new()
-	map_title.text = "前路   /   金色路径通向下一站"
+	map_title.text = "沿金色路径，选择下一站"
+	PAPER.Journal.heading(map_title,19)
 	map_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	map_title.add_theme_color_override("font_color", PAPER.JADE)
 	map_header.add_child(map_title)
@@ -48,15 +63,17 @@ func setup(controller: Control) -> void:
 	adventure._map_scroll.follow_focus = true
 	adventure._map_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var content: VBoxContainer = adventure._map_scroll.get_parent()
-	content.get_node("RouteHint").text = "向右前进 · 拖动地图 / 滚轮浏览 · 点击金色节点前往 · 右键查看详情"
+	content.get_node("RouteHint").text = "拖动或滚轮浏览　·　点击金色节点前往　·　右键或长按可达节点预览"
+	content.get_node("RouteHint").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.get_node("Legend").hide()
 	var legend := HBoxContainer.new()
-	legend.add_theme_constant_override("separation", 12)
+	legend.add_theme_constant_override("separation", 11)
+	legend.alignment = BoxContainer.ALIGNMENT_CENTER
 	content.add_child(legend)
 	for kind: StringName in [&"monster", &"elite", &"unknown", &"treasure", &"boss"]:
 		var icon := preload("res://scripts/ui/map_node_button.gd").new()
 		icon.kind = kind
-		icon.custom_minimum_size = Vector2(48, 48)
+		icon.custom_minimum_size = Vector2(35, 35)
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		icon.focus_mode = Control.FOCUS_NONE
 		legend.add_child(icon)
@@ -69,51 +86,76 @@ func setup(controller: Control) -> void:
 	strip.name = "NodePreviewStrip"
 	strip.add_theme_constant_override("separation", 18)
 	adventure.get_node("MapLayout/Layout").add_child(strip)
+	var strip_panel := PanelContainer.new()
+	strip_panel.add_theme_stylebox_override("panel",PAPER.Journal.skin("ink",14))
+	strip_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	strip.add_child(strip_panel)
 	var info := VBoxContainer.new()
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	strip.add_child(info)
+	strip_panel.add_child(info)
 	preview_title = Label.new()
-	preview_title.add_theme_font_size_override("font_size", 18)
+	PAPER.Journal.heading(preview_title,18,PAPER.Journal.GOLD)
 	info.add_child(preview_title)
 	preview_text = Label.new()
 	preview_text.add_theme_font_size_override("font_size", 14)
-	preview_text.add_theme_color_override("font_color", PAPER.MUTED)
+	preview_text.add_theme_color_override("font_color", PAPER.IVORY)
 	preview_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(preview_text)
-	detail_button = _button(strip, "关卡详情", show_details)
+	shop_button = _button(strip, "商店", adventure.open_shop)
+	shop_button.name = "MapShop"
+	shop_button.custom_minimum_size = Vector2(140, 46)
+	PAPER.Journal.action(shop_button, "jade", 19)
 	adventure._enter.reparent(strip)
 	adventure._enter.custom_minimum_size = Vector2(190, 46)
+	for b in [adventure._enter, adventure._continue]:
+		PAPER.Journal.action(b,"ember",19)
+		PAPER.Motion.button(b)
 	shade = ColorRect.new()
 	shade.color = Color(0.01, 0.02, 0.04, 0.68)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	adventure.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.hide()
-	detail_popup = _popup("MapNodeDetails")
-	var sidebar: VBoxContainer = adventure.get_node("MapLayout/Layout/Body/Sidebar")
-	sidebar.custom_minimum_size.x = 0
-	sidebar.reparent(detail_popup)
-	adventure.get_node("%DetailText").add_theme_font_size_override("normal_font_size", 18)
-	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override("separation", 12)
-	sidebar.add_child(actions)
-	detail_enter = _button(actions, "前往此处", _enter_from_details)
-	detail_enter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_button(actions, "返回地图 · Esc", detail_popup.hide)
+	formation_popup = _popup("RouteFormation")
+	formation_popup.add_theme_stylebox_override("panel", PAPER.Journal.skin("folio", 24))
+	formation_popup.add_child(preview)
+	preview.setup(formation_popup.hide)
 	room_popup = _popup("MapRoomResult")
 	var room_body := VBoxContainer.new()
 	room_popup.add_child(room_body)
-	adventure._room_panel.reparent(room_body)
+	room_body.add_theme_constant_override("separation", 12)
+	var spread := HBoxContainer.new()
+	spread.add_theme_constant_override("separation",22)
+	spread.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	room_body.add_child(spread)
+	vignette = PAPER.Journal.miniature(spread,1,224)
+	adventure._room_panel.reparent(spread)
+	adventure._room_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	adventure._room_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	adventure._room_text.add_theme_font_size_override("normal_font_size", 18)
-	_button(room_body, "查看路线 · Esc", room_popup.hide)
+	PAPER.Journal.heading(adventure._room_title,25)
+	# Before the first popup layout a wrapped heading can measure one glyph per line.
+	adventure._room_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	adventure._room_title.clip_text = true
+	adventure._room_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var actions_row := HBoxContainer.new()
+	actions_row.add_theme_constant_override("separation", 14)
+	room_body.add_child(actions_row)
+	var route := _button(actions_row, "查看路线 · Esc", room_popup.hide)
+	PAPER.Journal.action(route,"ticket",18)
+	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		route.add_theme_color_override(key, PAPER.JADE)
+	adventure._continue.reparent(actions_row)
+	adventure._continue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	menu_popup = _popup("JourneyMenu")
 	var menu := VBoxContainer.new()
 	menu.add_theme_constant_override("separation", 14)
 	menu_popup.add_child(menu)
 	var menu_title := Label.new()
 	menu_title.text = "旅途菜单"
-	menu_title.add_theme_font_size_override("font_size", 24)
+	menu_title.custom_minimum_size = Vector2(280,56)
+	menu_title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	PAPER.Journal.title(menu_title,25)
 	menu.add_child(menu_title)
 	for node_name in ["SeedLabel", "SeedInput", "RepeatSeedButton", "NewRunButton", "DebugButton"]:
 		toolbar.get_node(node_name).reparent(menu)
@@ -135,7 +177,7 @@ func setup(controller: Control) -> void:
 	toast.offset_bottom = 153
 	toast.hide()
 	adventure._map_layout.visibility_changed.connect(_update_input)
-	for overlay: Control in [adventure.shop_view, adventure.equipment_view, adventure.relic_view, adventure.threat_view, adventure.event_view]:
+	for overlay: Control in [adventure.shop_view, adventure.relic_view, adventure.event_view]:
 		overlay.visibility_changed.connect(_update_input)
 
 func _style() -> StyleBoxTexture:
@@ -158,28 +200,27 @@ func _button(parent: Node, title: String, action: Callable) -> Button:
 	button.text = title
 	button.custom_minimum_size = Vector2(110, 40)
 	parent.add_child(button)
+	PAPER.Motion.button(button)
 	button.pressed.connect(action)
 	return button
 
 func _show(popup: PopupPanel, wanted: Vector2i) -> void:
 	_focus_return = adventure.get_viewport().gui_get_focus_owner()
+	if popup == formation_popup:
+		_focus_return = adventure._map_view._buttons.get(adventure.selected_id)
 	var bounds: Vector2 = adventure.get_viewport_rect().size
 	popup.popup_centered(Vector2i(mini(wanted.x, int(bounds.x) - 48), mini(wanted.y, int(bounds.y) - 48)))
+	PAPER.Motion.enter(popup.get_child(0), Vector2(0, 12))
 
-func show_details() -> void:
-	if adventure.flow.inspect_node(adventure.selected_id) == null: return
-	adventure._show_detail()
-	adventure.get_node("%DetailText").show()
-	adventure.get_node("%DetailText").scroll_to_line(0)
-	detail_enter.disabled = adventure._enter.disabled
-	_show(detail_popup, Vector2i(740, 570))
-	detail_popup.get_child(0).get_child(-1).get_child(-1).grab_focus()
+func show_formation(id: StringName) -> void:
+	if not adventure._map_view.is_processing_input() or id not in adventure.flow.get_available_nodes(): return
+	var node: RunMapNode = adventure.flow.inspect_node(id)
+	if node == null: return
+	toast.hide()
+	adventure.select_node(id)
+	_show(formation_popup, preview.present(node))
+	preview.close_button.grab_focus()
 
-func _enter_from_details() -> void:
-	var target: StringName = adventure.selected_id
-	detail_popup.hide()
-	adventure.select_node(target)
-	adventure.confirm_enter()
 
 func show_menu() -> void:
 	_show(menu_popup, Vector2i(500, 470))
@@ -187,12 +228,19 @@ func show_menu() -> void:
 
 func show_room() -> void:
 	if not adventure._room_panel.visible: return
-	_show(room_popup, Vector2i(680, 460))
+	var short_room: bool = adventure.flow.phase == &"in_room"
+	adventure._room_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	adventure._room_text.custom_minimum_size.y = 114 if short_room else 150
+	adventure._room_title.tooltip_text = adventure._room_title.text
+	var picture := 1 if adventure.flow.room_gold_reward() > 0 else 0
+	if not short_room: picture = 4 if adventure.flow.phase in [&"between_acts",&"won"] else 5
+	vignette.texture = PAPER.Journal.scene(picture)
+	_show(room_popup, Vector2i(790, 306) if short_room else Vector2i(940, 496))
 	if adventure._continue.visible: adventure._continue.grab_focus()
-	else: room_popup.get_child(0).get_child(-1).grab_focus()
+	else: room_popup.get_child(0).get_child(-1).get_child(0).grab_focus()
 
 func close_all() -> void:
-	for popup in [detail_popup, room_popup, menu_popup]:
+	for popup in [formation_popup, room_popup, menu_popup]:
 		if popup != null: popup.hide()
 	if toast != null: toast.hide()
 	_room_key = ""
@@ -200,12 +248,13 @@ func close_all() -> void:
 func _update_input() -> void:
 	if shade == null: return
 	var modal := false
-	for popup in [detail_popup, room_popup, menu_popup]:
+	for popup in [formation_popup, room_popup, menu_popup]:
 		if popup != null and popup.visible: modal = true
 	shade.visible = modal
 	var blocked: bool = not adventure._map_layout.visible or modal
-	for overlay: Control in [adventure.shop_view, adventure.equipment_view, adventure.relic_view, adventure.threat_view, adventure.event_view]:
+	for overlay: Control in [adventure.shop_view, adventure.relic_view, adventure.event_view]:
 		blocked = blocked or overlay.visible
+	if blocked: adventure._map_view.cancel_gesture()
 	adventure._map_view.set_process_input(not blocked)
 
 func recenter() -> void:
@@ -217,18 +266,19 @@ func refresh() -> void:
 	var node := flow.inspect_node(adventure.selected_id)
 	var available := flow.get_available_nodes()
 	preview_title.text = "选择下一站" if node == null else "幕首" if node.row == 0 else "第 %02d 层 · %s" % [node.row, RunMapView.NAMES.get(node.map_type, "未知房间")]
-	preview_text.text = "悬停节点查看概要；点击金色节点前往。"
+	preview_text.text = "点击金色节点前往。"
 	if node != null:
 		var status := "可前往" if node.id in available else "当前位置" if node.id == flow.current_node_id else "已走过" if node.id in flow.completed_nodes else "尚不可达"
-		var description := "进入后揭示内容" if node.map_type == &"unknown" and node.resolved_type == &"" else node.encounter.display_name if node.encounter != null else "查看关卡详情了解奖励"
-		preview_text.text = status + "  /  " + description
+		preview_text.text = status
+		if node.id in available:
+			preview_text.text += "  /  右键或长按预览敌阵" if node.map_type in RunFlowState.COMBAT_TYPES else "  /  进入后揭示"
 	adventure._enter.text = "前往 · " + String(RunMapView.NAMES.get(node.map_type, "下一站")) if node != null and not adventure._enter.disabled else "仅可前往相邻节点"
-	detail_enter.disabled = adventure._enter.disabled
-	detail_button.disabled = node == null
+	shop_button.visible = flow.can_reopen_shop()
 	current_button.visible = adventure._room_panel.visible
 	var camera_key := "%s:%s:%s" % [flow.run_id, flow.act.id if flow.act != null else &"", flow.current_node_id]
-	if camera_key != _camera_key:
+	if adventure._map_layout.visible and camera_key != _camera_key:
 		_camera_key = camera_key
+		PAPER.Motion.enter(preview_title.get_parent(), Vector2(-14, 0))
 		adventure.call_deferred(&"_scroll_to_current")
 	var room_key := "%s:%d:%s" % [flow.run_id, flow.visit_id, flow.phase]
 	if adventure._map_layout.visible and adventure._room_panel.visible:
@@ -238,7 +288,7 @@ func refresh() -> void:
 	else:
 		room_popup.hide()
 	if not adventure._map_layout.visible:
-		detail_popup.hide()
+		formation_popup.hide()
 		menu_popup.hide()
 		toast.hide()
 	_update_input()
@@ -246,6 +296,7 @@ func refresh() -> void:
 func show_message(message: String) -> void:
 	toast.text = message
 	toast.show()
+	PAPER.Motion.enter(toast, Vector2(0, -10))
 	_toast_revision += 1
 	var revision := _toast_revision
 	get_tree().create_timer(2.5).timeout.connect(func() -> void:

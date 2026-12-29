@@ -64,18 +64,13 @@ func fixture(id: StringName) -> bool:
 	target.encounter = act.scaled_encounter(source, target.row, &"monster")
 	var enemy := target.encounter
 	check(enemy.battle_buffs.is_empty(), "Ordinary node has no elite buffs")
-	check(is_equal_approx(enemy.hp_multiplier, act.enemy_hp_start + (target.row - 1) * act.enemy_hp_per_row), "Ordinary chapter scale applied once")
+	var expected_hp := act.enemy_hp_start + (target.row - 1) * act.enemy_hp_per_row
+	expected_hp *= 1.0 - 0.057 * (enemy.enemy_slots.size() - 5)
+	if id == &"third_famine_column": expected_hp *= 1.24
+	check(is_equal_approx(enemy.hp_multiplier, expected_hp), "Ordinary chapter and lineup modifiers applied once")
 	ui._sync()
 	var before := snapshot(flow, enemy)
-	ui.shop_view.threat_requested.emit()
-	await settle()
-	check(ui.threat_view.visible and flow.phase == &"shopping", "Consumption preview opens before spending")
-	var target_index: int = ui.threat_view._node_ids.find(target.id)
-	check(target_index >= 0, "Preview lists the reachable ordinary node")
-	if target_index >= 0: ui.threat_view._select(target_index)
-	check(ui.threat_view._detail.text.contains(INFO.escape(source.description)), "Shop explains exact ordinary mechanism")
-	check(snapshot(flow, enemy) == before, "Consumption preview leaves assets and RNG unchanged")
-	ui.threat_view.dismiss()
+	check(not ui.shop_view.has_signal("threat_requested"), "No shop threat navigation")
 	var bought := false
 	for slot in range(flow.shop.offers.size()):
 		var quote := flow.shop.quote(slot)
@@ -92,16 +87,17 @@ func fixture(id: StringName) -> bool:
 	check(flow.phase == &"choosing", "Real shop proceeds to map")
 	ui.select_node(target.id)
 	before = snapshot(flow, enemy)
-	ui.map_ui.show_details()
+	ui.map_ui.show_formation(target.id)
 	await settle()
-	check(ui.map_ui.detail_popup.visible and ui.get_node("%DetailText").text.contains(INFO.escape(source.description)), "Map details retain ordinary counterplay")
+	check(ui.map_ui.formation_popup.visible and ui.map_ui.preview.grid.get_child_count() == 9, "Map shows ordinary lineup only")
 	check(snapshot(flow, enemy) == before, "Map details are read-only")
 	var bounds := Rect2(Vector2.ZERO, Vector2(root.size))
-	check(bounds.encloses(Rect2(Vector2(ui.map_ui.detail_popup.position), Vector2(ui.map_ui.detail_popup.size))), "Map popup fits viewport")
+	check(bounds.encloses(Rect2(Vector2(ui.map_ui.formation_popup.position), Vector2(ui.map_ui.formation_popup.size))), "Map popup fits viewport")
 	await capture(String(id) + "-map")
-	ui.map_ui._enter_from_details()
+	ui.map_ui.formation_popup.hide()
+	ui._activate_map_node(target.id)
 	await settle()
-	check(flow.phase == &"preparing_battle" and ui.battle_view != null, "Detail entry opens real formation")
+	check(flow.phase == &"preparing_battle" and ui.battle_view != null, "Node opens real formation")
 	var battle = ui.battle_view
 	if battle == null:
 		ui.queue_free()
@@ -118,6 +114,8 @@ func fixture(id: StringName) -> bool:
 	battle.formation_ui.enemy_popup.hide()
 	var owner: int = flow.player_layout.values()[0]
 	var data := {"kind": &"formation_character", "owner": battle.get_instance_id(), "index": owner}
+	check(not battle.formation_ui._can_slot_drop(Vector2.ZERO,data,8), "Preview does not edit placement")
+	battle.formation_ui.open_editor()
 	check(battle.formation_ui._can_slot_drop(Vector2.ZERO, data, 8), "Owned recruit accepts formation drop")
 	battle.formation_ui._slot_drop(Vector2.ZERO, data, 8)
 	check(battle.placements.get(8, -1) == owner and snapshot(flow, enemy) == before, "Drop adjusts placement without changing encounter or assets")

@@ -18,7 +18,8 @@ func settle() -> void:
 
 func capture(name: String) -> void:
 	if "--visual" not in OS.get_cmdline_user_args(): return
-	await RenderingServer.frame_post_draw
+	await create_timer(0.3).timeout
+	RenderingServer.force_draw(false)
 	root.get_texture().get_image().save_png(OUT + name + ".png")
 
 func pointer(point: Vector2, pressed: bool, button: int = MOUSE_BUTTON_LEFT) -> void:
@@ -69,7 +70,10 @@ func run() -> void:
 		root.content_scale_size = dimensions
 		await settle()
 		var bounds: Rect2 = ui.get_viewport_rect()
-		for control: Control in [ui._map_scroll, ui._enter, map_ui.preview_title, map_ui.detail_button, map_ui.menu_button, map_ui.recenter_button]:
+		var header: HBoxContainer = ui.get_node("MapLayout/Layout/Header")
+		check(header.get_child(0).name == "Title" and ui._relic_button.global_position.y >= header.get_global_rect().end.y, "Map title precedes a separate relic row")
+		check(ui._relic_button.get_child_count() == 1 and ui._relic_button.get_child(0).size.x == 36, "Single relic uses normal size")
+		for control: Control in [ui._map_scroll, ui._enter, map_ui.preview_title, map_ui.shop_button, map_ui.menu_button, map_ui.recenter_button]:
 			check(bounds.encloses(control.get_global_rect()), "Visible map control fits " + str(dimensions))
 		check(ui._map_scroll.size.x > bounds.size.x * 0.85, "Map occupies full content width")
 		check(view.size.x > ui._map_scroll.size.x and not view.compact, "Readable horizontal map is default")
@@ -119,10 +123,10 @@ func run() -> void:
 	await pointer(point, true, MOUSE_BUTTON_RIGHT)
 	await pointer(point, false, MOUSE_BUTTON_RIGHT)
 	await settle()
-	check(map_ui.detail_popup.visible and snapshot(ui.flow) == stable, "Right-click opens reversible full details")
-	check(ui.get_node("%DetailText").text.contains("已知技能"), "Full enemy details remain available")
+	check(map_ui.formation_popup.visible and snapshot(ui.flow) == stable, "Right-click opens a reversible lineup")
+	check(map_ui.preview.grid.visible and map_ui.preview.grid.get_child_count() == 9, "Enemy positions appear as a 3x3 board")
 	await capture("node-details")
-	map_ui.detail_popup.hide()
+	map_ui.formation_popup.hide()
 	var unknown: RunMapNode
 	for node: RunMapNode in ui.flow.map.nodes.values():
 		if node.map_type == &"unknown":
@@ -131,10 +135,10 @@ func run() -> void:
 	check(unknown != null, "Fixture contains unknown node")
 	if unknown != null:
 		ui.select_node(unknown.id)
-		map_ui.show_details()
-		check(unknown.resolved_type == &"" and ui.get_node("%DetailText").text.contains("进入时"), "Unknown preview reveals no encounter")
+		map_ui.show_formation(unknown.id)
+		check(unknown.resolved_type == &"" and not map_ui.formation_popup.visible, "No preview for a future unknown node")
 		check(snapshot(ui.flow) == stable, "Unknown inspection consumes no RNG")
-		map_ui.detail_popup.hide()
+		map_ui.formation_popup.hide()
 		ui._activate_map_node(unknown.id)
 		check(snapshot(ui.flow) == stable and map_ui.toast.visible, "Unreachable click gives feedback without commitment")
 		await capture("unreachable")
@@ -148,7 +152,7 @@ func run() -> void:
 	await settle()
 	check(ui.flow.visit_id == int(stable.visit) + 1 and ui.flow.current_node_id == available[0], "One pointer click enters adjacent node exactly once")
 	check(ui.battle_view != null and ui.flow.phase == &"preparing_battle", "Click enters existing formation flow")
-	check(not view.is_processing_input() and not map_ui.detail_popup.visible, "Map input and popups close during battle")
+	check(not view.is_processing_input() and not map_ui.formation_popup.visible, "Map input and popups close during battle")
 	var battle = ui.battle_view
 	battle.start_battle()
 	battle._timer.stop()
@@ -169,18 +173,41 @@ func run() -> void:
 	if not next_nodes.is_empty():
 		view._buttons[ui.flow.current_node_id].grab_focus()
 		ui.select_node(next_nodes[0])
-		map_ui.show_details()
-		map_ui._enter_from_details()
-		check(ui.flow.current_node_id == next_nodes[0], "Detail confirmation keeps its target when closing restores another node's focus")
+		map_ui.show_formation(next_nodes[0])
+		await settle()
+		check(map_ui.formation_popup.visible and ui.flow.phase == &"choosing", "Preview never commits a route")
+		map_ui.formation_popup.hide()
+		await settle()
+		ui._activate_map_node(next_nodes[0])
+		check(ui.flow.current_node_id == next_nodes[0], "Explicit activation enters the requested node")
 	# Chapter transitions have a new map object; isolated state fixture covers recenter.
+	ui._dispose_battle()
 	ui.map_ui.close_all()
+	root.size = Vector2i(1280,720)
+	root.content_scale_size = root.size
+	await settle()
+	for outcome: StringName in [&"won",&"lost"]:
+		ui.flow.phase = outcome
+		ui._sync()
+		await settle()
+		check(map_ui.room_popup.visible and not ui._continue.visible, "Terminal page shows outcome with no extra payment")
+		if "--visual" in OS.get_cmdline_user_args(): await create_timer(0.4).timeout
+		await capture("ending-" + String(outcome))
+		ui.map_ui.close_all()
+		await settle()
 	ui.flow.phase = &"between_acts"
 	ui._sync()
 	check(map_ui.room_popup.visible, "Chapter conclusion has a visible continue action")
+	await settle()
+	if "--visual" in OS.get_cmdline_user_args(): await create_timer(0.4).timeout
+	await capture("chapter-complete")
 	ui.continue_room()
 	await settle()
 	check(ui.flow.act_index == 1 and view.act_map == ui.flow.map, "Chapter continuation replaces route")
 	check(ui._map_scroll.scroll_horizontal == 0, "New chapter resets camera to entry")
+	check(ui.relic_view.visible and ui.flow.phase == &"choosing_relic","Next chapter asks whether to keep or switch")
+	if "--visual" in OS.get_cmdline_user_args(): await create_timer(0.5).timeout
+	await capture("chapter-relic")
 	ui.queue_free()
 	await settle()
 	print("MAP_INTERACTION_TESTS: %d checks, %d failures" % [checks, failures])

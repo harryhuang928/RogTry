@@ -4,12 +4,9 @@ extends MarginContainer
 signal changed
 signal finished
 signal restart_requested
-signal equipment_requested
-signal threat_requested
-signal relics_requested
 
 const PAPER := preload("res://scripts/ui/paper_ui.gd")
-const THREAT_INFO := preload("res://scripts/run/public_threat_info.gd")
+const GUIDE := preload("res://scripts/ui/field_guide.gd")
 
 var flow: RunFlowState
 var _heading: Label
@@ -21,100 +18,201 @@ var _owned: Label
 var _notice: Label
 var _refresh: Button
 var _leave: Button
-var _route_panel: VBoxContainer
-var _route_text: RichTextLabel
-var _route_a: Button
-var _route_b: Button
 var _pending: Dictionary = {}
 var _pending_run: String = ""
 var _buttons: Array[Button] = []
-var _threat: Button
-var _relics: Button
+var _relics := preload("res://scripts/ui/relic_strip.gd").new()
 
+
+var gear := preload("res://scripts/ui/gear_controls.gd").new()
+var _bag: VBoxContainer
+var _team: HBoxContainer
+var _market: VBoxContainer
+var _overlay: PanelContainer
+const GOLD := Color("ffdb90")
+const OPEN_LOCK := preload("res://art/ui/paper/quality/lock_open.svg")
+const CLOSED_LOCK := preload("res://art/ui/paper/quality/lock_closed.svg")
+
+func _box(parent: Node, dark: bool, margin: int = 12) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", PAPER.style("panel_dark" if dark else "panel_light", margin))
+	parent.add_child(panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 7)
+	panel.add_child(box)
+	return box
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]: add_theme_constant_override("margin_" + side, 24)
+	for side in ["left","right","top","bottom"]: add_theme_constant_override("margin_" + side, 0)
 	theme = PAPER.page_theme(theme)
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	var backdrop := Panel.new()
-	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	backdrop.add_theme_stylebox_override("panel", PAPER.extra_style("reward_panel", 0))
-	add_child(backdrop)
-	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 12)
-	add_child(body)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var bg := TextureRect.new()
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.texture = PAPER.Journal.image("canvas")
+	add_child(bg)
+	_market = VBoxContainer.new()
+	_market.add_theme_constant_override("separation", 6)
+	var inset := MarginContainer.new()
+	for side in ["left","right","top","bottom"]: inset.add_theme_constant_override("margin_" + side, 18)
+	add_child(inset)
+	inset.add_child(_market)
 	var header := HBoxContainer.new()
-	body.add_child(header)
-	_heading = _label("角色商店", 27)
-	_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(_heading)
-	_wallet = _label("", 25)
-	_wallet.add_theme_color_override("font_color", PAPER.JADE)
-	header.add_child(_wallet)
-	_relics = _button("本局遗物", header, func() -> void:
-		if _pending.is_empty(): relics_requested.emit())
-	_relics.name = "ShopRelics"
-	_relics.size_flags_horizontal = Control.SIZE_SHRINK_END
-	var restart := _button("重新开局", header, func() -> void: restart_requested.emit())
-	restart.size_flags_horizontal = Control.SIZE_SHRINK_END
-	restart.custom_minimum_size.x = 130
-	_rules_label = _label("", 15)
-	_rules_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_child(_rules_label)
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = true
-	body.add_child(scroll)
-	var content := VBoxContainer.new()
-	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.add_theme_constant_override("separation", 14)
-	scroll.add_child(content)
+	header.add_theme_constant_override("separation", 10)
+	_market.add_child(header)
+	_heading = PAPER.label(header,"",23,PAPER.IVORY)
+	_heading.custom_minimum_size = Vector2(214,48)
+	PAPER.Journal.title(_heading,24)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = SIZE_EXPAND_FILL
+	header.add_child(spacer)
+	_heading.clip_text = true
+	_heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_wallet = PAPER.label(header,"",21,GOLD)
+	var purse := TextureRect.new()
+	purse.texture = PAPER.Journal.treasure(14)
+	purse.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	purse.custom_minimum_size.x = 36
+	purse.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	purse.mouse_filter = MOUSE_FILTER_IGNORE
+	header.add_child(purse)
+	header.move_child(purse,_wallet.get_index())
+	_wallet.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_refresh = _button("刷新",header,refresh_offers)
+	_refresh.icon = preload("res://art/ui/paper/quality/refresh.svg")
+	_refresh.add_theme_constant_override("icon_max_width", 19)
+	_refresh.add_theme_constant_override("h_separation", 7)
+	_refresh.tooltip_text = "刷新未锁定的商品"
+	_market.add_child(_relics)
+	_button("重新开局",header,func(): restart_requested.emit())
+	_leave = _button("继续旅途",header,leave_shop)
+	PAPER.Journal.action(_leave,"ember",19)
+	for b in header.get_children():
+		if b is Button: b.size_flags_horizontal = SIZE_SHRINK_CENTER
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 9)
+	row.size_flags_vertical = SIZE_EXPAND_FILL
+	_market.add_child(row)
+	var rail := _box(row,true,9)
+	rail.get_parent().add_theme_stylebox_override("panel",PAPER.Journal.skin("ink",10))
+	PAPER.label(rail,"装备",18,GOLD).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var bag_scroll := ScrollContainer.new()
+	bag_scroll.custom_minimum_size.x = 60
+	bag_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	bag_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	bag_scroll.follow_focus = true
+	rail.add_child(bag_scroll)
+	_bag = VBoxContainer.new()
+	bag_scroll.add_child(_bag)
+	var store := _box(row,false,13)
+	store.get_parent().size_flags_horizontal = SIZE_EXPAND_FILL
+	var top := HBoxContainer.new()
+	store.add_child(top)
+	PAPER.label(top,"职业招募",21,PAPER.JADE).size_flags_horizontal = SIZE_EXPAND_FILL
+	_rules_label = PAPER.label(top,"",13,PAPER.MUTED)
 	_cards = HBoxContainer.new()
-	_cards.add_theme_constant_override("separation", 12)
-	content.add_child(_cards)
-	_route_panel = VBoxContainer.new()
-	_route_panel.visible = false
-	content.add_child(_route_panel)
-	_route_text = RichTextLabel.new()
-	_route_text.custom_minimum_size.y = 140
-	_route_panel.add_child(_route_text)
-	var choices := HBoxContainer.new()
-	_route_panel.add_child(choices)
-	_route_a = _button("", choices, func() -> void: choose_route(&"A"))
-	_route_b = _button("", choices, func() -> void: choose_route(&"B"))
-	_button("取消购买", choices, cancel_purchase)
-	_owned = _label("", 16)
-	_owned.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	content.add_child(_owned)
-	content.add_child(_label("装备商店 · 普通 12 / 稀有 24 / 史诗 40 金币 · 购买后到背包穿戴", 17))
+	_cards.size_flags_vertical = SIZE_EXPAND_FILL
+	_cards.add_theme_constant_override("separation",7)
+	store.add_child(_cards)
+	PAPER.label(store,"装备铺",20,PAPER.JADE)
 	_equipment_cards = HBoxContainer.new()
-	_equipment_cards.add_theme_constant_override("separation", 12)
-	content.add_child(_equipment_cards)
-	_notice = _label("", 16)
-	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_notice.custom_minimum_size.y = 30
-	body.add_child(_notice)
-	var footer := HBoxContainer.new()
-	body.add_child(footer)
-	_refresh = _button("刷新", footer, refresh_offers)
-	_threat = _button("前方威胁 · 消费前查看", footer, func() -> void:
-		if _pending.is_empty(): threat_requested.emit())
-	_threat.name = "ViewThreats"
-	_button("装备背包 / 图鉴", footer, func() -> void:
-		if _pending.is_empty(): equipment_requested.emit())
-	_leave = _button("完成购买 · 继续旅途", footer, leave_shop)
+	_equipment_cards.add_theme_constant_override("separation",8)
+	store.add_child(_equipment_cards)
+	var bottom := _box(_market,true,14)
+	var bar := HBoxContainer.new()
+	bottom.add_child(bar)
+	_owned = PAPER.label(bar,"",16,GOLD)
+	_notice = PAPER.label(bar,"",14,PAPER.IVORY)
+	_notice.size_flags_horizontal = SIZE_EXPAND_FILL
+	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_notice.clip_text = true
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size.y = 136
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	bottom.add_child(scroll)
+	_team = HBoxContainer.new()
+	_team.size_flags_vertical = SIZE_EXPAND_FILL
+	_team.add_theme_constant_override("separation",12)
+	scroll.add_child(_team)
+	add_child(gear)
+	gear.inspected.connect(_inspect_owned)
+	gear.moved.connect(func():
+		changed.emit()
+		if gear.version != flow.shop.equipment.revision: sync())
+	gear.hint.connect(func(msg): _notice.text = msg)
+	_overlay = PanelContainer.new()
+	_overlay.add_theme_stylebox_override("panel", PAPER.style("panel_dark", 42))
+	_overlay.size_flags_horizontal = SIZE_SHRINK_CENTER
+	_overlay.size_flags_vertical = SIZE_SHRINK_CENTER
+	add_child(_overlay)
+	_overlay.hide()
 
+func _clear(parent: Node) -> void:
+	for child in parent.get_children():
+		parent.remove_child(child)
+		child.queue_free()
+
+func _inspect_owned(index: int) -> void:
+	for box in _team.get_children():
+		if box.get_meta("party_owner", -1) == index:
+			GUIDE.pin(box.get_child(1))
+			return
+
+func _recruit_info(index: int, record: Dictionary, source: String) -> Dictionary:
+	var def := RunFlowState.STARTER_ROSTER.characters[index]
+	var unit := RecruitmentShop.make_recruit(def, record, &"inspect")
+	var caption := "%s  ·  %s 级  ·  %s" % [source, RecruitmentShop.GRADES[int(record.grade)], def.profession_name()]
+	var data := GUIDE.unit_data(unit, caption, def.definition_id)
+	if source == "路线待选": data.caption = "基础技能    ·    选定路线后再获得晋升效果"
+	var boundary := preload("res://scripts/run/public_threat_info.gd").growth_boundary(def, int(record.grade))
+	if boundary != "": data.body += "\n\n" + boundary
+	return data
+
+func _lock(parent: Control, locked: bool, action: Callable) -> Button:
+	var b := _button("",parent,action)
+	b.toggle_mode = true
+	b.set_pressed_no_signal(locked)
+	b.icon = CLOSED_LOCK if locked else OPEN_LOCK
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_theme_constant_override("icon_max_width", 19)
+	b.custom_minimum_size = Vector2(34,34)
+	b.size_flags_horizontal = SIZE_SHRINK_END
+	b.size_flags_vertical = SIZE_SHRINK_CENTER
+	b.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	b.accessibility_name = "解锁商品" if locked else "锁定商品"
+	for state in ["normal", "hover", "pressed", "hover_pressed"]:
+		var face := StyleBoxFlat.new()
+		var over: bool = state in ["hover","hover_pressed"]
+		face.bg_color = (Color("ffe4a2") if over else Color("ffc563")) if locked else (Color("4a6559") if over else Color("192e29e6"))
+		face.set_border_width_all(1)
+		face.border_color = Color("fff3c6") if locked or over else Color("cad8c4aa")
+		face.set_corner_radius_all(17)
+		face.set_content_margin_all(4)
+		b.add_theme_stylebox_override(state, face)
+		var color_name := "icon_" + String(state) + "_color"
+		b.add_theme_color_override(color_name, Color("443421") if locked else PAPER.IVORY)
+	b.add_theme_color_override("icon_focus_color", Color("443421") if locked else PAPER.IVORY)
+	b.add_theme_stylebox_override("focus", PAPER.outline(Color("fff7d6")))
+	b.tooltip_text = "已锁定，点击解锁" if locked else "锁定商品，刷新或下次进店时保留"
+	return b
 
 func present(value: RunFlowState) -> void:
 	flow = value
+	_close_panel()
 	_pending.clear()
 	_pending_run = ""
-	_notice.text = "幕首获得 %d 金币。补充队伍后即可出发。" % flow.last_gold_reward if flow.shop_reason == &"entry" else "战斗胜利，获得 %d 金币。" % flow.last_gold_reward if flow.shop_reason == &"battle" else "选择需要的角色，或保留金币继续旅途。"
-	if flow.last_relic_reward != &"":
+	_notice.text = "幕首获得 %d 金币" % flow.last_gold_reward if flow.shop_reason == &"entry" else "战斗胜利，获得 %d 金币。" % flow.last_gold_reward if flow.shop_reason == &"battle" else "选择需要的角色，或保留金币继续旅途。"
+	if flow.shop_reason in [&"map", &"preparation"]:
+		_notice.text = "返回后保留当前商品和刷新费用。"
+	elif flow.last_relic_reward != &"":
 		_notice.text += "  遗物已获得：" + preload("res://scripts/relics/relic_catalog.gd").name_of(flow.last_relic_reward)
 	sync()
+	PAPER.Motion.enter(_market.get_child(0), Vector2(0, -14))
+	PAPER.Motion.cascade(_cards)
+	PAPER.Motion.enter(_equipment_cards, Vector2(0, 14), 0.09)
+	PAPER.Motion.enter(_market.get_child(-1), Vector2(0, 18), 0.12)
 	_refresh.grab_focus()
 
 
@@ -124,125 +222,155 @@ func sync() -> void:
 	var supply: Array[String] = ["C 15 金币"]
 	if shop.max_offer_grade >= 1: supply.append("B 30 金币")
 	if shop.max_offer_grade >= 2: supply.append("A 60 金币")
-	_rules_label.text = "本幕直售：%s\nB 第二幕开放 · A 第三幕开放 · 同名同阶合成不受直售门槛限制 · S 由两张 A 合成" % " / ".join(supply)
-	_heading.text = "幕首 · 招募与装备" if flow.shop_reason == &"entry" else "战后 · 招募与装备" if flow.shop_reason == &"battle" else "旅途 · 招募与装备"
+	_rules_label.tooltip_text = "本幕直售   %s\n灰绿 C  ·  蓝紫 B  ·  玫红 A  ·  金色 S\n第二幕开放 B，第三幕开放 A。同名同阶可合成，S 由两张 A 合成。" % " / ".join(supply)
+	_rules_label.mouse_filter = MOUSE_FILTER_PASS
+	_rules_label.text = "悬停查看技能    ·    右键固定    ⓘ"
+	_heading.text = "幕首商店" if flow.shop_reason == &"entry" else "战后商店" if flow.shop_reason == &"battle" else "旅途商店"
 	var act_finished := flow.shop_reason == &"battle" and flow.current_room_type() == &"boss"
-	if act_finished: _heading.text = "首领已击败 · 幕末商店"
-	_leave.text = ("完成购买 · 进入下一幕" if flow.has_next_act() else "完成购买 · 查看结算") if act_finished else "完成购买 · 继续旅途"
+	if act_finished: _heading.text = "幕末商店"
+	_leave.text = ("进入下一幕" if flow.has_next_act() else "查看结算") if act_finished else "继续旅途"
+	if flow.shop_reason == &"map": _leave.text = "返回地图"
+	if flow.shop_reason == &"preparation": _leave.text = "返回出战准备"
 	_wallet.text = "%d 金币" % shop.gold
-	_relics.visible = flow.act.relics_enabled
-	_relics.text = "本局遗物（%d）" % flow.relic_ids.size()
-	_relics.disabled = not _pending.is_empty()
-	for child in _cards.get_children():
-		_cards.remove_child(child)
-		child.queue_free()
+	_relics.sync(flow.relic_ids, flow.act.relics_enabled)
+	gear.reset(flow)
+	_clear(_team)
+	_clear(_bag)
+	gear.bag(_bag,44,7)
+	gear.party(_team)
+	_owned.text = "队伍   %d" % shop.owned.size()
+	if shop.owned.is_empty():
+		_team.size_flags_horizontal = SIZE_EXPAND_FILL
+		var welcome := HBoxContainer.new()
+		welcome.alignment = BoxContainer.ALIGNMENT_CENTER
+		welcome.size_flags_horizontal = SIZE_EXPAND_FILL
+		welcome.add_theme_constant_override("separation",16)
+		_team.add_child(welcome)
+		PAPER.Journal.miniature(welcome,0,132)
+		var empty_team := PAPER.label(welcome,"招募第一名角色后，即可分配装备",18,Color("f5e5be"))
+		empty_team.size_flags_horizontal = SIZE_SHRINK_CENTER
+		empty_team.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		empty_team.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	else:
+		_team.size_flags_horizontal = SIZE_FILL
+	_clear(_cards)
 	_buttons.clear()
-	for slot in range(shop.offers.size()):
-		var panel := PanelContainer.new()
-		panel.add_theme_stylebox_override("panel", PAPER.extra_style("offer_light", 16))
-		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		panel.size_flags_stretch_ratio = 1
-		_cards.add_child(panel)
-		var box := VBoxContainer.new()
-		box.add_theme_constant_override("separation", 8)
-		panel.add_child(box)
-		var proposal := shop.quote(slot)
-		if proposal.is_empty():
-			var empty := _label("暂无商品", 18)
-			empty.custom_minimum_size.y = 250
+	for slot in shop.offers.size():
+		var q := shop.quote(slot)
+		var box := _box(_cards,true,8)
+		var panel: PanelContainer = box.get_parent()
+		panel.size_flags_horizontal = SIZE_EXPAND_FILL
+		if q.is_empty():
+			var empty := PAPER.label(box,"已售出",16,PAPER.IVORY)
 			empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			box.add_child(empty)
+			empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			empty.size_flags_vertical = SIZE_EXPAND_FILL
 			continue
-		var index := int(proposal.index)
-		var definition := RunFlowState.STARTER_ROSTER.characters[index]
-		var grade: String = RecruitmentShop.GRADES[int(proposal.grade)]
-		var title := _label("%s 级 · %s" % [grade, definition.display_name], 19)
-		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(title)
-		PAPER.portrait(box, definition.definition_id)
-		var record := {"grade": int(proposal.target_grade), "route": proposal.route,
-			"tier": mini(int(proposal.target_grade), 2) if not String(proposal.route).is_empty() else 0}
-		if proposal.needs_route: record = {"grade": 0, "route": "", "tier": 0}
-		var recruit := RecruitmentShop.make_recruit(definition, record, &"shop_preview")
-		var stats := recruit.get_stats()
-		var description := RichTextLabel.new()
-		description.custom_minimum_size.y = 190
-		description.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		description.add_theme_font_size_override("normal_font_size", 14)
-		description.text = "%s\n%s\n生命 %d · 速度 %d\n物攻 %d · 魔攻 %d\n双防 %d / %d\n\n%s" % [definition.profession_name(),
-			"购买后选择路线" if proposal.needs_route else "路线 %s · %s" % [proposal.route, recruit.display_name] if not String(proposal.route).is_empty() else "基础角色",
-			stats.max_hp, stats.speed, stats.physical_attack, stats.magic_attack, stats.physical_defense, stats.magic_defense,
-			recruit.describe_build()]
-		var boundary := THREAT_INFO.growth_boundary(definition, int(proposal.target_grade))
-		if not boundary.is_empty(): description.text = boundary + "\n" + description.text
-		description.tooltip_text = boundary + "\n" + recruit.describe_build() if not boundary.is_empty() else recruit.describe_build()
-		box.add_child(description)
-		var revision := shop.revision
-		var run_id := flow.run_id
-		var buy_button := _button("%s → %s 级 · %d 金币" % [proposal.kind, RecruitmentShop.GRADES[int(proposal.target_grade)], proposal.price], box,
-			request_purchase.bind(slot, revision, run_id))
-		buy_button.name = "Buy%d" % slot
-		buy_button.disabled = shop.gold < int(proposal.price) or not _pending.is_empty()
-		_buttons.append(buy_button)
-		var lock_button := _button("已锁定 · 点击解锁" if slot in shop.locked else "锁定此商品", box,
-			_toggle_lock.bind(slot, revision, run_id))
-		lock_button.tooltip_text = "锁定后，刷新或下次进入商店都会保留此商品及其晋升路线。"
-		lock_button.disabled = not _pending.is_empty()
-	var entries := PackedStringArray()
-	for index: int in shop.owned:
-		var record: Dictionary = shop.owned[index]
-		var recruit := RecruitmentShop.make_recruit(RunFlowState.STARTER_ROSTER.characters[index], record, &"bench_preview")
-		var boundary := THREAT_INFO.growth_boundary(RunFlowState.STARTER_ROSTER.characters[index], int(record.grade))
-		entries.append("%s [%s]%s" % [recruit.display_name, RecruitmentShop.GRADES[int(record.grade)], "（" + boundary + "）" if not boundary.is_empty() else ""])
-	_owned.text = "已拥有 %d 名角色%s\n%s" % [entries.size(), " · 可在战前布阵中替换上阵角色" if not entries.is_empty() else "", "  /  ".join(entries) if not entries.is_empty() else "队伍为空，请先招募。"]
-	_refresh.text = "刷新商品 · %d 金币" % shop.refresh_cost()
-	_refresh.disabled = not _pending.is_empty() or shop.gold < shop.refresh_cost() or not shop.has_refresh_candidates() or (shop.owned.is_empty() and shop.gold - shop.refresh_cost() < 15)
-	_threat.disabled = not _pending.is_empty() or THREAT_INFO.next_nodes(flow).is_empty()
+		var index := int(q.index)
+		var grade := int(q.grade)
+		var plate := PAPER.Journal.gap(12)
+		plate.content_margin_top = 16
+		panel.add_theme_stylebox_override("panel", plate)
+		PAPER.Quality.apply(panel, grade, PAPER.Quality.Kind.OFFER)
+		var def := RunFlowState.STARTER_ROSTER.characters[index]
+		var record := {"grade": int(q.target_grade), "route": q.route, "tier": mini(int(q.target_grade),2) if not String(q.route).is_empty() else 0}
+		if q.needs_route: record = {"grade":0,"tier":0,"route":""}
+		var source := "路线待选" if q.needs_route else "晋升后" if q.kind == "晋升" else "商品"
+		var show_info := _recruit_info.bind(index, record, source)
+		GUIDE.bind_to(panel, show_info)
+		box.add_theme_constant_override("separation",4)
+		var face := preload("res://scripts/ui/recruit_banner.gd").new()
+		face.tint = PAPER.Quality.HUES[grade].lerp(Color("809188"), 0.38).darkened(0.06)
+		face.promotion = q.kind == "晋升"
+		face.size_flags_vertical = SIZE_EXPAND_FILL
+		face.accessibility_name = "%s · %s 级\n查看属性与技能" % [def.display_name, RecruitmentShop.GRADES[grade]]
+		box.add_child(face)
+		var art := TextureRect.new()
+		PAPER.full(art,face)
+		art.offset_top = 0
+		art.offset_bottom = 0
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.texture = PAPER.bust(def.definition_id)
+		var line := HBoxContainer.new()
+		face.add_child(line)
+		line.mouse_filter = MOUSE_FILTER_IGNORE
+		line.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		line.offset_left = 8
+		line.offset_right = -5
+		line.offset_top = 4
+		line.alignment = BoxContainer.ALIGNMENT_END
+		_lock(line,slot in shop.locked,_toggle_lock.bind(slot,shop.revision,flow.run_id)).name = "Lock%d" % slot
+		GUIDE.bind_to(face, show_info)
+		face.pressed.connect(GUIDE.pin.bind(face))
+		PAPER.Motion.button(face)
+		var tags := HBoxContainer.new()
+		tags.alignment = BoxContainer.ALIGNMENT_CENTER
+		box.add_child(tags)
+		PAPER.label(tags,def.display_name,19,PAPER.INK)
+		PAPER.label(tags,def.profession_name(),15,PAPER.Quality.EDGES[grade]).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var buy := _button("%s · %d" % [q.kind,q.price], box,request_purchase.bind(slot,shop.revision,flow.run_id))
+		buy.name = "Buy%d" % slot
+		if q.kind == "晋升": PAPER.Journal.action(buy,"ember",17)
+		GUIDE.bind_to(buy, show_info)
+		buy.accessibility_name = "%s → %s 级 · %d 金币" % [q.kind, RecruitmentShop.GRADES[int(q.target_grade)], q.price]
+		buy.disabled = shop.gold < int(q.price)
+		_buttons.append(buy)
+	_refresh.text = "%d 金币" % shop.refresh_cost()
+	_refresh.accessibility_name = "刷新商品，花费 " + _refresh.text
+	_refresh.disabled = shop.gold < shop.refresh_cost() or not shop.has_refresh_candidates() or (shop.owned.is_empty() and shop.gold - shop.refresh_cost() < 15)
 	_leave.disabled = not _pending.is_empty() or shop.owned.is_empty()
-	_route_panel.visible = not _pending.is_empty()
 	_sync_equipment()
 
-
 func _sync_equipment() -> void:
-	for child in _equipment_cards.get_children():
-		_equipment_cards.remove_child(child)
-		child.queue_free()
+	_clear(_equipment_cards)
 	var shop := flow.shop
-	for slot in range(shop.equipment_offers.size()):
-		var panel := PanelContainer.new()
-		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		panel.add_theme_stylebox_override("panel", PAPER.extra_style("offer_light", 16))
-		_equipment_cards.add_child(panel)
-		var box := VBoxContainer.new()
-		panel.add_child(box)
-		var definition: EquipmentDefinition = shop.equipment.catalog.get(shop.equipment_offers[slot])
-		if definition == null:
-			box.add_child(_label("装备已售出", 18))
+	for slot in shop.equipment_offers.size():
+		var box := _box(_equipment_cards,true,8)
+		box.get_parent().size_flags_horizontal = SIZE_EXPAND_FILL
+		var def: EquipmentDefinition = shop.equipment.catalog.get(shop.equipment_offers[slot])
+		if def == null:
+			var sold := PAPER.label(box,"已售出",16,PAPER.IVORY)
+			sold.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			sold.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			sold.size_flags_vertical = SIZE_EXPAND_FILL
 			continue
-		box.add_child(PAPER.equipment_badge(definition))
-		var title := _label("%s · %s" % [definition.quality, definition.display_name], 18)
-		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(title)
-		var description := RichTextLabel.new()
-		description.custom_minimum_size.y = 125
-		description.text = definition.describe()
-		description.tooltip_text = description.text
-		description.add_theme_font_size_override("normal_font_size", 15)
-		box.add_child(description)
-		var revision := shop.revision
-		var run_id := flow.run_id
-		var buy := _button("购买 · %d 金币" % definition.price, box, _buy_equipment.bind(slot, revision, run_id))
-		buy.disabled = not _pending.is_empty() or shop.gold < definition.price or (shop.owned.is_empty() and shop.gold - definition.price < 15)
-		var lock_button := _button("已锁定 · 点击解锁" if slot in shop.equipment_locked else "锁定此装备", box, _lock_equipment.bind(slot, revision, run_id))
-		lock_button.disabled = not _pending.is_empty()
-		lock_button.tooltip_text = "刷新及下次商店保留此装备。"
-
+		var row := HBoxContainer.new()
+		row.size_flags_vertical = SIZE_EXPAND_FILL
+		box.add_child(row)
+		var badge := PAPER.equipment_badge(def,50)
+		badge.tooltip_text = ""
+		row.add_child(badge)
+		var text := VBoxContainer.new()
+		text.size_flags_horizontal = SIZE_EXPAND_FILL
+		row.add_child(text)
+		PAPER.label(text,def.display_name,17,GOLD).clip_text = true
+		var parts := def.describe().get_slice("\n",0).split(" · ")
+		var stats := " · ".join(parts.slice(0, 2))
+		if parts.size() > 2: stats += "\n" + " · ".join(parts.slice(2))
+		var desc := PAPER.label(text,stats,15,PAPER.IVORY)
+		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc.max_lines_visible = 2
+		desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		var show_info := GUIDE.equipment_data.bind(def)
+		GUIDE.bind_to(box.get_parent(), show_info)
+		var actions := HBoxContainer.new()
+		box.add_child(actions)
+		var buy := _button("购买 · %d 金币" % def.price,actions,_buy_equipment.bind(slot, shop.revision, flow.run_id))
+		GUIDE.bind_to(buy, show_info)
+		buy.disabled = shop.gold < def.price or (shop.owned.is_empty() and shop.gold - def.price < 15)
+		_lock(actions,slot in shop.equipment_locked,_lock_equipment.bind(slot,shop.revision,flow.run_id)).name = "EquipmentLock%d" % slot
 
 func _buy_equipment(slot: int, revision: int, run_id: String) -> void:
 	if not _pending.is_empty(): return
+	var source := _equipment_cards.get_child(slot) as Control if slot >= 0 and slot < _equipment_cards.get_child_count() else null
+	var origin := source.get_global_rect().get_center() if source != null else Vector2.ZERO
 	if flow.buy_equipment(slot, revision, run_id):
-		_notice.text = "装备已加入背包。打开装备背包，为角色穿戴。"
+		_notice.text = "装备已放入备战栏"
+		var uid: int = flow.shop.equipment.instances.keys().back()
 		changed.emit()
+		gear.land.call_deferred(uid, origin, flow.shop.equipment.revision)
+		PAPER.Motion.accent(_wallet)
 	else: _notice.text = flow.shop.last_error
 	sync()
 
@@ -253,6 +381,86 @@ func _lock_equipment(slot: int, revision: int, run_id: String) -> void:
 	sync()
 
 
+func _unhandled_key_input(event: InputEvent) -> void:
+	if is_visible_in_tree() and _overlay.visible and event.is_action_pressed("ui_cancel"):
+		if _pending.is_empty(): _close_panel()
+		else: cancel_purchase()
+		get_viewport().set_input_as_handled()
+
+func _close_panel() -> void:
+	_overlay.hide()
+	_market.show()
+	_clear(_overlay)
+	if is_visible_in_tree(): _leave.grab_focus()
+
+func _promotion(index: int, previous: Dictionary, choosing: bool) -> void:
+	_clear(_overlay)
+	_leave.disabled = true
+	_market.hide()
+	_overlay.custom_minimum_size = Vector2(1120,574) if choosing else Vector2(870,534)
+	_overlay.show()
+	var def := RunFlowState.STARTER_ROSTER.characters[index]
+	var old := RecruitmentShop.make_recruit(def,previous,&"before")
+	flow.shop.equipment.apply_to(old,index)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation",24)
+	_overlay.add_child(row)
+	var hero := VBoxContainer.new()
+	hero.custom_minimum_size.x = 260
+	row.add_child(hero)
+	var heading := PAPER.label(hero,"晋升路线" if choosing else "晋升完成",28,GOLD)
+	heading.custom_minimum_size.y = 58
+	PAPER.Journal.title(heading,26)
+	var art := PAPER.portrait(hero,def.definition_id,160)
+	PAPER.Quality.apply(art, int(previous.grade) + 1, PAPER.Quality.Kind.OFFER)
+	art.texture = PAPER.bust(def.definition_id)
+	art.size_flags_vertical = SIZE_EXPAND_FILL
+	var grade: String = RecruitmentShop.GRADES[int(previous.grade)]
+	var next_grade: String = RecruitmentShop.GRADES[int(previous.grade)+1]
+	PAPER.label(hero,"%s   →   %s" % [grade, next_grade],32,GOLD)
+	PAPER.label(hero,"晋升前  ·  " + old.display_name,17,PAPER.IVORY)
+	PAPER.label(hero,"确认后支付 %d 金币" % _pending.price if choosing else "装备与成长记录已保留",16,GOLD)
+	var back := _button("取消购买" if choosing else "返回商店",hero,cancel_purchase if choosing else _close_panel)
+	back.name = "PromotionBack"
+	back.grab_focus()
+	for route in (["A","B"] if choosing else [""]):
+		var record: Dictionary = {"grade":1,"tier":1,"route":route} if choosing else flow.shop.owned[index]
+		var unit := RecruitmentShop.make_recruit(def,record,&"after")
+		flow.shop.equipment.apply_to(unit,index)
+		var box := _box(row,false,22)
+		box.get_parent().size_flags_horizontal = SIZE_EXPAND_FILL
+		PAPER.label(box,("路线 %s   ·   " % route if choosing else "晋升后   ·   ") + unit.display_name,22)
+		var stats := _delta(old,unit)
+		if int(record.grade) == 3: stats = "S 级沿用 A 级战力\n" + stats
+		PAPER.label(box,stats,16,PAPER.JADE)
+		box.add_child(HSeparator.new())
+		var detail := RichTextLabel.new()
+		detail.size_flags_vertical = SIZE_EXPAND_FILL
+		detail.add_theme_color_override("default_color",PAPER.INK)
+		detail.add_theme_font_size_override("normal_font_size",16)
+		detail.bbcode_enabled = true
+		detail.text = GUIDE.SHEET.full(unit)
+		box.add_child(detail)
+		if choosing:
+			var choose := _button("选择 %s · %s" % [route,unit.display_name],box,choose_route.bind(StringName(route)))
+			choose.name = "Route" + route
+			PAPER.Journal.action(choose,"ember",18)
+	PAPER.Motion.enter(_overlay, Vector2(0, 24))
+
+func _delta(before: RunUnit, after: RunUnit) -> String:
+	var a := before.get_stats()
+	var b := after.get_stats()
+	var lines := PackedStringArray()
+	var keys := {"max_hp":"生命","speed":"速度","physical_attack":"物攻","magic_attack":"魔攻","physical_defense":"物防","magic_defense":"魔防","critical_rate":"暴击","anti_critical_rate":"抗暴","hit_rate":"命中","evasion_rate":"闪避","block_rate":"格挡","break_rate":"破击"}
+	for key in keys:
+		if a.get(key) == b.get(key): continue
+		var suffix := "%" if String(key).ends_with("_rate") else ""
+		var scale_factor := 100 if suffix == "%" else 1
+		var previous := roundi(a.get(key) * scale_factor)
+		var current := roundi(b.get(key) * scale_factor)
+		lines.append("%s    %s%s → %s%s   (%+d%s)" % [keys[key], previous,suffix,current,suffix,current-previous,suffix])
+	return "\n".join(lines) if not lines.is_empty() else "基础属性不变"
+
 func request_purchase(slot: int, revision: int, run_id: String) -> void:
 	if flow == null or flow.run_id != run_id or flow.shop.revision != revision or not _pending.is_empty(): return
 	var proposal := flow.shop.quote(slot)
@@ -260,52 +468,64 @@ func request_purchase(slot: int, revision: int, run_id: String) -> void:
 	if proposal.needs_route:
 		_pending = proposal
 		_pending_run = run_id
-		var definition := RunFlowState.STARTER_ROSTER.characters[int(proposal.index)]
-		var lines := PackedStringArray(["选择晋升路线，确认后支付 %d 金币。取消不会扣款。" % proposal.price])
-		for route: StringName in [&"A", &"B"]:
-			var recruit := RecruitmentShop.make_recruit(definition, {"grade": 1, "tier": 1, "route": String(route)}, &"route_preview")
-			lines.append("\n路线 %s：%s" % [route, recruit.describe_build()])
-			var button := _route_a if route == &"A" else _route_b
-			button.text = "选择 %s · %s" % [route, recruit.display_name]
-			button.tooltip_text = recruit.describe_build()
-		_route_text.text = "\n".join(lines)
-		sync()
-		_route_a.grab_focus()
+		_promotion(proposal.index,flow.shop.owned[proposal.index],true)
 		return
-	_commit(slot, revision, run_id)
-
+	_commit(slot,revision,run_id)
 
 func choose_route(route: StringName) -> void:
 	if _pending.is_empty(): return
 	var proposal := _pending.duplicate()
 	var run_id := _pending_run
 	_pending.clear()
+	_close_panel()
 	_commit(int(proposal.slot), int(proposal.revision), run_id, route)
 
 
 func cancel_purchase() -> void:
 	_pending.clear()
+	_close_panel()
 	_notice.text = "已取消购买，金币与牌库保持原样。"
 	sync()
 
 
 func _commit(slot: int, revision: int, run_id: String, route: StringName = &"") -> void:
 	var proposal := flow.shop.quote(slot)
+	var origin := (_cards.get_child(slot) as Control).get_global_rect().get_center() if not proposal.is_empty() else Vector2.ZERO
+	var previous: Dictionary = flow.shop.owned.get(proposal.get("index",-1),{}).duplicate(true)
 	if flow.buy_character(slot, revision, run_id, route):
-		_notice.text = "%s成功：%s → %s 级" % [proposal.kind, RunFlowState.STARTER_ROSTER.characters[int(proposal.index)].display_name, RecruitmentShop.GRADES[int(proposal.target_grade)]]
+		_notice.text = "%s成功  ·  %s" % [proposal.kind, RunFlowState.STARTER_ROSTER.characters[int(proposal.index)].display_name]
+		if proposal.kind == "晋升": _promotion(proposal.index,previous,false)
 		if int(proposal.target_grade) == 3: _notice.text += "（当前战力沿用 A 级）"
 		changed.emit()
+		PAPER.Motion.accent(_wallet)
+		if proposal.kind != "晋升": _receive_character.call_deferred(int(proposal.index), origin)
 	else: _notice.text = flow.shop.last_error
 	sync()
+
+func _receive_character(index: int, origin: Vector2) -> void:
+	if not is_inside_tree(): return
+	await get_tree().process_frame
+	if not is_visible_in_tree(): return
+	for box in _team.get_children():
+		if box.get_meta("party_owner", -1) == index:
+			var portrait := box.get_child(1) as Button
+			(_team.get_parent() as ScrollContainer).ensure_control_visible(portrait)
+			PAPER.Motion.transfer(self, PAPER.bust(RunFlowState.STARTER_ROSTER.characters[index].definition_id), origin, portrait)
+			return
 
 
 func refresh_offers() -> void:
 	if not _pending.is_empty(): return
-	if flow.refresh_shop(flow.shop.revision, flow.run_id):
+	var refreshed := flow.refresh_shop(flow.shop.revision, flow.run_id)
+	if refreshed:
 		_notice.text = "商品已刷新。未购买的角色牌仍在牌库中。"
 		changed.emit()
 	else: _notice.text = flow.shop.last_error
 	sync()
+	if refreshed:
+		PAPER.Motion.accent(_wallet)
+		PAPER.Motion.cascade(_cards, flow.shop.locked)
+		PAPER.Motion.cascade(_equipment_cards, flow.shop.equipment_locked)
 
 
 func _toggle_lock(slot: int, revision: int, run_id: String) -> void:
@@ -322,19 +542,15 @@ func leave_shop() -> void:
 		sync()
 
 
-func _label(text: String, font_size: int) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	return label
-
-
 func _button(text: String, parent: Node, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.custom_minimum_size.y = 38
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_font_size_override("font_size", 14)
+	button.add_theme_font_size_override("font_size", 16)
 	parent.add_child(button)
+	PAPER.Motion.button(button)
 	button.pressed.connect(action)
 	return button
+
+

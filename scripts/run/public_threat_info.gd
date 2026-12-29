@@ -39,7 +39,7 @@ static func describe_encounter(encounter: EncounterDefinition, rules: BattleRule
 	var current_rules := rules if rules != null else BattleRules.new()
 	var lines := PackedStringArray([
 		"[color=#e1bd78]%s[/color]" % escape(encounter.display_name), escape(encounter.description),
-		"[color=#e1bd78]格挡阵 · 已知技能与战前属性[/color]",
+		"[color=#e1bd78]十字阵 · 已知技能与战前属性[/color]",
 		"属性已包含本层敌阵倍率，入场被动另见技能说明。初始气势 %d，大招门槛 %d；敌阵预览不代表技能一定来得及启动。" % [current_rules.initial_morale, current_rules.ultimate_threshold],
 	])
 	var mechanics := PackedStringArray()

@@ -30,7 +30,7 @@ func create_party() -> Dictionary:
 	return party
 
 
-func validation_errors(allowed_slots: Array[int] = [2, 4, 5, 6, 8]) -> Array[String]:
+func validation_errors(allowed_slots: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8, 9]) -> Array[String]:
 	var errors: Array[String] = []
 	var seen_buffs: Array[StringName] = []
 	for buff in battle_buffs:

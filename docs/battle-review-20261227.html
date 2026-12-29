@@ -1,0 +1,34 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RogTry · 战斗录像对照</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1440px;background:#102320;color:#ecf1df;font:16px/1.65 "Microsoft YaHei",sans-serif;padding:3vw}h1,h2,p{margin:0 0 12px}h1{font-size:28px}small,time,b{color:#f3ce85}main{display:grid;grid-template-columns:minmax(0,2fr) minmax(300px,1fr);gap:24px}video{width:100%;background:black;display:block;aspect-ratio:1200/752}nav{display:grid;gap:5px}button,select,label{font:inherit;border-radius:6px;border:1px solid #42665a;color:inherit;background:#203b36;padding:6px 12px;cursor:pointer;text-align:left}button:hover,button[aria-current=true]{background:#385e50;border-color:#efc47b}time{display:inline-block;width:62px}article{background:#1d3431;padding:18px;margin-top:12px;border-radius:8px}footer{margin-top:22px;color:#b6cbc0}section{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}#file{max-width:220px}#err{color:#ffc89a}@media(max-width:850px){main{display:block}nav{margin-top:12px}}
+</style>
+<small>ROGTRY　 /　 战斗表现研究　 /　 2026.12.27</small><h1>一次出手，玩家能看清什么？</h1>
+<main><div><video id="v" muted controls playsinline preload="metadata"></video>
+<section><button id="again">重看本段</button><button id="step">前进 0.1 秒</button><select aria-label="播放速度" id="rate"><option value=".25">0.25 倍</option><option value=".5" selected>0.5 倍</option><option value="1">原速</option></select><button id="all">从这里连续播放</button></section>
+<div id="err"></div><article><h2 id="title"></h2><p id="seen"></p><b>RogTry 试做建议</b><div id="idea"></div></article></div><nav id="list"></nav></main>
+<footer>片段来自用户提供的《奥奇传说》录屏，时间为近似定位。仅分析画面，未判断音效。无法自动载入时可重新选择本机原片。<input id="file" type="file" accept="video/mp4">
+<p>中央大数字在本场始终为 1，左右小数字分别递增，最后可见 12 和 11。录像未包含第二回合，无法确认小数字是否按回合重置。绿色箭头与倍率标签的精确机制也未证实。</p>
+<p>项目现状　minimal_battle.gd 每次定时推进一次模拟，场景间隔为 0.18 秒。战斗中以格位高亮、状态条和日志为主。建议复用 battle_simulation.gd 的实际事件，按“行动者 → 技能与目标 → 结果 → 状态与积魂 → 下一动作”播放。额外行动独立呈现，受控跳过单列，封技改普攻说明原因。每次只结算一次，暂停和倍速仅改变展示时间。</p></footer>
+<script>
+const clips=[
+[6.8,9.6,"开场与第一击","双方阵型出现，顶部显示两端通灵技和中央 0｜1｜1。右阵闪光后，左阵浮出伤害和连击。","入场强化先显示来源与受益者，第一击开始前给玩家看清两队初始状态的时间。"],
+[9.6,13.4,"气势与通灵分开看","头顶浮出气势 +25，右侧顶部条出现绿色箭头。日志可见气势满了。不能据箭头方向判断增减。","角色气势只在角色附近显示。双方积魂使用独立分段条和实际数值，变化时短暂标出原因。"],
+[13.45,16.5,"超杀技与格挡","底部日志出现超杀技。无关角色淡出，命中点出现蓝色防护效果，格挡与数值相邻。","气势技提前显示施放者和技能名，短暂压暗无关角色。被格挡也要展示实际损血。"],
+[16.6,19.5,"轮到另一方","顶栏由 0｜1｜2 变到 1｜1｜2。左方紫色角色出手，右侧目标出现暴击和 0。","顶部单独标明当前回合、双方出手次数。暴击判定与实际扣血分开呈现，零伤害只在有依据时解释原因。"],
+[19.6,21.6,"恢复与受击","局部交锋后全阵恢复，左侧角色附近出现绿色 +620000。","将真实恢复量锚定到受益者，和伤害、护盾变化错开。"],
+[22,25.8,"连续攻击的辨识","同一左侧角色多次出现，右侧目标被火焰覆盖，画面边缘泛红。日志出现超杀技，顶部左侧计数变化。","将一次技能的多段命中归组。额外出手另起一条，注明触发来源，避免把命中段数算成行动次数。"],
+[26,29.4,"左方通灵表现","灵盾增加与气势减少同时出现。约 27.25 秒左侧紫条亮满，随后清空，阵内出现金色光团，紫色角色紧接着行动。","按积魂、消耗、变身、立即行动分别展示，保留超出阈值的剩余魂数，不按参考画面强制清零。"],
+[32.8,35.9,"多目标与多段伤害","局部攻击后全阵出现多组浮字，可见连击、伤害和灵盾扣减。多个数字在近邻目标间发生重叠。","同一目标分行显示护盾吸收与实际扣血。多目标同步反馈，连击末尾汇总。"],
+[36,38.7,"右方通灵表现","约 36.25 秒右侧绿色条已满，37.25 秒附近清空，右阵光团出现，随后出现绿色角色。中央仍为 1。","双方使用镜像位置。没有通灵师的一方隐藏积魂条，变身和复生仅依据真实事件显示。"],
+[44,46.5,"护盾获得","可见白字灵盾 +1662289。数值与状态落在角色附近。","状态获得时显示名称与数值，持续期间留下图标，消失时说明耗尽、到期或净化。"],
+[53,58.5,"持续状态与吸收","部分血条附近有 ×1.1、×1.7 标签，白字灵盾扣减与血量数字分开。倍率具体含义不能由这一段确定。","短时浮字负责告诉玩家发生了什么。常驻图标可查看来源、剩余次数和期限，没有期限的效果不伪造回合数。"],
+[61.7,67.9,"相似技能的重复施放","右侧绿叶效果、左侧护盾反应和格挡重复出现。双方出手小数字继续变化。","普通攻击保留短前摇、目标反馈和归位。重复气势技可以压缩演出，保留技能名和每个目标的结果。"],
+[68.2,71.8,"最后一击与结算","左方出手后右侧出现蓝色旋风，右阵清空，顶部最后可见 12｜1｜11，随后出现胜利。","等待最后一击、阵亡、复生或通灵判定全部展示完毕再进入结算。"]
+];
+const el=id=>document.getElementById(id),v=el('v');let current=0,stop=Infinity;
+function show(i,play=true){current=i;let [s,e,t,a,b]=clips[i];stop=e;el('title').textContent=t;el('seen').textContent=a;el('idea').textContent=b;Array.from(el('list').children).forEach((x,j)=>x.setAttribute('aria-current',String(i===j)));if(v.readyState){v.currentTime=s;v.playbackRate=Number(el('rate').value);if(play)v.play()}}
+clips.forEach(([s,e,t],i)=>{let b=document.createElement('button');b.innerHTML='<time>'+new Date(s*1000).toISOString().slice(14,19)+'</time>'+t;b.onclick=()=>show(i);el('list').append(b)});
+v.ontimeupdate=()=>{if(v.currentTime>=stop){v.pause();stop=Infinity}};v.onloadedmetadata=()=>{el('err').textContent='';show(current,false)};v.onerror=()=>el('err').textContent='请在下方选择原始 MP4 文件。';
+el('rate').onchange=e=>v.playbackRate=Number(e.target.value);el('again').onclick=()=>show(current);el('step').onclick=()=>{v.pause();v.currentTime+=.1};el('all').onclick=()=>{stop=Infinity;v.play()};el('file').onchange=e=>{if(e.target.files[0])v.src=URL.createObjectURL(e.target.files[0])};show(0,false);v.src=encodeURI("file:///C:/Users/1/Videos/Captures/Air奥奇传说 2026-12-27 14-24-16.mp4");
+</script></html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RogTry · 调整布阵</title><link rel="stylesheet" href="journal.css"></head>
+<body>
+<main id="journal">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<defs>
+  <filter id="rough" x="-10%" y="-10%" width="120%" height="120%">
+    <feTurbulence type="fractalNoise" baseFrequency=".065" numOctaves="3" seed="21" result="ink"/>
+    <feDisplacementMap in="SourceGraphic" in2="ink" scale="2.8" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+  <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#5e3f1b" opacity=".18"/></pattern>
+  <pattern id="weave" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 4L4 0M3 6L6 3" fill="none" stroke="#fffacf" opacity=".09" stroke-width=".8"/></pattern>
+  <symbol id="sprig" viewBox="0 0 62 30">
+    <path d="M1 25Q30 26 58 4" stroke="currentColor" fill="none" stroke-width="1.6"/>
+    <path d="M12 25Q1 25 0 16Q8 17 12 25M21 23Q10 19 13 9Q21 12 21 23M32 19Q23 13 29 3Q35 12 32 19M43 13Q39 5 45 0Q49 7 43 13M50 10Q52 1 62 2Q60 10 50 10M18 24Q27 21 33 28Q24 32 18 24M32 19Q41 16 48 21Q40 25 32 19M44 13Q55 9 59 14Q51 18 44 13" fill="currentColor"/>
+  </symbol>
+  <symbol id="shield" viewBox="0 0 36 40">
+    <path fill="#245049" stroke="#472f1b" stroke-width="2.4" d="M2 6L18 1L34 6L33 20Q31 31 18 38Q4 31 3 20Z"/>
+    <path fill="none" stroke="#f5c56c" stroke-width="1.6" d="M5 8L18 4L31 8L30 20Q28 29 18 34Q8 28 6 20Z"/>
+    <path fill="#ffe6a3" d="M18 25Q18 11 27 10Q28 20 19 22L19 28L17 28L17 22Q9 21 9 14Q16 14 18 25"/>
+  </symbol>
+  <symbol id="tick" viewBox="0 0 24 24"><path d="M3 12L9 18L21 5" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="pennant" viewBox="0 0 36 36">
+    <g stroke="#513a27" stroke-width="1.7" stroke-linejoin="round"><path d="M5 33L10 4L12 5L7 33Z" fill="#b98046"/><circle cx="11" cy="4" r="2.5" fill="#f8ba4d"/>
+    <path d="M11 6Q20 1 24 6Q27 9 35 6L29 13L33 19Q26 22 21 18Q16 15 9 19Z" fill="#da5825"/></g>
+    <path d="M15 11L18 10L20 8L21 11L24 13L20 13L18 15L18 13Z" fill="#ffecac"/>
+  </symbol>
+
+</defs></svg>
+<header>
+<button id="back"><svg viewBox="0 0 32 26"><path d="M29 12H4M13 3L3 12L13 22" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>出战准备</button>
+<div class="banner">
+<svg class="cloth" viewBox="0 0 346 85"><g filter="url(#rough)" stroke="#372f21" stroke-width="2.3" stroke-linejoin="round">
+<path fill="#aa4420" d="M48 18L2 12L16 39L4 64L53 60L68 73L66 23ZM298 18L344 12L330 39L342 64L293 60L278 73L280 23Z"/>
+<path fill="#78341a" d="M38 47L68 73L67 43ZM308 47L278 73L279 43Z"/>
+<path id="ribbon" d="M37 5Q173 12 309 5L305 62Q175 72 40 62Z" fill="#21554c"/>
+<use href="#ribbon" fill="url(#weave)"/>
+<path d="M44 11Q173 18 302 11M47 56Q170 65 299 56" stroke="#f9d591" stroke-width="1.3" fill="none"/>
+</g><use href="#sprig" x="256" y="20" width="37" height="24" transform="rotate(12 256 20)" color="#f5cc81"/><use href="#sprig" x="256" y="20" width="37" height="24" transform="translate(346) scale(-1 1) rotate(12 256 20)" color="#f5cc81"/></svg>
+<h1>调整布阵</h1></div>
+<button id="relic" aria-label="破晓战旗，稀有，悬停查看效果" aria-pressed="false"></button>
+</header>
+<aside id="rail">
+<svg viewBox="0 0 72 550" class="cloth" preserveAspectRatio="none"><g filter="url(#rough)"><path id="strap" d="M3 3Q35 0 68 3L69 544L36 524L4 545Z" fill="#22483f" stroke="#352d1f" stroke-width="2.4"/><use href="#strap" fill="url(#weave)"/><path d="M9 9H63L64 533L36 517L10 533Z" fill="none" stroke="#ecca8c" stroke-dasharray="5 3" stroke-width="1.2"/></g></svg>
+<svg class="crest"><use href="#shield"/></svg><h3>装备</h3><div id="bag"></div>
+<svg class="tail"><use href="#sprig"/></svg>
+</aside>
+<section id="patterns"><h2>切换阵型</h2><nav></nav></section>
+<section id="field">
+<div class="heading"><svg class="flag"><use href="#pennant"/></svg><h2 id="current"></h2><b id="total"></b><div class="depth">后排 <svg viewBox="0 0 62 14"><path d="M2 7H60M10 2L2 7L10 12M52 2L60 7L52 12" stroke="currentColor" stroke-width="1.6" fill="none"/></svg> 前排</div></div>
+<div id="map"></div><div id="board"></div>
+</section>
+<section id="bench">
+<div class="bench-title"><i></i><svg><use href="#sprig"/></svg><h2>备战席</h2><svg><use href="#sprig"/></svg><i></i></div>
+<div class="tools">
+<label><svg viewBox="0 0 26 26"><circle cx="10" cy="10" r="7.4" stroke-width="2.4" stroke="currentColor" fill="none"/><path d="M16 16L23 23" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></svg><input id="search" type="search" autocomplete="off" aria-label="搜索角色名或职业" placeholder="搜索角色名 / 职业"></label>
+<div id="filter"><button aria-pressed="true">全部</button><button aria-pressed="false">未上阵</button></div>
+</div>
+<div id="roster"></div>
+<div id="empty" hidden></div>
+<div id="drop" hidden>松开下阵 · 装备保留</div>
+</section>
+<div id="notes"><span><b>!</b> 切换阵型后全员下阵，装备保留</span><span><b>1</b> 数字为出手顺序</span></div>
+<footer>
+<div id="hint"><svg viewBox="0 0 32 32"><path stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round" d="M10 27L3 17Q3 12 7 15L11 19V6Q13 2 16 6V15V11Q19 8 21 12V15Q24 10 26 15L28 16L27 24L24 28H11Z"/></svg><span role="status">拖动头像上阵或换位　·　悬停查看技能　·　右键固定说明</span></div>
+<button id="done"><svg><use href="#tick"/></svg>完成布阵</button>
+</footer>
+<div id="tip" hidden></div><div id="ghost" hidden></div><div id="landing" hidden></div><div id="overlay" hidden><article role="dialog" aria-modal="true" aria-labelledby="dialogTitle"></article></div>
+</main><script src="journal.js"></script></body></html>

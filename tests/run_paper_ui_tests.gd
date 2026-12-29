@@ -1,7 +1,7 @@
 extends SceneTree
 const SCENE := preload("res://scenes/battle/minimal_battle.tscn")
 const Paper := preload("res://scripts/ui/paper_ui.gd")
-const OUT := "res://.godot/paper-ui-20261225/"
+const OUT := "res://.godot/compact-ui-20261226/"
 var failures := 0
 var checks := 0
 func _initialize() -> void:
@@ -18,10 +18,12 @@ func capture(title: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(OUT + title + ".png")
 func click(control: Control) -> void:
+	await settle()
 	var point := control.get_global_rect().get_center()
 	var motion := InputEventMouseMotion.new()
 	motion.position = point
 	root.push_input(motion, true)
+	await process_frame
 	for pressed in [true, false]:
 		var event := InputEventMouseButton.new()
 		event.position = point
@@ -66,6 +68,14 @@ func run() -> void:
 		view.finish_editing()
 		await settle()
 		await capture("preview-%d" % resolution.x)
+		check(view.summary.visible and view.effects.text.contains("生命强化"), "Preview shows actual encounter effect")
+		check(ui.get_node("%AllyGrid").size.x < ui.size.x * 0.30, "Compact preview grid")
+		await click(view.enemy_button)
+		await settle()
+		check(view.enemy_popup.visible and view.enemy_body.size.x > 250, "Enemy detail beside compact formation")
+		await capture("enemy-%d" % resolution.x)
+		view.enemy_popup.hide()
+		await settle()
 		await click(view.edit_button)
 		await settle()
 		check(view.editing and view.roster_panel.visible and not ui._start_button.visible, "Editor has roster, no start")

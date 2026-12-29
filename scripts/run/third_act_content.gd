@@ -45,6 +45,7 @@ static func create_act() -> ActDefinition:
 		_event(&"relic_exchange", "遗响祭台", "祭台回应着你携带的局内遗物。付出已展示的旧物与金币，可以换取另一件遗物；幕首遗物不参与置换。", 15, 0, 0),
 	])
 	act.events.append_array(preload("res://scripts/run/chapter_choice_events.gd").third_events())
+	act.expand_enemy_formation()
 	return act
 
 static func ordinary_pool() -> Array[EncounterDefinition]:
