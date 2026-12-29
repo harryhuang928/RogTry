@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RogTry · 首轮试玩</title>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RogTry · 首轮联动</title>
 <style>
 :root{color-scheme:dark;--paper:#ffedc9;--gold:#ffce76;--mint:#a6e5d0;--line:#45685c}*{box-sizing:border-box}
 body{background:radial-gradient(ellipse at top left,#20493d 0,#0b2925 57%,#0b2424);margin:0;color:var(--paper);font:15px/1.65 "Microsoft YaHei",sans-serif;min-height:100vh}
@@ -10,7 +10,7 @@ a{color:var(--mint);text-underline-offset:5px}
 button{cursor:pointer;border:1px solid var(--line);background:#153930;color:var(--paper);border-radius:7px;padding:6px 12px;font:inherit}
 button[aria-pressed=true]{background:var(--paper);color:#244335;border-color:var(--gold)}
 button:hover,button:focus-visible{border-color:var(--gold);outline:none}
-nav{margin:15px 0}#tabs{display:flex;gap:8px}#tips{font-size:13px;color:#c1d9cd}
+nav{margin:15px 0}#tabs{display:flex;gap:8px;flex-wrap:wrap}#tips{font-size:13px;color:#c1d9cd}
 section{display:grid;grid-template-columns:minmax(0,1fr) minmax(265px,22%);gap:20px}
 #shot{width:100%;display:block;border-radius:10px;aspect-ratio:16/9;background:#153930;box-shadow:0 10px 30px #0002}
 #open{display:block;align-self:start}aside{display:flex;flex-direction:column;border-top:3px solid var(--gold);padding-top:14px}
@@ -22,7 +22,7 @@ footer{margin-top:18px;border-top:1px solid var(--line);padding-top:13px;font-si
 @media(max-width:920px){section{display:block}aside{margin-top:15px}main{width:93%}h1{font-size:24px}#tabs button{font-size:13px;padding:6px 8px}#tips{display:none}#steps button{flex:1 0 27%}}
 </style>
 <main>
-<header><h1><span>ROGTRY</span>谁能接上第二手？</h1><div class="row"><a href="../opening-play-20261230.md">试玩步骤</a><a href="../opening-references-20261230.md">视频时间点</a></div></header>
+<header><h1><span>ROGTRY</span>这次挡招帮到了谁？</h1><div class="row"><a href="../team-links-20261230.md">护阵试玩</a><a href="../opening-play-20261230.md">传令试玩</a><a href="../opening-references-20261230.md">视频时间点</a></div></header>
 <nav><div id="tabs"></div><div id="tips">方向键切换 · 点击画面查看原图</div></nav>
 <section><a id="open" target="_blank" rel="noopener"><img id="shot" alt=""></a>
 <aside aria-live="polite"><div id="n"></div><h2 id="title"></h2><div id="key"></div><p id="text"></p><p id="note"></p>
@@ -31,6 +31,21 @@ footer{margin-top:18px;border-top:1px solid var(--line);padding-top:13px;font-si
 </main>
 <script>
 const groups=[
+['第三站护阵',[
+['guard-03-drag-1','徽章','先让结界师穿好徽章','一条腰带，三面圆盾','用 supply-16 开局，选破晓战旗，依次买第 1、4、2 张。走第 5 列、第 4 列。两场掉落腰带和圆盾，自选再拿两面圆盾。','把腰带、圆盾先后拖给结界师。另两面圆盾拖给艾米，合成不落壁垒。'],
+['guard-04-forge','守望','把守望刻在普攻上','结界师　·　普通攻击','选中结界师的普攻，再选守望。橙色提示会读出已穿的徽章。点右下角确认，下一站走第 5 列。','守望保护生命比例最低的友方。这次它会保护谁？'],
+['guard-05-off-axis','移开后排','把战旗手放在我 6','正后格空了','第三站进入调整布阵，拖战旗手到我 6。敌方选目标也会变化。守望和徽章仍能生效，但找不到不落壁垒要保护的后排。','留意敌 6 勇者和敌 8 法师的目标。移动后先看推演。'],
+['guard-06-plan','移回我 5','回到艾米正后方','我 2 艾米　→　我 5 战旗手','把战旗手放回我 5，开战前就能看到第六手会发生的反制和穿透。','我 4 结界师施盾，我 2 艾米挡招，我 5 战旗手借到穿透。'],
+['guard-07-action-5','第五手','结界师交出免疫','守望　·　攻击免疫 1 层','结界师普攻，守望把免疫给了艾米。此时尚未回气，也还没有破甲。','让敌 6 勇者出手，看看伤害和气势。'],
+['guard-07-action-6','第六手','一次免疫，三人配合','0 点伤害　·　25 → 70 气','守望回 25 气，守护者徽章再回 20 气，并给攻击者附上 20% 破甲。不落壁垒把穿透交给正后方战旗手。','战场人物下方显示穿透待发和反制破甲。'],
+['guard-07-action-7','第七手','战旗手用掉穿透','敌 2 守卫　−2125','这次普攻带有穿透。敌 2 当时没有免疫，因此这 2125 点是实战伤害，无法归因于穿透。','对方有免疫时，穿透可以绕过它，盾仍留着。'],
+['guard-08-history','战报','从记录核对每份收益','回气 +25 和 +20 分开列出','点记录可暂停，金色行写明是谁提供效果、谁接到效果。实际气势变化合计 +45。','本场 4 回合、28 手获胜。换一个站位，先用推演复核。']]],
+['后两幕换人',[
+['leader-oath','第二幕','先看战旗手在帮谁','断誓城主　·　敌方 8 人','敌 9 战旗手紧跟敌 6 断誓书记，书记能获得气势支援。敌 4 护誓官负责免疫，优先处理哪一边，取决于己方输出。','act-one-19 的实际阵容。下路艾米和法师用法攻应对铁甲，6 回合 69 手获胜。'],
+['leader-reserve','第三幕','看懂盾卫令','终焉灵枢　·　敌方 9 人','盾卫令落在敌 3 枪兵身上。我 3 万蚀术士和我 6 艾米与将领同路，但开局攻击能否打进去？','中间的金色提示会列出备战席上能穿透免疫的疾风枪圣。'],
+['leader-reserve-forecast','换人前','首轮两次免疫','未压制　·　34 手落败','当前阵容速度 4000，敌方 4304。推演首行显示敌 3 号令没有被压制。','保留阵型、装备归属、遗物和战斗种子，接下来只换我 3 的人选。'],
+['leader-spear','只换我 3','穿透交给谁','我 3　·　疾风枪圣','从备战席换上枪兵的晋升形态。新队员没有穿装备，我方速度降至 3950，仍然敌方先手。','我 6 艾米的三件装备没有移动。'],
+['leader-spear-forecast','换人后','第 4 手压制盾卫','5 回合　·　59 手获胜','第一回合将领只成功免疫一次。疾风枪圣穿透后暂时压制号令，后续同路攻击可以跟进。','这是同一套已获得资产下的两次战斗。换人同时改变了技能、属性和行动时机。']]],
 ['第四站实战',[
 ['06-command-plan','首轮推演','先看谁能出手','我方 2100　敌方 2053','烛黎在我 2，法师在正后方的我 5。法师现在只有 100 气，能否赶在守卫出手前击倒敌 2 枪兵？','试着先读左侧阵位和中间的行动顺序，再看下一张。'],
 ['07-action1','第一手','烛黎先开大','11380 伤害　余 2018','枪兵还活着。烛黎把 50 气和一次立即出手的机会传给正后格法师。','法师的气势从 100 补到 150。若两人中间隔了空格，这次传令会落空。'],
@@ -53,7 +68,7 @@ const groups=[
 ];
 const $=x=>document.getElementById(x);let g=0,i=0;
 function buttons(id,labels,at,handler){$(id).replaceChildren(...labels.map((v,j)=>{const b=document.createElement('button');b.textContent=v;b.setAttribute('aria-pressed',at===j);b.onclick=()=>handler(j);return b}))}
-function render(){let rows=groups[g][1],row=rows[i];$('n').textContent=String(i+1).padStart(2,'0')+' / '+String(rows.length).padStart(2,'0');$('shot').src=$('open').href=row[0]+'.png';$('shot').alt=row[2];['title','key','text','note'].forEach((n,j)=>$(n).textContent=row[j+2]);$('source').textContent=g===2?'操作示例 · 为核对界面，测试预置材料和角色':'正式冒险 · supply-4 · 通过招募、事件与实际战斗取得全部资源';buttons('tabs',groups.map(a=>a[0]),g,j=>{g=j;i=0;render()});buttons('steps',rows.map(a=>a[1]),i,j=>{i=j;render()})}
+function render(){let rows=groups[g][1],row=rows[i];$('n').textContent=String(i+1).padStart(2,'0')+' / '+String(rows.length).padStart(2,'0');$('shot').src=$('open').href=row[0]+'.png';$('shot').alt=row[2];['title','key','text','note'].forEach((n,j)=>$(n).textContent=row[j+2]);$('source').textContent=g===0?'正式冒险 · supply-16 · 首轮行动逐手核对':g===1?'正式冒险 · act-one-19 · 已获得的队伍和装备，第三幕只换一人':g===4?'操作示例 · 为核对界面，测试预置材料和角色':'正式冒险 · supply-4 · 通过招募、事件与实际战斗取得全部资源';buttons('tabs',groups.map(a=>a[0]),g,j=>{g=j;i=0;render()});buttons('steps',rows.map(a=>a[1]),i,j=>{i=j;render()})}
 function move(n){let l=groups[g][1].length;i=(i+n+l)%l;render()}
 $('next').onclick=()=>move(1);$('prev').onclick=()=>move(-1);document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)});render()
 </script></html>

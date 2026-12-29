@@ -239,6 +239,7 @@ func step() -> Dictionary:
 	var resolutions: Array[Dictionary] = []
 	var damage_deaths: Array[BattleUnit] = []
 	if payload.deals_damage:
+		effects.current.fallen = damage_deaths
 		effects.prepare_bonuses(actor)
 		var pierced := {}
 		var spearhead := field_order.leads_attack(actor)
@@ -298,6 +299,8 @@ func step() -> Dictionary:
 				damage_deaths.append(victim)
 				effects.current.kills += 1
 			elif resolved.outcome not in [&"MISS", &"IMMUNE"]:
+				# Follow an earlier seal before on-hit effects can bind the same target again.
+				if lost > 0: effects.links.follow_control(actor,victim)
 				victim.gain_morale(rules.hit_received_morale)
 				var hit_context := effects.current.duplicate()
 				hit_context.had_breach = options.armor_down > 0 or options.magic_down > 0
@@ -310,6 +313,8 @@ func step() -> Dictionary:
 				if resolved.outcome == &"BLOCK": effects.emit(&"block", victim, hit_context)
 	if not ultimate:
 		actor.gain_morale(rules.basic_attack_morale)
+	effects.finish_wards()
+	effects.links.after_hits(actor,resolutions)
 	effects.after_action(actor)
 	var event := _record({
 		"type": &"attack" if payload.deals_damage else &"skill",
@@ -444,12 +449,12 @@ func _award_spirit_souls(team: StringName, amount: int, reason: StringName, sour
 	for fighter: BattleUnit in units:
 		if fighter.team_id != team:
 			continue
-		if reason != &"first_death":
+		if reason not in [&"first_death",&"spirit_chime"]:
 			var mode := &"action" if reason in [&"action", &"extra_action"] else reason
 			if fighter.soul_mode != mode and not (fighter.soul_mode == &"chain" and mode == &"action"): continue
 		var requested := amount
 		if reason == &"first_death": requested = fighter.first_death_souls
-		elif fighter.soul_mode == &"chain": requested = mini(fighter.soul_chain_cap, int(effects.chain_actions.get(source, 1)))
+		elif reason != &"spirit_chime" and fighter.soul_mode == &"chain": requested = mini(fighter.soul_chain_cap, int(effects.chain_actions.get(source, 1)))
 		var before := fighter.spirit_souls
 		var gained := fighter.gain_spirit_souls(requested)
 		if gained > 0:

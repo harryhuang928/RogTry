@@ -7,6 +7,7 @@ const Guide := preload("res://scripts/ui/field_guide.gd")
 const Recipes := preload("res://scripts/ui/recipe_guide.gd")
 const Patterns := preload("res://scripts/skills/workshop_patterns.gd")
 const RUST := Paper.Journal.RUST
+var team_flow: RunFlowState
 var bag: EquipmentInventory
 var source_uid := -1
 var part := ""
@@ -229,20 +230,14 @@ func _track(button: Button, id: String) -> void:
 	button.set_meta("ring",ring)
 	button.mouse_entered.connect(_hover.bind(id))
 	button.focus_entered.connect(_hover.bind(id))
-	button.pressed.connect(_choose.bind(id))
+	Recipes.bind_hold(button,false,_choose.bind(id))
+	button.pressed.connect(func():
+		if not button.get_meta("gear_held",false): _choose(id))
 	button.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			pinned = not (pinned and chosen == id)
 			_show(id)
 			button.accept_event())
-	var hold := Timer.new()
-	hold.one_shot = true
-	hold.wait_time = Recipes.HOLD_TIME
-	button.add_child(hold)
-	button.button_down.connect(func(): hold.start())
-	button.button_up.connect(hold.stop)
-	button.mouse_exited.connect(hold.stop)
-	hold.timeout.connect(_choose.bind(id))
 
 func _hover(id: String) -> void:
 	if not pinned and chosen != id: _show(id)
@@ -316,6 +311,9 @@ func _show(id: String) -> void:
 		attributes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_line(row,loc.slots[i],15,Paper.JADE if loc.slots[i]=="备战栏" else RUST).name = "Source%d" % i
 	var help: String = loc.hint if loc.hint else "仅消耗备战栏散件，成装不可拆分。"
+	if not loc.hint and not _note:
+		var support := preload("res://scripts/ui/team_link_advice.gd").recipe(team_flow,id)
+		if support: help = "不可拆分  ·  " + support
 	if _note: help = _note + ("  " + loc.hint if loc.hint else "")
 	var status := _line(_right,help,15,RUST if loc.hint else Paper.MUTED)
 	status.name = "RecipeAdvice"

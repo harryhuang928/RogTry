@@ -10,6 +10,7 @@ var exit_button: Button
 var skip_button: Button
 var log_button: Button
 const Paper := preload("res://scripts/ui/paper_ui.gd")
+const Forecast := preload("res://scripts/ui/opening_forecast.gd")
 const GUIDE := preload("res://scripts/ui/field_guide.gd")
 @onready var relic_strip := preload("res://scripts/ui/relic_strip.gd").new()
 var _pointer := Vector2(-1000, -1000)
@@ -142,7 +143,11 @@ func toggle_log() -> void:
 			journal.push_color(RED if "敌方 " in heading else MINT if "我方 " in heading else GOLD)
 			journal.add_text(heading)
 			journal.pop()
-			journal.add_text(entry.substr(heading.length()))
+			for line in entry.substr(heading.length()).split("\n",false):
+				journal.add_text("\n")
+				journal.push_color(GOLD if line.begins_with("  › ") else WHITE)
+				journal.add_text(line)
+				journal.pop()
 		journal.show()
 		Paper.Motion.enter(journal, Vector2(0, 18))
 
@@ -210,7 +215,11 @@ func begin(sim: BattleSimulation, intro: String) -> void:
 		if not sim.encounter_buff_runtime.ids.is_empty(): order_caption += " +%d" % sim.encounter_buff_runtime.ids.size()
 	buff_detail = sim.encounter_buff_runtime.describe()
 	next_detail = buff_detail
+	var entry_links := PackedStringArray()
 	for e in sim.events:
+		if e.type == &"team_link" and e.action == 0:
+			entry_links.append(Forecast.link_text(sim,e))
+			_note(e.target,e.badge)
 		if e.type == &"field_order": _note(e.entity,e.label)
 		if e.type == &"control_blocked": _note(e.target,"挡住"+KeywordRuntime.control_name(e))
 		if e.type == &"encounter_buff_triggered": _note(e.entity,_buff_text(e))
@@ -218,6 +227,7 @@ func begin(sim: BattleSimulation, intro: String) -> void:
 	for id in after:
 		if after[id].status != "": _note(id,after[id].status.get_slice("\n",0))
 	history.append(title+"  "+summary)
+	for link in entry_links: history[-1] += "\n  › 入场  "+link
 	if buff_names != "": history.append(buff_detail)
 	for id in notes: history.append(_name_of(id)+"  "+" / ".join(notes[id]))
 	impact = 0.0
@@ -275,7 +285,7 @@ func _buff_text(e: Dictionary) -> String:
 	return "%s · %s +%d" % [EncounterBuffCatalog.DATA[e.buff_id][0],stat,e.amount]
 
 func _relic_text(e: Dictionary) -> String:
-	return preload("res://scripts/ui/opening_forecast.gd").relic_text(e)
+	return Forecast.relic_text(e)
 
 func _note(id: StringName, text: String) -> void:
 	if not notes.has(id): notes[id] = PackedStringArray()
@@ -306,6 +316,8 @@ func play(sim: BattleSimulation, action: Dictionary, events: Array) -> void:
 	var details := PackedStringArray()
 	var highlights := PackedStringArray()
 	var reported := {}
+	var links := PackedStringArray()
+	var extra_notes := PackedStringArray()
 	if before.has(actor):
 		var u: Dictionary = before[actor]
 		var side := "我方" if u.team == &"ally" else "敌方"
@@ -347,20 +359,25 @@ func play(sim: BattleSimulation, action: Dictionary, events: Array) -> void:
 			&"unit_died": _note(e.entity,"阵亡")
 			&"extra_action_granted":
 				if e.extra_kind not in [&"imprint",&"delayed"]: _note(e.actor,"追加行动")
+			&"team_link":
+				var info := Forecast.link_text(sim,e)
+				links.append(info)
+				highlights.append("%s · %s" % [e.title,e.badge])
+				_logged(reported,e.target,e.badge)
 			&"equipment_morale":
-				var line := preload("res://scripts/ui/opening_forecast.gd").gear_text(e)
+				var line := Forecast.gear_text(e)
 				details.append(_name_of(e.entity) + " " + line)
 				highlights.append(line)
 				_note(e.entity,String(e.label).get_slice(" ",0) + (" +%d气" % e.amount if e.amount else " · 满气"))
 			&"imprint_triggered":
 				if e.phase in ["command","relay"] and e.owner != e.target:
 					_handoffs.append(e)
-				var msg := preload("res://scripts/ui/opening_forecast.gd").imprint_text(sim,e)
+				var msg := Forecast.imprint_text(sim,e)
 				details.append(msg)
-				highlights.append(msg)
+				highlights.append("%s +%d气" % [e.mark,e.morale] if e.phase=="refund" else msg)
 				var tag: String = {"charge":"蓄势 · 150气","combo":"合击","command":"传令",
 					"delayed":"再动待发","relay":"接力待发","limit":"再动上限"}.get(e.phase,e.mark)
-				_note(e.target if e.phase not in ["combo","charge"] else e.owner,tag)
+				_logged(reported,e.target if e.phase not in ["combo","charge"] else e.owner,tag)
 				if e.phase in ["command","delayed","relay"]: recipients[e.target] = true
 			&"overtime_hp_lost": _note(e.entity,"超限 -%d" % e.hp_lost)
 			&"spirit_souls_gained":
@@ -374,18 +391,22 @@ func play(sim: BattleSimulation, action: Dictionary, events: Array) -> void:
 			&"encounter_buff_triggered":
 				_note(e.entity,_buff_text(e))
 			&"relic_support":
-				_note(e.entity,e.label)
+				_logged(reported,e.entity,e.label)
 				details.append(_name_of(e.entity) + " " + e.label)
 			&"relic_triggered":
 				_note(e.entity,_relic_text(e))
 	for entry in sim.effects.presentation:
 		if entry.hp != 0: _note(entry.target,"治疗 +%d" % entry.hp if entry.hp > 0 else "追伤 %d" % entry.hp)
-		elif entry.morale == 0 and entry.kind not in [&"stun",&"extra",&"heal",&"morale"]: _note(entry.target,entry.label)
-		var change: String = entry.label
+		elif entry.morale == 0 and entry.kind not in [&"stun",&"extra",&"heal",&"morale"]:
+			_logged(reported,entry.target,Forecast.display_effect(entry))
+		var change := Forecast.display_effect(entry)
 		if entry.hp != 0: change = "生命 %+d" % entry.hp
 		elif entry.morale != 0: change = "气势 %+d" % entry.morale
-		if (entry.hp != 0 or entry.morale != 0) and (String(entry.label).begins_with("锻印·") or String(entry.label).begins_with("成装·")):
-			change = String(entry.label).get_slice(" ",0) + " " + change
+		elif entry.kind==&"heal": change = "实际治疗 0"
+		elif entry.kind==&"morale": change = "气势已满"
+		if (entry.hp != 0 or entry.morale != 0 or entry.kind in [&"heal",&"morale"]) and (String(entry.label).begins_with("锻印·") or String(entry.label).begins_with("成装·")):
+			var name := String(entry.label).get_slice(" ",0).trim_prefix("成装·").trim_prefix("锻印·")
+			change = name+" · "+change
 		if effect == "support" and entry.source == actor:
 			recipients[entry.target] = true
 			highlights.append(_name_of(entry.target)+" "+change)
@@ -397,19 +418,32 @@ func play(sim: BattleSimulation, action: Dictionary, events: Array) -> void:
 		var delta_energy: int = after[id].energy-before[id].energy
 		if delta_energy != 0: _note(id,"气势 %+d" % delta_energy)
 		for line in String(after[id].status).split("\n",false):
-			if not String(before[id].status).contains(line): _note(id,line)
+			if not String(before[id].status).contains(line):
+				# The effect and its resulting stack used to appear twice in the journal.
+				var status_name := line.get_slice("：",0).get_slice("(",0).trim_prefix("[")
+				if reported.has(id) and reported[id].any(func(v): return status_name in v): continue
+				if line == "下次攻击穿透主目标免疫" and "穿透待发" in reported.get(id,[]): continue
+				if line.begins_with("缚敌刻印") and "待追击" in reported.get(id,[]): continue
+				_note(id,line.trim_prefix("[").trim_suffix("]"))
 		if before[id].status != "" and after[id].status == "" and after[id].hp > 0: _note(id,"状态结束")
 	for id in notes:
 		var remaining := PackedStringArray()
 		for note in notes[id]:
 			if note not in reported.get(id,[]): remaining.append(note)
-		if not remaining.is_empty(): details.append(_name_of(id)+" "+" / ".join(remaining))
+		if not remaining.is_empty(): extra_notes.append(_name_of(id)+" "+" / ".join(remaining))
 	if skipped: details.insert(0,"本次行动被控制阻止，不计入实际出手")
 	if sim.overtime_active: title = "超限  "+title
-	summary = "    ".join(details)
 	var sequence := "" if skipped or actor == &"" else " · 第 %d 手" % sim.action_number
-	history.append("第 %d 回合%s    %s\n%s" % [round_id,sequence,title,summary])
-	if not highlights.is_empty() and details.size() > 3: summary = "    ".join(highlights)
+	var report := "第 %d 回合%s    %s" % [round_id,sequence,title]
+	if not details.is_empty(): report += "\n" + "    ".join(details)
+	for link in links: report += "\n  › " + link
+	if not extra_notes.is_empty(): report += "\n" + "    ".join(extra_notes)
+	history.append(report)
+	if not links.is_empty() or details.size()+extra_notes.size()>3:
+		summary = _fit_brief(highlights if not highlights.is_empty() else extra_notes)
+	else:
+		details.append_array(extra_notes)
+		summary = _fit_brief(details)
 	if effect == "support" and recipients.is_empty() and before.has(actor):
 		summary = "无有效目标"
 		history[history.size()-1] += "  无有效目标"
@@ -421,6 +455,31 @@ func play(sim: BattleSimulation, action: Dictionary, events: Array) -> void:
 	if sim.phase == &"finished": length += 0.55
 	playing = true
 	queue_redraw()
+
+func _logged(reported: Dictionary, id: StringName, tag: String) -> void:
+	_note(id,tag)
+	if not reported.has(id): reported[id] = []
+	reported[id].append(tag)
+
+# Break only between complete effects. Keep two lines for visible rewards and
+# send longer multi-target lists to the scrollable history.
+static func _fit_brief(parts: PackedStringArray) -> String:
+	var lines := PackedStringArray()
+	var row := ""
+	var font := Paper.Journal.font(false)
+	for i in parts.size():
+		var next := row + ("    " if row else "") + parts[i]
+		var more := "    详见记录" if i < parts.size()-1 and lines.size() else ""
+		if font.get_string_size(next+more,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x <= 800:
+			row = next
+		elif row and lines.is_empty():
+			lines.append(row)
+			row = parts[i]
+		else:
+			row += "    详见记录"
+			break
+	if row: lines.append(row)
+	return "\n".join(lines)
 
 func _name_of(id: StringName) -> String:
 	if not before.has(id): return ""
@@ -532,7 +591,11 @@ func _draw() -> void:
 	if transforms.size() > 0 and time > impact+0.65:
 		var e: Dictionary = transforms.values()[0]
 		line = "%s  ·  通灵%s   消耗 %d 魂   剩余 %d 魂%s" % [e.actor_name,"复生" if e.revived else "变身",e.souls_spent,e.souls_after,"   立即行动" if e.immediate_granted else ""]
-	_text(line,Vector2(440,682),804,16,MINT)
+	if "\n" in line:
+		_text(line.get_slice("\n",0),Vector2(440,665),804,16,MINT)
+		_text(line.get_slice("\n",1),Vector2(440,683),804,16,MINT)
+	else:
+		_text(line,Vector2(440,678),804,16,MINT)
 	if buff_names != "":
 		_panel(buff_panel,Color("152e30ed"),12)
 		var detail := buff_detail if time < impact else next_detail
@@ -611,7 +674,7 @@ func _fighter(id: StringName, fade: float) -> void:
 		_bar(Vector2(-65,-50),130,4,float(u.energy)/maxf(1,u.cap),Color(GOLD,alpha))
 		if u.status != "":
 			var status: PackedStringArray = u.status.split("\n",false)
-			_text(status[0]+(" +%d" % (status.size()-1) if status.size()>1 else ""),Vector2(0,73),180,14,Color(GOLD,alpha))
+			_text(status[0].trim_prefix("[").trim_suffix("]")+(" +%d" % (status.size()-1) if status.size()>1 else ""),Vector2(0,73),180,14,Color(GOLD,alpha))
 		draw_set_transform(origin,0,Vector2.ONE*view_scale)
 	if elapsed < 0: return
 	if direct and elapsed < 0.82:

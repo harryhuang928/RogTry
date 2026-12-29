@@ -40,6 +40,9 @@ func _ready() -> void:
 	set_process(false)
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_node_ready():
+		if _dragging >= 0 and get_viewport().gui_is_dragging(): get_viewport().gui_cancel_drag()
+		cancel_selection()
 	if what == NOTIFICATION_DRAG_END and _dragging >= 0:
 		_dragging = -1
 		_clear_preview()
@@ -136,6 +139,8 @@ func reset(value: RunFlowState) -> void:
 	flow = value
 	if run != flow.run_id or visit != flow.visit_id or version != flow.shop.equipment.revision:
 		cancel_selection()
+		for b: Button in targets:
+			if is_instance_valid(b): Recipes.cancel_hold(b)
 	visit = flow.visit_id
 	run = flow.run_id
 	version = flow.shop.equipment.revision
@@ -183,10 +188,17 @@ func _activate(b: Button) -> void:
 	if b.get_meta("gear_held",false): return
 	_click(b.get_meta("gear_uid"), b.get_meta("gear_owner"), b.get_meta("gear_slot"))
 
+func _inspect_slot(b: Button) -> void:
+	if selected >= 0: hint.emit("已取消装备操作")
+	cancel_selection()
+	if b.has_meta(GUIDE.KEY): GUIDE.pin(b)
+
 func connect_slot(b: Button, uid: int, index: int, slot: int) -> void:
+	if b.has_meta("gear_receiver") and (uid != b.get_meta("gear_uid",-1) or index != b.get_meta("gear_owner",-2) or slot != b.get_meta("gear_slot",-2)):
+		Recipes.cancel_hold(b)
 	b.set_meta("gear_owner",index)
 	b.set_meta("gear_receiver",get_instance_id())
-	Recipes.bind_hold(b,false)
+	Recipes.bind_hold(b,false,_inspect_slot.bind(b))
 	b.set_meta("gear_slot",slot)
 	b.set_meta("gear_uid", uid)
 	if uid >= 0: GUIDE.bind_to(b, _gear_info.bind(uid,index))
@@ -211,6 +223,10 @@ func connect_slot(b: Button, uid: int, index: int, slot: int) -> void:
 
 func _right_click(event: InputEvent, b: Button) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		if event.button_mask & MOUSE_BUTTON_MASK_LEFT or get_viewport().gui_is_dragging():
+			Recipes.cancel_hold(b)
+			b.accept_event()
+			return
 		var uid: int = b.get_meta("gear_uid")
 		if uid < 0: return
 		b.accept_event()
@@ -261,7 +277,7 @@ func drop_portrait(pos: Vector2, data: Variant, index: int, node: Control) -> vo
 
 func _drag(_pos: Vector2, b: Button) -> Variant:
 	var uid: int = b.get_meta("gear_uid")
-	if uid < 0 or b.icon == null or b.get_meta("gear_held",false): return null
+	if uid < 0 or b.icon == null or not Recipes.can_drag(b): return null
 	cancel_selection()
 	_dragging = uid
 	selecting.emit()

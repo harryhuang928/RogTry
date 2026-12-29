@@ -154,32 +154,112 @@ static func equipment_data(def: EquipmentDefinition, record: Dictionary = {}, ba
 	data.body = "\n".join(lines)
 	return data
 
-static func bind_hold(node: Control, right_click := true) -> void:
+## Track one captured pointer in viewport coordinates. Leaving a button by a few
+## pixels, or the button itself animating, must not turn a hold into a click.
+class HoldGesture extends Timer:
+	enum { IDLE, WAITING, MOVING, CONSUMED }
+	const SLOP := 8.0
+	var phase := IDLE
+	var target: Control
+	var action: Callable
+	var origin := Vector2.ZERO
+	var sequence := 0
+	var finger := -1
+	var uid := -1
+	var deadline := 0
+
+	func _ready() -> void:
+		target = get_parent()
+		one_shot = true
+		ignore_time_scale = true
+		wait_time = HOLD_TIME
+		set_process_input(false)
+		timeout.connect(_hold)
+		target.visibility_changed.connect(_cancel)
+		target.gui_input.connect(_press)
+
+	func _press(event: InputEvent) -> void:
+		if not (event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT)): return
+		if not event.pressed: return
+		if event is InputEventScreenTouch and event.index != 0: return
+		sequence += 1
+		phase = WAITING
+		finger = event.index if event is InputEventScreenTouch else -1
+		origin = target.get_global_transform_with_canvas() * event.position
+		uid = target.get_meta("gear_uid",-1)
+		target.set_meta("gear_held",false)
+		deadline = Time.get_ticks_msec() + int(HOLD_TIME*1000)
+		set_process_input(true)
+		start()
+
+	func _input(event: InputEvent) -> void:
+		if phase == IDLE: return
+		if event.is_action_pressed("ui_cancel"):
+			_cancel()
+			return
+		if finger < 0:
+			if not event is InputEventMouse: return
+			if event is InputEventMouseButton and (event.button_index != MOUSE_BUTTON_LEFT or event.pressed): return
+		elif not (event is InputEventScreenDrag or event is InputEventScreenTouch) or event.index != finger:
+			return
+		if phase == WAITING and origin.distance_to(event.position) > SLOP:
+			# Movement can cancel a click before native dragging starts. Check the
+			# release position too, in case no intervening motion event was sent.
+			stop()
+			phase = MOVING
+			target.set_meta("gear_held",true)
+		if event is InputEventMouseMotion or event is InputEventScreenDrag: return
+		if event.canceled: _cancel()
+		if phase == WAITING and Time.get_ticks_msec() >= deadline: _hold()
+		stop()
+		set_process_input(false)
+		# Button.pressed runs later in this same event. A second down may even
+		# arrive in the same frame, so only clear the matching sequence.
+		_finish.call_deferred(sequence)
+
+	func _hold() -> void:
+		if phase != WAITING: return
+		_cancel()
+		if not target.is_visible_in_tree() or get_viewport().gui_is_dragging(): return
+		if target.get_meta("gear_uid",-1) != uid: return
+		if action.is_valid(): action.call()
+		elif target.has_meta(Guide.KEY): Guide.pin(target)
+
+	func _cancel() -> void:
+		if phase == IDLE: return
+		stop()
+		phase = CONSUMED
+		target.set_meta("gear_held",true)
+
+	func _finish(id: int) -> void:
+		if sequence != id or not is_instance_valid(target): return
+		phase = IDLE
+		set_process_input(false)
+		target.set_meta("gear_held",false)
+
+	func _notification(what: int) -> void:
+		if phase == IDLE: return
+		if what == NOTIFICATION_DRAG_BEGIN or what == NOTIFICATION_APPLICATION_FOCUS_OUT: _cancel()
+		if what == NOTIFICATION_DRAG_END: _finish.call_deferred(sequence)
+
+static func cancel_hold(node: Control) -> void:
+	if node.has_meta("recipe_hold"): node.get_meta("recipe_hold")._cancel()
+
+static func can_drag(node: Control) -> bool:
+	var hold: HoldGesture = node.get_meta("recipe_hold",null)
+	if hold == null: return true
+	return hold.phase in [HoldGesture.WAITING,HoldGesture.MOVING] and hold.uid == node.get_meta("gear_uid",-1)
+
+static func bind_hold(node: Control, right_click := true, action := Callable()) -> void:
 	if node.has_meta("recipe_hold"): return
-	var timer := Timer.new()
-	timer.one_shot = true
-	timer.wait_time = HOLD_TIME
-	node.add_child(timer)
-	node.set_meta("recipe_hold",true)
-	timer.timeout.connect(func():
-		if node.is_visible_in_tree() and not node.get_viewport().gui_is_dragging() and node.has_meta(Guide.KEY):
-			node.set_meta("gear_held",true)
-			Guide.pin(node))
-	node.mouse_exited.connect(timer.stop)
-	node.visibility_changed.connect(timer.stop)
-	node.gui_input.connect(func(event: InputEvent):
-		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-			if right_click and node.has_meta("gear_uid") and node.has_meta(Guide.KEY): Guide.pin(node)
-		elif event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
-			if event.pressed:
-				node.set_meta("gear_held",false)
-				timer.set_meta("start",event.position)
-				timer.start()
-			else:
-				timer.stop()
-				node.call_deferred("set_meta","gear_held",false)
-		elif (event is InputEventMouseMotion or event is InputEventScreenDrag) and not timer.is_stopped():
-			if event.position.distance_to(timer.get_meta("start")) > 8.0: timer.stop())
+	var hold := HoldGesture.new()
+	hold.action = action
+	node.set_meta("recipe_hold",hold)
+	node.add_child(hold)
+	if right_click:
+		node.gui_input.connect(func(event: InputEvent):
+			if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+				if node.has_meta("gear_uid") and node.has_meta(Guide.KEY): Guide.pin(node))
 
 static func open(host: Control, flow: RunFlowState, source_uid := -1, refresh := Callable()) -> Control:
 	if flow == null or flow.workshop == null or not host.is_inside_tree(): return null

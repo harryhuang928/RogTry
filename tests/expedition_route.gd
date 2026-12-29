@@ -5,6 +5,7 @@ var equipped: Array[int] = []
 var planned: Array[String] = ["C02","C02","C01","C02","C02","C14","C03","C14","C14","C14","C03","C03"]
 var chosen := 0
 var carry := -1
+var link_kit := ""
 var command_kit := false
 var flex_kit := false
 var issuer := -1
@@ -47,6 +48,7 @@ func shop(flow: RunFlowState, investment_order: Array = []) -> void:
 	if team.is_empty(): return
 	var core: int = carry if carry in team else team[0]
 	var bag := store.equipment
+	if link_kit and not preload("res://tests/link_kits.gd").prepare(self,flow,team,core): return
 	if command_kit and not _command(flow,team,core): return
 	while flow.workshop.supplies>0:
 		if not transact(flow,"claim",[planned[chosen%planned.size()]]): break

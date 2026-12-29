@@ -9,6 +9,7 @@ const OUT := "res://../../outputs/RogTry-opening-rewards-20261230/"
 var checks := 0
 var failures := 0
 var rounds := {1: [], 3: []}
+var action_counts := {1: [], 3: []}
 var drops := {}
 var choices_used := [0, 0, 0]
 
@@ -68,6 +69,11 @@ func first_fights(key: String, team_size: int, refresh: bool) -> Array:
 		check(sim.result == &"ally", "Opening victory %s row %s team %s" % [key,row,flow.player_layout])
 		if sim.result != &"ally": return []
 		rounds[team_size].append(sim.round_number)
+		action_counts[team_size].append(sim.action_number)
+		if key == "supply-19" and team_size == 1:
+			check(sim.get_unit(&"ally",2).definition_id == &"escort", "Real single-escort reproduction")
+			check(sim.round_number <= 10 and sim.action_number <= 30, "Avoid the 21-round double-guard stall")
+			print("SUPPLY_19 row=", row, " rounds=", sim.round_number, " actions=", sim.action_number)
 		var before := shop.gold
 		var result := flow.make_result(&"victory")
 		result.equipment_metrics = EquipmentInventory.battle_metrics(sim, flow.STARTER_ROSTER)
@@ -301,7 +307,9 @@ func run() -> void:
 		check(a == b, "Same path and seed reproduce loot across different purchases and refreshes")
 	for n in rounds:
 		var values: Array = rounds[n]
-		print("OPENING hires=", n, " battles=", values.size(), " mean rounds=", float(values.reduce(func(a,b): return a+b,0))/maxi(1,values.size()), " max=",values.max(), " drops=", drops)
+		var turns: Array = action_counts[n]
+		print("OPENING hires=", n, " battles=", values.size(), " mean rounds=", float(values.reduce(func(a,b): return a+b,0))/maxi(1,values.size()), " max=",values.max(),
+			" first-round wins=", values.count(1), " mean actions=", float(turns.reduce(func(a,b): return a+b,0))/maxi(1,turns.size()), " max=",turns.max(), " drops=", drops)
 	print("R12 opening claims used [0,1,2]=", choices_used)
 	for hunt in [false, true]:
 		var samples := []

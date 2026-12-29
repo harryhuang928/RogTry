@@ -52,7 +52,8 @@
 | 文件 | 职责 |
 | --- | --- |
 | [recipe_guide.gd](../scripts/ui/recipe_guide.gd) | `open(host, flow, source_uid, refresh)` 在当前界面打开图谱。省略实例号则显示全部。宿主隐藏、离开商店或备战、切换存档或站点时自动收起。成功后调用可选的刷新回调。 |
-| [recipe_guide.gd](../scripts/ui/recipe_guide.gd) | `equipment_data(def, record, bag)` 提供悬停卡数据。`bind_hold(control, false)` 为有专属右键操作的格子保留右键。按下先清空 `gear_held`，长按成立后设为真，松开后延迟复位。按钮的点击处理需检查该标记。 |
+| [recipe_guide.gd](../scripts/ui/recipe_guide.gd) | `equipment_data(def, record, bag)` 提供悬停卡数据。`bind_hold(control, false, action)` 为有专属右键操作的格子保留右键，可指定长按动作。`gear_held` 阻止已被长按、位移或取消消耗的按键触发单击，松开后延迟复位。 |
+| [gear_controls.gd](../scripts/ui/gear_controls.gd) | 商店和战前共用装备操作。长按一件装备时取消先前的待穿戴或合成选择。格内物品变化、失焦或按 Esc 会取消对应操作。 |
 | [recipe_book.gd](../scripts/ui/recipe_book.gd) | 矩阵与单散件列表通过 `stock()` 和 `locations()` 展示材料位置。合成按钮独立调用 `pair()`，只从 `loose_parts()` 匹配不同实例，同类时优先使用从装备格传入的实例。仅向页面发出两件闲置材料的实例号。 |
 | [workshop_view.gd](../scripts/ui/workshop_view.gd) | 在展示操作时绑定本局、站点、商店与装备栏版本，提交走 `RunFlowState.workshop_action`。若库存已变动则重新展示，旧报价不花费资源。锻造兼容性与正文读取 `WorkshopPatterns`。 |
 
@@ -64,6 +65,7 @@
 godot --headless -s res://tests/run_recipe_interface.gd
 godot --windowed --resolution 1280x720 -s res://tests/run_recipe_interface.gd -- --visual
 godot --headless -s res://tests/run_workshop_tests.gd
+godot --windowed --resolution 1280x720 -s res://tests/run_gear_gestures.gd -- --loops=5
 ```
 
 专用测试无窗口 746 项、D3D12 原生窗口 838 项、原工坊回归 350 项均通过。原生测试切换 1280×720 和 1920×1080 两档窗口，截图保存至 `.godot/recipe-ui/`。两档均检查了实际排版。无窗口运行提示无法读取 Windows 根证书存储，本地交互测试未用网络。
@@ -75,3 +77,15 @@ godot --headless -s res://tests/run_workshop_tests.gd
 装备对照依次穿戴 R08、R13、R07。前两件的提示仍差 25 气，R07 的两侧提示见 `scope-command-1280.png` 和 `scope-charge-1280.png`。三件成装还逐一点击图谱、长按商店备战栏实物，验证效果全文、窗口边界与卡片无滚动条。对应截图为 `book-R07-1280.png`、`card-R07-1280.png` 等。坚守壁盾的生命属性和数值已放在同一行。
 
 测试加载正式冒险场景，以窗口输入触发点击、右键与长按。为隔离界面行为，测试直接补入同名材料和锻印，覆盖同种材料不足、三件同名散件中消耗指定实例、过期报价拒绝、长按后松开再单击、固定卡片避开原格与战前合成。未用触屏真机验证长按，也未据此评估散件掉落平衡。
+
+### 长按和拖动的边界
+
+从格子右缘内侧 1.5 个逻辑像素处按下，向右移 4 像素再移回。旧版指针一离格就停计时，两档分辨率下，备战散件、已穿装备、配方和轴头共 8 次都未能在松开前固定。松开时还可能选中物品或筛选图谱。另有两种误操作在两档都复现了。按住移 9 像素，尚未起拖就松开，会选中物品。先选装备再长按空槽，松开会穿戴。复现时窗口没有失焦。
+
+现在按视口坐标比较按下点与指针位置，8 个逻辑像素以内的轻微移动可以跨过图标边缘。超过范围时取消点击和长按，后续仍可由引擎开始正常拖动。长按成立后，本次按住期间不能再起拖。空槽长按只取消选择。松开后下一次正常点击或拖动可以立即生效。
+
+[手势测试](../tests/run_gear_gestures.gd) 在 D3D12 原生窗口通过 `Window.push_input` 发送带按键状态和相对位移的鼠标事件，覆盖 1280×720 与 1920×1080。未更改系统鼠标设置，未使用物理鼠标人工重复测试。最终每档连续 5 轮共 230 项通过，窗口失焦 0 次。四类控件的跨边缘长按共 40 次均在松开前固定。还核对了移到格间空隙松开、长按后继续移动、合成预览时查看另一件、两键同时按下、Esc 取消，以及战前装备格长按后未拖走角色。原生结果只覆盖这些输入轨迹。
+
+## 阵容提示
+
+闲置材料齐全且当前没有交易回执时，图谱可指出谁能替队友挡招、谁能治疗、哪两格可以交接穿透。材料不足或已穿戴时仍以材料位置和解决方法为先。拖到具体角色时按接收者的格号提示，备战席另行标明。刻印前，守望可以读到本人已穿的守护者徽章，续战可读到安魂坠、队友的生命宝石或已有的唤灵风铃。角色技能详情和装备详情共用成装说明，遗物提示会检查队伍中有没有通灵师。仅能治疗正前格的技能需要对准目标。换人或换位后，以[首轮推演及实战](team-links-20261230.md)核对最终效果。

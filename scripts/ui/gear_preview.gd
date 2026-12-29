@@ -54,7 +54,7 @@ func _delta(flow: RunFlowState, owner: int, plan: Dictionary) -> String:
 	return label
 
 func present(flow: RunFlowState, plan: Dictionary, point: Vector2, clicking: bool) -> void:
-	var key := "%s:%s:%s:%s:%s" % [flow.run_id,flow.shop.revision,flow.shop.equipment.revision,plan,clicking]
+	var key := "%s:%s:%s:%s:%s" % [flow.run_id,flow.shop.revision,flow.shop.equipment.revision,[plan,flow.player_layout,flow.relic_ids],clicking]
 	if key != _key:
 		_key = key
 		_render(flow,plan,clicking)
@@ -90,4 +90,6 @@ func _render(flow: RunFlowState, plan: Dictionary, clicking: bool) -> void:
 	if owner >= 0: lines.append(_delta(flow,owner,plan))
 	if owner >= 0 or previous >= 0:
 		lines.append("含遗物 · 上阵时计入队友开局效果")
+	var support := preload("res://scripts/ui/team_link_advice.gd").wear(flow,def.id,owner)
+	if support: lines.append(support)
 	outcome.text = "\n".join(lines)

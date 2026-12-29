@@ -7,4 +7,7 @@ if not exist "%project%\.godot\global_script_class_cache.cfg" (
   "%godot%" --headless --path "%project%" --import
   if errorlevel 1 exit /b 1
 )
-"%godot%" --path "%project%" -- --rogtry-seed=supply-4
+set "seed=supply-4"
+if "%~1"=="16" set "seed=supply-16"
+if "%~1"=="71" set "seed=supply-71"
+"%godot%" --path "%project%" -- --rogtry-seed=%seed%

@@ -69,6 +69,11 @@ func run() -> void:
 		var ui = b.formation_ui
 		ui.enable_loadout(flow,func(): pass)
 		await capture("preview-"+str(width))
+		var advice := preload("res://scripts/ui/team_link_advice.gd")
+		for row in [["ward","备战席枪兵"],["triage","咒术师"],["mirror","咒术师"],["drum","护航员"]]:
+			var hint := advice.counter(b,{"kind":row[0],"slot":3},"")
+			check(row[1] in hint,"Counter from the actual roster "+str(row)+" got "+hint)
+		check("燕尾阵" in ui.effects.text and "我3放前排" in ui.effects.text and "我6放护航员" in ui.effects.text,"Cross has no lower pair, suggest a usable formation")
 		check("震鼓" in ui.effects.text and "同路" in ui.effects.text,"Counter visible in central panel")
 		check(root.get_visible_rect().encloses(b._start_button.get_global_rect()),"Start on screen")
 		check(b._cells.enemy[3]._badge.visible and b._cells.ally[6]._badge.visible,"Corresponding units marked on both boards")
@@ -82,6 +87,7 @@ func run() -> void:
 			check(b.place_character({1:0,3:8,4:12,6:16,8:5}[slot],slot),"Place combatant")
 		check("眩晕" in ui.order_hint.text,"Editor warns that the seal consumed protection")
 		ui.finish_editing()
+		check("保护可能先挡封印" in ui.effects.text,"Highlight the entry conflict after moving into the pair")
 		# The seal priest acts before the drum. The first guard blocks that seal only.
 		var spirit: BattleUnit = b.simulation.get_unit(&"ally",3)
 		check(not spirit.blocks(&"spirit") and spirit.is_controlled,"First protection consumed by entry seal")

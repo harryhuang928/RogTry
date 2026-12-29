@@ -10,6 +10,9 @@ func _initialize() -> void:
 	call_deferred(&"run")
 
 func run() -> void:
+	var order := fresh("relic-order")
+	order.relic_ids.assign([&"spirit_chime",&"field_medicine",&"cleave_mark",&"guard_clasp"])
+	check(EVENTS.owned_relics(order,true)==[&"cleave_mark",&"field_medicine",&"guard_clasp",&"spirit_chime"],"Sort exchange offers by stable text, independent of loading order")
 	for test: StringName in [&"test_options", &"test_boundaries", &"test_recruitment", &"test_equipment", &"test_relics", &"test_eligibility_and_legacy"]:
 		if call(test) != true: check(false, "%s completed without runtime errors" % test)
 	print("CHOICE_EVENT_TESTS: %d checks, %d failures" % [checks, failures])

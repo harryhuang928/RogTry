@@ -2,7 +2,13 @@
 
 Godot 4.7.2 单人 Roguelite · 2026-12-30 · xinhai16
 
-## 先试一次开场连动
+## 先试两次换位
+
+- [护阵与反制](tools/Try-Supply-16.cmd)　选破晓战旗，按第 1、4、2 张依次招募。第三站把我 5 的战旗手拖到我 6，再拖回。看[首轮推演](docs/preview-20261230/guard-06-plan.png)里谁能接到穿透。
+- [挡住震鼓](tools/Try-Supply-71.cmd)　不刻印，护航员穿安魂坠和守护者徽章。比较护航员在我 5 和我 8 时，守卫开局能否行动。
+- [两条路线的具体操作](docs/team-links-20261230.md)和[后两幕首领分析](docs/late-acts-20261230.md)。[离线复盘](docs/preview-20261230/index.html)中可翻看第三幕终焉灵枢同一局面只换一人的结果。对照[换人前](docs/preview-20261230/leader-reserve-forecast.png)和[换人后](docs/preview-20261230/leader-spear-forecast.png)。
+
+## 再试开场连动
 
 Windows 完整工作区双击 [Try-Supply-4.cmd](tools/Try-Supply-4.cmd)。选反攻壁垒，按第 1、4、3 张牌招募，前两站走上路，第三站走中路拿锻印。按[首轮试玩指南](docs/opening-play-20261230.md)给烛黎和法师配装，在第四站对照推演看两次连续大招。脚本只指定种子，所有购买和战斗照常进行。可在本地打开[离线复盘](docs/preview-20261230/index.html)，或直接查看[首轮推演截图](docs/preview-20261230/06-command-plan.png)。
 

@@ -127,6 +127,7 @@ func _render() -> void:
 		var book := Book.new()
 		body.add_child(book)
 		book.requested.connect(commit)
+		book.team_flow = flow
 		book.setup(flow.shop.equipment,_uid,_popup,status,_result)
 	elif mode == "claim":
 		_parts()
@@ -407,8 +408,8 @@ func _team_hint(mark: String) -> String:
 			var other := "蚀魔" if mark == "裂甲" else "裂甲"
 			var allies := _partners(other)
 			if not allies.is_empty():
-				return "%s已刻【%s】  ·  让这位队友先命中同一目标，可触发回气。" % [_ally(allies[0]),other]
-	return ""
+				return "%s已刻【%s】  ·  让这位队友先命中同一目标，可触发回气并移除 1 层控制保护。" % [_ally(allies[0]),other]
+	return preload("res://scripts/ui/team_link_advice.gd").mark(flow,member,mark)
 
 func _rear_hint(mark: String) -> String:
 	var slot := _position(member)

@@ -546,7 +546,7 @@ func refresh() -> void:
 	if not order.is_empty():
 		for slot in range(FormationDefinition.row_of(order.slot)+1,10,3):
 			if battle.placements.has(slot):
-				aligned.append(battle.roster.characters[battle.placements[slot]].display_name)
+				aligned.append(battle.preview_recruit(battle.placements[slot]).display_name)
 		if order.kind == "drum" and not battle.placements.is_empty():
 			for event in battle.simulation.events:
 				if event.type != &"field_order": continue
@@ -575,7 +575,9 @@ func refresh() -> void:
 			if not entry.is_empty():
 				var tint := "90efd6" if "已挡住" in entry else "ffae87"
 				lines.append("[color=#%s]开局 · %s[/color]" % [tint,entry])
-			lines.append("")
+			var counter := preload("res://scripts/ui/team_link_advice.gd").counter(battle,order,entry)
+			if counter: lines.append("[color=#ffda91]"+counter+"[/color]")
+			else: lines.append("")
 			lines.append(ORDERS.overview(order))
 			lines.append(ORDERS.suppression(order))
 			lines.append("[color=#ffda91]压制时同路打将领伤害翻倍[/color]")

@@ -6,6 +6,8 @@ const BACK := [&"ranger",&"mage",&"musician",&"standardbearer",&"apothecary"]
 # Keep the original control, armor and recovery windows readable by formation.
 const WINGS := {
 	&"second_stun_sentries": {3:&"swordsman",7:&"mage"},
+	# The banner only reaches the adjacent sealer. Removing slot 6 cuts off its support.
+	&"second_oathbreaker": {1:&"hero",9:&"standardbearer",3:&"guard"},
 	&"third_armor_hunt": {3:&"swordsman",7:&"standardbearer",1:&"spearman",9:&"ranger"},
 	&"second_shock_patrol": {3:&"swordsman",7:&"musician"},
 	&"third_armor_scout": {1:&"hero",9:&"apothecary",3:&"guard",7:&"ranger"},

@@ -139,7 +139,7 @@ func refresh(focus_choice: bool = false) -> void:
 	_title.text = event.display_name
 	var tile: int = ILLUSTRATIONS.get(event.choice_kind, -1)
 	_illustration.texture = PAPER.Journal.scene(tile, "encounters") if tile >= 0 else PAPER.Journal.scene(3)
-	_relics.sync(_flow.relic_ids)
+	_relics.sync(_flow.relic_ids,true,_flow)
 	_gold.text = "%d 金币" % _flow.shop.gold
 	_story.text = event.description
 	for child in _items.get_children():
@@ -290,7 +290,7 @@ func _add_relic(row: HBoxContainer, id: StringName, action: String) -> void:
 
 func _relic_details(id: StringName, action: String) -> Dictionary:
 	return {"title": RELICS.name_of(id), "caption": action + "   ·   " + RELICS.quality_name(id),
-		"body": RELICS.description_of(id), "relic": id, "compact": true}
+		"body": preload("res://scripts/ui/team_link_advice.gd").relic(_flow,id,RELICS.description_of(id)), "relic": id, "compact": true}
 
 
 func _label(value: String) -> Label:

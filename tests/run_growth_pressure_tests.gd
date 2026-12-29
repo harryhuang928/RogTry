@@ -1,9 +1,9 @@
-extends SceneTree
+extends "res://tests/run_rotation_routes.gd"
 ## Replays seven authored targets with party snapshots from the real supply route.
 ## Victory is an observation, never a pass requirement or a balance certification.
-const SECOND = preload("res://scripts/run/second_act_content.gd")
-const THIRD = preload("res://scripts/run/third_act_content.gd")
-const ROSTER = preload("res://data/characters/starter_roster.tres")
+## Default to a fresh three-act route. Historical snapshots are used only
+## when requested explicitly, without filling in missing chapters.
+var samples: Array = []
 const TARGETS := [
 	["first_act", "elite", "content_pierce_elite"],
 	["first_act", "boss", "exam_healing_boss"],
@@ -18,15 +18,28 @@ var failures := 0
 func _initialize() -> void:
 	call_deferred(&"run")
 
+func _formation() -> bool:
+	if not super._formation(): return false
+	var node := flow.inspect_node(flow.current_node_id)
+	var encounter := flow.current_encounter()
+	samples.append({"map_seed":flow.map.seed,"node_id":String(node.id),"act":String(flow.act.id),"row":node.row,"kind":String(node.resolved_type),
+		"encounter":String(encounter.id),"layout":flow.player_layout.duplicate(),
+		"pattern":flow.active_formation().display_name,"seed":str(flow.battle_seed()),
+		"owned":flow.shop.owned.duplicate(true),"equipment":flow.shop.equipment.snapshot(),
+		"relics":flow.relic_ids.duplicate(),"buffs":encounter.battle_buffs.duplicate()})
+	return true
+
 func run() -> void:
-	var input := "res://.godot/growth-20261211/adventure/headless.json"
-	var output := "res://.godot/growth-20261211/pressure.json"
+	var input := ""
+	var live_seed := "act-one-19"
+	var output := "res://.godot/growth-live/pressure.json"
 	var only := ""
 	var map_seed := ""
 	var carry_forward := false
 	var swap_slots := PackedStringArray()
 	var override_buffs := PackedStringArray()
 	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--live-seed="): live_seed = arg.trim_prefix("--live-seed=")
 		if arg.begins_with("--snapshots="): input = arg.trim_prefix("--snapshots=")
 		if arg.begins_with("--output="): output = arg.trim_prefix("--output=")
 		if arg.begins_with("--only="): only = arg.trim_prefix("--only=")
@@ -34,6 +47,25 @@ func run() -> void:
 		if arg == "--carry-forward": carry_forward = true
 		if arg.begins_with("--swap="): swap_slots = arg.trim_prefix("--swap=").split(",")
 		if arg.begins_with("--buffs="): override_buffs = arg.trim_prefix("--buffs=").split(",")
+	if input.is_empty() and carry_forward:
+		input = "res://.godot/growth-20261211/adventure/headless.json"
+	if input.is_empty():
+		policy = "selective"
+		if not _campaign(live_seed) or samples.is_empty():
+			push_error("Unable to acquire current snapshots: " + live_seed)
+			quit(1)
+			return
+		input = "res://.godot/growth-live/"+live_seed.validate_filename()+".json"
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(input).get_base_dir())
+		for i in samples.size():
+			samples[i].actions = route[i].actions
+			samples[i].outcome = route[i].outcome
+		var file := FileAccess.open(input,FileAccess.WRITE)
+		if file == null:
+			quit(1)
+			return
+		file.store_string(JSON.stringify(samples,"",false,true))
+		file.close()
 	if not FileAccess.file_exists(input):
 		push_error("Actual supply snapshots required: " + input)
 		quit(1)
@@ -43,7 +75,7 @@ func run() -> void:
 	for sample: Dictionary in snapshots:
 		if sample.has("party"):
 			for key: String in ["owned", "layout", "equipment"]: sample[key] = sample.party[key]
-	var acts := {"first_act": load("res://data/run/first_act.tres"), "second_act": SECOND.create_act(), "third_act": THIRD.create_act()}
+	var by_id := {"first_act": load("res://data/run/first_act.tres"), "second_act": SECOND.create_act(), "third_act": THIRD.create_act()}
 	var reports: Array[Dictionary] = []
 	for target: Array in TARGETS:
 		if not only.is_empty() and target[2] != only: continue
@@ -58,7 +90,7 @@ func run() -> void:
 			push_error("Missing actual supply sample for " + str(target))
 			failures += 1
 			continue
-		var act: ActDefinition = acts[target[0]]
+		var act: ActDefinition = by_id[target[0]]
 		var row := 16 if target[1] == "boss" else 10 if carried else int(sample.row)
 		var source: EncounterDefinition
 		for candidate in act.encounter_pool(StringName(target[1]), row):
@@ -78,7 +110,24 @@ func run() -> void:
 		if not override_buffs.is_empty():
 			encounter.battle_buffs.clear()
 			for id in override_buffs: encounter.battle_buffs.append(StringName(id))
+		if sample.has("node_id") and sample.has("map_seed"):
+			var source_map := ActMapGenerator.generate(act,sample.map_seed,target[0]=="first_act")
+			var source_node := source_map.get_node(StringName(sample.node_id))
+			if source_node == null:
+				push_error("Map node not available in current rules: "+str(sample.node_id))
+				failures += 1
+				continue
+			preload("res://scripts/run/field_order.gd").assign(encounter,sample.map_seed,act.id,source_node)
 		var report := simulate(act, encounter, sample)
+		report.order = encounter.order
+		report.pattern = sample.get("pattern",act.formation.display_name)
+		if sample.has("actions") and sample.encounter == String(encounter.id) and override_buffs.is_empty():
+			var outcome: String = {"ally":"victory","enemy":"defeat","draw":"draw"}.get(report.result,"error")
+			report.reproduced = report.actions == int(sample.actions) and outcome == sample.outcome
+			if not report.reproduced:
+				push_error("Snapshot replay diverged: %s at row %s, expected %s %s, got %s %s" %
+					[encounter.id,row,sample.actions,sample.outcome,report.actions,outcome])
+				failures += 1
 		report["source_row"] = sample.row
 		report["target_row"] = row
 		report["source_act"] = sample.act
@@ -102,6 +151,9 @@ func run() -> void:
 				reports.append(comparison)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output).get_base_dir())
 	var file := FileAccess.open(output, FileAccess.WRITE)
+	if file == null:
+		quit(1)
+		return
 	file.store_string(JSON.stringify({"source": input, "scope": "Seven targeted encounters replay actual acquired assets; no win-rate requirement or player-experience claim.", "failures": failures, "battles": reports}, "\t"))
 	print("GROWTH_PRESSURE: " + JSON.stringify(reports))
 	print("GROWTH_PRESSURE_TESTS: %d targets, %d failures" % [reports.size(), failures])
@@ -144,10 +196,10 @@ func party(sample: Dictionary) -> Dictionary:
 
 func simulate(act: ActDefinition, encounter: EncounterDefinition, sample: Dictionary) -> Dictionary:
 	var sim := BattleSimulation.new()
-	sim.formation = act.formation
+	sim.formation = act.formation.with_pattern(sample.pattern) if sample.has("pattern") else act.formation
 	sim.rules = act.battle_rules
 	var relics: Array[StringName] = []
-	for id: String in sample.relics: relics.append(StringName(id))
+	for id in sample.relics: relics.append(StringName(id))
 	var report := {"id": String(encounter.id), "buffs": encounter.battle_buffs, "relics": relics,
 		"result": "not_started", "rounds": 0, "actions": 0, "enemy_ultimates": {}, "first_enemy_ultimate_action": {}, "enemy_healing": 0,
 		"seal_applied": 0, "ward_consumed": 0, "allied_ultimate_sealed": 0, "enemy_drain": 0,

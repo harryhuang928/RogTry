@@ -372,7 +372,18 @@ static func _bind_encounter(act: ActDefinition, map: ActMap, node: RunMapNode, b
 		# Keep the existing lane rules and let an ordinary opening purchase act quickly.
 		assigned.hp_multiplier = 0.12 if node.row == 1 else 0.16
 		assigned.attack_multiplier = 0.16 if node.row == 1 else 0.21
-		assigned.description = "补给战 · 获胜得 " + node.opening_reward_text() + "。每场满状态开战。"
+		# Defense is subtracted after skill scaling. A lone escort can now clear
+		# a guard in two basics, including one block, without changing its skill.
+		for i in assigned.enemy_characters.size():
+			var original := assigned.enemy_characters[i]
+			if original.definition_id != &"guard": continue
+			var guard := original.duplicate() as CharacterDefinition
+			guard.base_stats = original.base_stats.copy()
+			guard.base_stats.max_hp = 25000
+			guard.base_stats.physical_defense = 1000
+			guard.base_stats.magic_defense = 1000
+			assigned.enemy_characters[i] = guard
+		assigned.description = "补给战 · 获胜得 " + node.opening_reward_text() + "。本场守卫的生命和双防较低。每场满状态开战。"
 	if act.encounter_buffs_enabled and node.map_type in [&"elite", &"boss"]:
 		assigned = assigned.duplicate(true) as EncounterDefinition
 		assigned.battle_buffs = preload("res://scripts/run/encounter_buff_catalog.gd").roll(

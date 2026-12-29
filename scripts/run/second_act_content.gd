@@ -142,7 +142,11 @@ static func _stun_sentries() -> EncounterDefinition:
 static func boss_pool() -> Array[EncounterDefinition]:
 	var boss := _encounter(&"second_oathbreaker", "断誓城主", [&"ward", &"silence", &"damage"],
 		["neutral_guard", "ward_2", "damage_2", "silence_2", "neutral_archer"],
-		"4号位护誓官大招补2次共享免疫，6号位书记封锁最高气势2人的大招至下一大回合结束，5号位城主大招造成200%物攻伤害。两翼支持不互相复活，先拆任一侧即可永久减少压力；封技可清除控制，免疫可消耗／穿透或等待到期。另有本场3项随机BUFF，开战前需一并查看。")
+		"4号位护誓官大招补2次共享免疫。6号位书记封锁最高气势2人的大招至下一大回合结束，9号位战旗手只支援紧邻前方的书记，入场送15气势，大招再送25气势并增伤。5号位城主大招造成200%物攻伤害。怕封技可先拆6号位或清除控制，缺穿透可先拆4号位。另有本场3项随机BUFF。")
+	boss.enemy_characters[1].display_name = "护誓官"
+	boss.enemy_characters[1].base_stats.max_hp = 42000
+	boss.enemy_characters[3].display_name = "断誓书记"
+	boss.enemy_characters[3].base_stats.max_hp = 38000
 	boss.enemy_characters[2].display_name = "断誓城主"
 	boss.enemy_characters[2].base_stats.max_hp = 62000
 	boss.enemy_characters[2].base_stats.physical_attack = 15500

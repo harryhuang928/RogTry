@@ -1,6 +1,6 @@
 # RogTry 设计专题索引
 
-更新于 2026-12-30。当前入口为[首轮试玩与三幕对照](opening-play-20261230.md)。正式冒险有 17 个角色、34 条晋升路线、14 件遗物。现有装备中使用 5 件散件与 15 件成装。
+更新于 2026-12-30。先读[队伍联动与同局对照](team-links-20261230.md)、[后两幕布阵与首领压力](late-acts-20261230.md)。另有[传令与蓄势试玩](opening-play-20261230.md)。正式冒险有 17 个角色、34 条晋升路线、14 件遗物。现有装备中使用 5 件散件与 15 件成装。
 
 - [头两站补给与后续掉落](opening-rewards-20261230.md)、[合成图谱与锻造交互](recipe-interface-20261230.md)、[九种锻印与连续出手](imprint-synergy-20261230.md)。
 - [视频时间点与机核文章](opening-references-20261230.md)、[敌方号令与轮换](formation-counterplay-20261230.md)、[三幕工坊初版](expedition-workshop-20261230.md)、[当前里程碑](current-milestone.md)。

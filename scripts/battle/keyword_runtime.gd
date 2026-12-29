@@ -3,6 +3,7 @@ extends RefCounted
 ## Battle-owned interpreter. Authored resources never hold counters or status stacks.
 
 var _battle: WeakRef
+var links := preload("res://scripts/battle/team_links.gd").new()
 var imprints := preload("res://scripts/battle/imprint_runtime.gd").new()
 var control_round: Dictionary = {}
 var soul_round: Dictionary = {}
@@ -26,6 +27,7 @@ var presentation: Array[Dictionary] = []
 func setup(battle) -> void:
 	_battle = weakref(battle)
 	imprints.setup(battle)
+	links.setup(battle)
 	shared_capacity = battle.rules.shared_ward_capacity
 
 func sim():
@@ -37,6 +39,7 @@ func state(unit: BattleUnit) -> Dictionary:
 
 func begin_round() -> void:
 	imprints.begin_round()
+	links.begin_round()
 	for unit: BattleUnit in sim().units:
 		unit.expire_statuses(sim().round_number)
 		var values := state(unit)
@@ -122,6 +125,8 @@ func emit(trigger: StringName, owner: BattleUnit, context: Dictionary) -> void:
 			var erosion := binding.effect.kind in [&"armor_down", &"magic_down"]
 			var sources: Dictionary = state(target).get(binding.effect.kind, {}).get("sources", {}) if erosion else {}
 			context["previous_success"] = binding.effect.execute(self, owner, target, binding, context)
+			if binding.effect.kind == &"heal" and target.current_hp > hp_before:
+				links.on_heal(owner,target,hp_before,mark)
 			if erosion and context.previous_success:
 				imprints.record_source(target, binding.effect.kind, owner, sources)
 			if not mark.is_empty() and context.previous_success:
@@ -164,6 +169,8 @@ func matches(condition: Dictionary, owner: BattleUnit, context: Dictionary) -> b
 				if int(context.get("kills", 0)) == 0: return false
 			"target_status":
 				if target == null or not state(target).has(value): return false
+			"control_kind":
+				if context.get("status_id",&"") != value: return false
 			"target_controlled":
 				if target == null or target.is_controlled != bool(value): return false
 			"self_taunt":
@@ -187,11 +194,13 @@ func matches(condition: Dictionary, owner: BattleUnit, context: Dictionary) -> b
 func apply_effect(effect: EffectKeyword, owner: BattleUnit, target: BattleUnit, binding: SkillBinding, context: Dictionary) -> bool:
 	return effect.execute(self, owner, target, binding, context)
 
-func add_charges(pool: Array, amount: int, capacity: int, owner: BattleUnit, expires: int) -> bool:
+func add_charges(pool: Array, amount: int, capacity: int, owner: BattleUnit, expires: int, relic: StringName = &"") -> bool:
 	var added := false
 	for index in range(amount):
 		if pool.size() < capacity:
-			pool.append({"owner": owner.entity_id, "expires": expires})
+			var charge := {"owner": owner.entity_id, "expires": expires}
+			if relic != &"": charge.relic = relic
+			pool.append(charge)
 			added = true
 		else:
 			pool.sort_custom(func(a, b): return a.expires < b.expires)
@@ -210,7 +219,7 @@ func stun(owner: BattleUnit, target: BattleUnit, parameters: Dictionary, context
 	var chance := float(parameters.get("chance", 1.0))
 	if chance < 1.0 and sim()._rng.randf() >= chance: return false
 	var blocked: bool = not state(target).get("control_guard", []).is_empty()
-	if blocked: state(target).control_guard.pop_front()
+	if blocked: links.protect(target,state(target).control_guard.pop_front())
 	else:
 		control_round[target.entity_id] = sim().round_number
 		state(target).stun = {"expires": sim().round_number + 1}
@@ -243,6 +252,7 @@ func control_event(owner: BattleUnit, target: BattleUnit, blocked: bool, context
 				equipment_morale(ally,"R08",owner.entity_id)
 	var nested := context.duplicate()
 	nested.target = target
+	nested.status_id = status_id
 	emit(&"control_blocked" if blocked else &"control_applied", owner, nested)
 func immunities(targets_list: Array[BattleUnit], hit_flags: Array[bool], actor: BattleUnit, pierced: Dictionary = {}) -> Dictionary:
 	var result := {}
@@ -274,6 +284,7 @@ func immune_event(protected: Array[BattleUnit], charge: Dictionary, is_shared: b
 	var ids: Array[StringName] = []
 	for unit: BattleUnit in protected: ids.append(unit.entity_id)
 	sim()._record({"type": &"immunity_consumed", "shared": is_shared, "protected": ids, "owner": charge.owner})
+	links.on_immune(protected,charge,attacker)
 	if gives_soul: pending_souls.append({"team": protected[0].team_id, "amount": 2, "mode": &"immunity", "source": protected[0].entity_id})
 	for unit: BattleUnit in protected:
 		var ctx := current.duplicate()
@@ -282,7 +293,21 @@ func immune_event(protected: Array[BattleUnit], charge: Dictionary, is_shared: b
 		emit(&"immune", unit, ctx)
 		if not is_shared: imprints.consume_ward(charge, unit)
 		equipment_morale(unit,"R13",charge.owner)
-		if not is_shared: emit(&"owned_immune", sim()._find_entity(charge.owner), ctx)
+		if not is_shared and not charge.has("relic"):
+			# Choose living recipients after a group attack has resolved all its targets.
+			if current.get("target_count",0) > 1:
+				if not current.has("ward_rewards"): current.ward_rewards = []
+				current.ward_rewards.append([charge.owner,unit,attacker])
+			else:
+				emit(&"owned_immune",sim()._find_entity(charge.owner),ctx)
+
+func finish_wards() -> void:
+	for reward: Array in current.get("ward_rewards",[]):
+		var ctx := current.duplicate()
+		ctx.target = reward[1]
+		ctx.attacker = reward[2]
+		emit(&"owned_immune",sim()._find_entity(reward[0]),ctx)
+	current.erase("ward_rewards")
 
 func prepare_bonuses(actor: BattleUnit) -> void:
 	for pair: Array in [["damage_buff", "damage_bonus"], ["power_buff", "power_bonus"], ["break_buff", "break_bonus"]]:
@@ -343,6 +368,8 @@ func describe(unit: BattleUnit) -> String:
 			if not values[kind].is_empty(): lines.append("%s：%d 层" % ["攻击免疫" if kind == "ward" else "控制保护", values[kind].size()])
 		elif kind == "taunt": lines.append("嘲讽：剩余%d次攻击" % int(values[kind].amount))
 		elif values[kind].has("amount"): lines.append(EffectKeyword.from_data({"kind": kind, "amount": values[kind].amount}).label())
+	if links.pierce.has(unit.entity_id): lines.append("下次攻击穿透主目标免疫")
+	if links.bound.has(unit.entity_id): lines.append("缚敌刻印 · 队友追击可禁疗")
 	var pool: Array = shared.get(unit.team_id, [])
 	if not pool.is_empty(): lines.append("全队共御：共享%d次" % pool.size())
 	return "\n".join(lines)
@@ -356,7 +383,7 @@ func pierces(actor: BattleUnit, target: BattleUnit) -> bool:
 	var context := current.duplicate()
 	context.target = target
 	emit(&"pre_immunity", actor, context)
-	return bool(context.get("immunity_pierce", false))
+	return links.take_pierce(actor,target) or bool(context.get("immunity_pierce", false))
 
 func apply_control_status(owner: BattleUnit, target: BattleUnit, definition: BattleStatusDefinition, parameters: Dictionary, context: Dictionary) -> bool:
 	if not target.is_alive() and not definition.permits_dead_target: return false
@@ -371,7 +398,7 @@ func apply_control_status(owner: BattleUnit, target: BattleUnit, definition: Bat
 		existing.expires = maxi(existing.expires, expires)
 		return true
 	var blocked: bool = not already and not state(target).get("control_guard", []).is_empty()
-	if blocked: state(target).control_guard.pop_front()
+	if blocked: links.protect(target,state(target).control_guard.pop_front())
 	else:
 		var instance := BattleStatusInstance.new()
 		instance.definition = definition

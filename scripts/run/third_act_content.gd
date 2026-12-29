@@ -189,6 +189,8 @@ static func boss_pool() -> Array[EncounterDefinition]:
 		["neutral_guard", "seal_3", "heal_3", "pierce_3", "damage_3"],
 		"4号位枢祭封灵3大回合，5号位枢心治疗最低生命比例2人，各恢复200%魔攻生命；6号位裂幕者每次大招攻击我方2人并穿透攻击免疫，8号位重斩为250%物攻。抢杀枢祭可提前恢复通灵，禁疗／击倒枢心能截断续航；输出分布在两翼，不能只依赖免疫与单核爆发。封灵到期或清除控制也可解除，穿透仍受闪避／格挡影响。")
 	boss.enemy_characters[1].display_name = "灵枢枢祭"
+	# Keep the full seal duration. Give a team attacking this wing a window before the next heal.
+	boss.enemy_characters[1].base_stats.max_hp = 36000
 	boss.enemy_characters[2].display_name = "不熄枢心"
 	boss.enemy_characters[3].display_name = "终焉裂幕者"
 	boss.enemy_characters[3].ultimate_skill.target_keyword = TargetKeyword.from_data({"mode": "enemy", "count": 2})

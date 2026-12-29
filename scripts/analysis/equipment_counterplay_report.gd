@@ -2,7 +2,11 @@ extends RefCounted
 ## E2 targeted paired replays. Production data and E1/P1 evidence remain read-only.
 const E1 = preload("res://scripts/analysis/equipment_value_report.gd")
 const FACTORY = preload("res://scripts/run/first_act_enemy_candidates.gd")
-const OUT := "res://.godot/milestone-20261203/equipment-counterplay-regression/"
+const LIVE_ACT = preload("res://data/run/first_act.tres")
+const OUT := "res://.godot/equipment-counterplay/current/"
+const LEGACY_OUT := "res://.godot/equipment-counterplay/legacy/"
+const SERIES := [["T01",1,0],["T01",6,0],["T01",10,3],["T02",1,0],["T02",6,0],["T02",10,0],
+	["T03",1,0],["T03",6,0],["T03",10,0],["G01",1,1],["G02",1,0],["G03",1,0],["G03",10,0]]
 ## A one-time reconstruction, never an output of either regression suite.
 const E1_PATH := "res://.godot/milestone-20261203/equipment-history/e1-selected-reconstructed.json"
 const E1_SHA := "31eeff9e9baed2ce17c5acab22534fae84e107d6aed9fc073c53c355c0e1a2ab"
@@ -17,6 +21,10 @@ const P1_SHA := "7e7f7fa2cff692e7b49984a608673aeab7242fe2cf09ca96ef986f802611e10
 var helper = E1.new()
 var factory = FACTORY.new()
 var errors: Array[String] = []
+var legacy: bool
+
+func _init(legacy_mode := false) -> void:
+	legacy = legacy_mode
 
 func require(ok: bool, message: String) -> void:
 	if not ok: errors.append(message)
@@ -78,12 +86,22 @@ func attack_signature(events: Array) -> Array:
 		result.append([int(e.action),String(e.actor),bool(e.ultimate),String(e.source),String(e.skill_id),targets])
 	return result
 
-func run_battle(ally: Dictionary, encounter: EncounterDefinition, seed_value: int) -> Dictionary:
-	var sim: BattleSimulation = helper.fight(ally,helper.encounter_party(encounter),seed_value)
+func run_battle(ally: Dictionary, encounter: EncounterDefinition, seed_value: int,
+		relics: Array[StringName] = [], formation: FormationDefinition = LIVE_ACT.formation) -> Dictionary:
+	var sim: BattleSimulation
+	if legacy:
+		sim = helper.fight(ally,helper.encounter_party(encounter),seed_value)
+	else:
+		sim = helper.fight(ally,encounter.create_party(),seed_value,relics,formation,LIVE_ACT.battle_rules)
 	var result: Dictionary = helper.summarize_battle(sim,int(sim.get_meta(&"advance_steps")))
 	# Persist 64-bit seeds as text; JSON's floating-point parser cannot preserve all bits.
 	result.seed = str(seed_value)
 	result.encounter = {"id":String(encounter.id),"hp_multiplier":encounter.hp_multiplier,"attack_multiplier":encounter.attack_multiplier}
+	if not legacy:
+		result.encounter.slots = encounter.enemy_slots.duplicate()
+		result.encounter.characters = encounter.enemy_characters.map(func(c):return c.definition_id)
+		result.encounter.buffs = encounter.battle_buffs.duplicate()
+		result.encounter.order = encounter.order.duplicate()
 	result.trace = sim.events.duplicate(true)
 	result.start_units = []
 	result.end_units = []
@@ -110,6 +128,13 @@ func run_battle(ally: Dictionary, encounter: EncounterDefinition, seed_value: in
 	result.hit_targets_by_actor = hits_by_actor
 	return result
 
+func live_encounter(id: String, row: int, kind: StringName) -> EncounterDefinition:
+	for candidate in LIVE_ACT.encounter_pool(kind,row):
+		if candidate.id == StringName(id):
+			return LIVE_ACT.scaled_encounter(candidate,row,kind)
+	require(false,"Current chapter no longer offers %s at row %d (%s)" % [id,row,kind])
+	return null
+
 func controlled_options() -> Array:
 	var result: Array = []
 	var cases := [
@@ -118,6 +143,10 @@ func controlled_options() -> Array:
 		{"id":"guard_heavy","focus":0,"layout":{2:0,4:6},"enemy":"heavy_patrol","row":10},
 		{"id":"sword_heavy","focus":1,"layout":{2:1,5:0},"enemy":"heavy_patrol","row":10}]
 	for spec: Dictionary in cases:
+		var encounter: EncounterDefinition = factory.for_row(E1.ACT,StringName(spec.enemy),int(spec.row)) if legacy else live_encounter("n1_%s_1" % spec.enemy,int(spec.row),&"monster")
+		if encounter == null:
+			require(false,"N1 supported candidate: "+spec.enemy)
+			continue
 		for option: String in ["hold_B","promote_A","panel_only","skill_only","rare_attack","rare_defense","two_common_attack"]:
 			var diagnostic := option in ["panel_only","skill_only"]
 			var cost := 30 if option == "promote_A" else 24 if option in ["rare_attack","rare_defense","two_common_attack"] else 0
@@ -135,12 +164,10 @@ func controlled_options() -> Array:
 				for slot: int in spec.layout:
 					var index: int = spec.layout[slot]
 					ally[slot] = focus if index == spec.focus else helper.recruit(index,0)
-				var encounter: EncounterDefinition = factory.for_row(E1.ACT,StringName(spec.enemy),int(spec.row))
-				require(encounter != null,"N1 supported candidate")
 				result.append({"case":spec.id,"scope":"conditional_fixture_not_natural_acquisition","focus":spec.focus,
 					"layout":spec.layout,"candidate":spec.enemy,"row":spec.row,"option":option,"diagnostic_not_purchasable":diagnostic,
 					"budget":30,"cost":null if diagnostic else cost,"remaining":null if diagnostic else 30-cost,
-					"equipment":items,"refresh_cost":0,"supply_assumption":"listed card/items already available; no supply claim",
+					"equipment":items,"refresh_cost":0,"supply_assumption":"listed card/items already available; no supply claim" if legacy else "catalog price comparison only; campaign uses workshop parts, not direct sales",
 					"battle":run_battle(ally,encounter,202612020+seed_offset)})
 	return result
 
@@ -157,7 +184,7 @@ func from_snapshot(snapshot: Dictionary) -> Dictionary:
 	var equipment := int_keys(snapshot.equipment)
 	for row: Dictionary in snapshot.roster:
 		var index := int(row.index)
-		var owned: Dictionary = snapshot.owned[str(index)]
+		var owned: Dictionary = snapshot.owned[index] if snapshot.owned.has(index) else snapshot.owned[str(index)]
 		var unit := RecruitmentShop.make_recruit(E1.ROSTER.characters[index],owned,StringName("ally:%s" % E1.ROSTER.characters[index].definition_id))
 		EquipmentInventory.apply_snapshot(unit,index,equipment,helper.catalog)
 		result[int(row.slot)] = unit
@@ -216,11 +243,9 @@ func same_team_totals(actual: Dictionary, historical: Dictionary) -> bool:
 			if int(actual[team][field]) != int(historical[team][field]): return false
 	return true
 
-func historical_growth(e1: Dictionary) -> Array:
+func replay_growth(e1: Dictionary) -> Array:
 	var result: Array = []
-	var selections := [["T01",1,0],["T01",6,0],["T01",10,3],["T02",1,0],["T02",6,0],["T02",10,0],
-		["T03",1,0],["T03",6,0],["T03",10,0],["G01",1,1],["G02",1,0],["G03",1,0],["G03",10,0]]
-	for selection: Array in selections:
+	for selection: Array in SERIES:
 		var matches: Array = e1.growth.filter(func(s: Dictionary) -> bool: return s.item == selection[0] and int(s.acquired_at) == selection[1] and int(s.seed_offset) == selection[2])
 		require(matches.size() == 1,"Selected E1 evidence exists")
 		if matches.size() != 1: continue
@@ -228,29 +253,38 @@ func historical_growth(e1: Dictionary) -> Array:
 		var samples: Array = []
 		var first_use: Variant = null
 		var owner := int(series.owner)
+		var replays := 0
 		for record: Dictionary in series.records:
 			var inventory := int_keys(record.equipment_before)
 			var reward_uid := -1
 			for uid: int in inventory:
 				if inventory[uid].definition == series.item and (int(inventory[uid].layers) > 0 or bool(inventory[uid].completed)): reward_uid = uid
-			if reward_uid < 0: continue
-			var inert := inventory.duplicate(true)
-			inert[reward_uid].layers = 0
-			inert[reward_uid].completed = false
+			if legacy and reward_uid < 0: continue
+			var snapshots := [inventory]
+			if reward_uid >= 0:
+				var inert := inventory.duplicate(true)
+				inert[reward_uid].layers = 0
+				inert[reward_uid].completed = false
+				snapshots.append(inert)
 			var parties: Array[Dictionary] = []
-			for state: Dictionary in [inventory,inert]:
+			for state: Dictionary in snapshots:
 				var ally := {}
 				for pair in [[2,0],[4,1],[5,2]]:
 					var unit: RunUnit = helper.recruit(pair[1],int(record.grade),"A",[] if pair[1] == owner else [["C04"],["C01"],["C02"]][pair[1]])
 					if pair[1] == owner: EquipmentInventory.apply_snapshot(unit,owner,state,helper.catalog)
 					ally[pair[0]] = unit
 				parties.append(ally)
-			var encounter := legacy_encounter(record.encounter,int(record.row),StringName(record.kind))
+			var encounter := legacy_encounter(record.encounter,int(record.row),StringName(record.kind)) if legacy else live_encounter(record.encounter,int(record.row),StringName(record.kind))
 			if encounter == null: continue
 			var seed_value := 1201000+int(series.seed_offset)*100+int(record.fight)-1
 			var actual := run_battle(parties[0],encounter,seed_value)
+			var label := "%s/acquire%d/seed%d/fight%d/%s" % [series.item,series.acquired_at,series.seed_offset,record.fight,record.encounter]
+			require(actual.result == record.battle.result and int(actual.action_counter) == int(record.battle.action_counter) and same_team_totals(actual.teams,record.battle.teams),"Reproduce selected E1 battle: "+label)
+			if not legacy:
+				require(actual.trace == record.battle.trace,"Current E1 event replay differs: "+label)
+				replays += 1
+			if reward_uid < 0: continue
 			var without := run_battle(parties[1],encounter,seed_value)
-			require(actual.result == record.battle.result and int(actual.action_counter) == int(record.battle.action_counter) and same_team_totals(actual.teams,record.battle.teams),"Reproduce selected E1 battle")
 			var entity := "ally:%d" % [2,4,5][owner]
 			var marginal := marginal_hits(actual,without,entity)
 			if first_use == null and marginal.first_hit_benefit != null: first_use = {"fight":record.fight,"evidence":marginal.first_hit_benefit}
@@ -260,6 +294,10 @@ func historical_growth(e1: Dictionary) -> Array:
 			"scope":"replay_of_E1_conditional_fixture_not_natural_supply","purchase_cost":40,"support_fixture_cost":48,
 			"support_gear":series.support_gear,"first_reward_after_fight":series.first_reward_after_fight,
 			"completed_after_fight":series.mature_after_fight,"final_state":series.final_state,"first_direct_hit_benefit":first_use,"paired_future_battles":samples})
+		if not legacy:
+			result[-1].verified_battles = replays
+			result[-1].fights_using_reward = series.fights_using_reward
+			result[-1].terminal_result = series.records[-1].battle.result if not series.records.is_empty() else "missing"
 	return result
 
 func natural_evidence(p1: Dictionary) -> Dictionary:
@@ -341,7 +379,105 @@ func hashes() -> Dictionary:
 		result[path] = FileAccess.get_sha256(path)
 	return result
 
+## Take the first legal recruits in shelf order. Commit only actual battles.
+## Rebuild a second copy from the recorded inventory after settlement, then
+## return the item to the bench for a third, isolated comparison.
+func current_opening(seed_text: String) -> Array:
+	var flow := RunFlowState.new()
+	var rows := []
+	if not flow.start_campaign([LIVE_ACT],seed_text): return rows
+	if not flow.choose_opening_relic(&"war_banner",flow.run_id,flow.visit_id): return rows
+	var shop := flow.shop
+	var bag := shop.equipment
+	for slot in shop.offers.size():
+		var quote := shop.quote(slot)
+		if quote.is_empty() or shop.owned.has(quote.index) or quote.price > shop.gold: continue
+		if not flow.buy_character(slot,shop.revision,flow.run_id): return rows
+	if flow.player_layout.is_empty(): return rows
+	var owner: int = flow.player_layout.values()[0]
+	var holder_slot: int = flow.player_layout.find_key(owner)
+	if not flow.workshop_action("claim",["C07"],flow.run_id,flow.visit_id,shop.revision,bag.revision): return rows
+	if not flow.move_equipment(bag.loose_parts()[0],owner,0,bag.revision,flow.run_id): return rows
+	for station in [1,2]:
+		if not flow.close_shop(shop.revision,flow.run_id): return rows
+		var paths := flow.get_available_nodes()
+		if paths.is_empty() or not flow.enter_node(paths[0]) or not flow.begin_battle(): return rows
+		var node := flow.inspect_node(flow.current_node_id)
+		if node.row != station: return rows
+		var encounter := flow.current_encounter()
+		var formation := flow.active_formation()
+		var seed_value := flow.battle_seed()
+		var relics := flow.relic_ids.duplicate()
+		var uid := bag.at(owner,0)
+		if uid < 0: return rows
+		var snapshot := {"owned":shop.owned.duplicate(true),"roster":[],"equipment":bag.snapshot(),
+			"gold":shop.gold,"transactions":shop.transactions.duplicate(true),"relics":relics}
+		var party := {}
+		for slot: int in flow.player_layout:
+			var index: int = flow.player_layout[slot]
+			var definition: CharacterDefinition = E1.ROSTER.characters[index]
+			var fighter := RecruitmentShop.make_recruit(definition,shop.owned[index],StringName("ally:%s" % definition.definition_id))
+			bag.apply_to(fighter,index)
+			party[slot] = fighter
+			snapshot.roster.append({"index":index,"slot":slot})
+		var actual := run_battle(party,encounter,seed_value,relics,formation)
+		var outcome: StringName = {"ally":&"victory","enemy":&"defeat","draw":&"draw"}.get(actual.result,&"error")
+		var receipt := flow.make_result(outcome)
+		receipt.equipment_metrics = actual.equipment_metrics
+		if not flow.await_result(receipt) or not flow.complete_room(receipt): return rows
+		var replay := run_battle(from_snapshot(snapshot),encounter,seed_value,relics,formation)
+		var matched := actual == replay
+		require(matched,"Campaign snapshot replay differs: %s/%s" % [seed_text,node.row])
+		var idle := snapshot.duplicate(true)
+		idle.equipment[uid].owner = -1
+		idle.equipment[uid].slot = -1
+		var without := run_battle(from_snapshot(idle),encounter,seed_value,relics,formation)
+		var drop: Dictionary = flow.visit_history[-1].get(&"part_drop",{})
+		rows.append({"root_seed":seed_text,"node":node.id,"station":station,"snapshot":snapshot,
+			"item":snapshot.equipment[uid].definition,"holder":owner,"item_uid":uid,"drop":drop,
+			"replay_equal":matched,"with_item":actual,"unequipped":without,
+			"marginal":marginal_hits(actual,without,"ally:%d" % holder_slot)})
+		if outcome != &"victory" or station == 2: break
+		if drop.is_empty() or not flow.move_equipment(drop.instance,owner,0,bag.revision,flow.run_id): return rows
+	return rows
+
+func live_hashes() -> Dictionary:
+	var files: Dictionary = helper.fingerprints()
+	for file in ["scripts/run/run_flow_state.gd","scripts/run/expedition_rewards.gd","scripts/run/enemy_lineup.gd",
+			"scripts/run/act_map_generator.gd","scripts/run/encounter_definition.gd","scripts/run/first_act_enemy_candidates.gd",
+			"scripts/relics/relic_battle_runtime.gd","scripts/analysis/equipment_counterplay_report.gd"]:
+		files["res://"+file] = FileAccess.get_sha256("res://"+file)
+	return files
+
+func current_report() -> Dictionary:
+	var sources := live_hashes()
+	var report := {"schema":"equipment-counterplay-live-v1","mode":"current","chapter":LIVE_ACT.resource_path,
+		"engine":Engine.get_version_info().string,"source_sha256":sources,"controlled":controlled_options(),
+		"scope":"conditional catalog and growth probes, plus real workshop openings; no reconstruction of 2026-12-03"}
+	var original := {"growth":[]}
+	for key in SERIES:
+		original.growth.append(helper.growth_series(key[0],key[1],key[2],LIVE_ACT))
+	var source_battles: int = helper.battles-report.controlled.size()
+	report.growth = replay_growth(original)
+	var comparisons := 0
+	for series in report.growth: comparisons += series.paired_future_battles.size()
+	report.current_validation = {"source_battles":source_battles,"paired_future_battles":comparisons}
+	report.opening = []
+	for i in 5:
+		var label := "equipment-current-%d" % i
+		var visits := current_opening(label)
+		require(not visits.is_empty() and (visits.size()==2 or visits[-1].with_item.result != "ally"),"Opening did not settle: "+label)
+		report.opening.append_array(visits)
+	require(sources == live_hashes(),"Current input changed during replay")
+	errors.append_array(helper.errors)
+	report.errors = errors.duplicate()
+	report.battles = helper.battles
+	print("E2 current: %d controlled, %d source + exact replays, %d reward pairs, %d campaign visits" %
+		[report.controlled.size(),source_battles,comparisons,report.opening.size()])
+	return report
+
 func generate() -> Dictionary:
+	if not legacy: return current_report()
 	var historical_before := helper.historical_hashes()
 	var e1 := verified_json(E1_PATH,E1_SHA)
 	var p1 := verified_json(P1_PATH,P1_SHA)
@@ -357,7 +493,10 @@ func generate() -> Dictionary:
 		"historical_input_provenance":e1.provenance,
 		"source_sha256":before,"candidate_version":factory.version(),"controlled":controlled_options()}
 	print("E2 conditional B-A and equipment: %d battles" % helper.battles)
-	result.growth = historical_growth(e1)
+	result.growth = replay_growth(e1)
+	if not errors.is_empty():
+		errors.push_front("Legacy E1 replay incompatible: enemy rosters and battle rules have changed since 2026-12-03. Use the matching archived version and evidence. Run without --legacy for current mechanics.")
+		return {"errors":errors.duplicate(),"battles":helper.battles}
 	result.historical_validation = audit_preserved_growth(result.growth,proof)
 	print("E2 selected reward replays: %d cumulative battles" % helper.battles)
 	result.natural = natural_evidence(p1)
@@ -370,8 +509,10 @@ func generate() -> Dictionary:
 	return result
 
 func save(report: Dictionary, file_name: String = "report.json") -> bool:
-	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT)) != OK: return false
-	var file := FileAccess.open(OUT+file_name,FileAccess.WRITE)
+	var directory := LEGACY_OUT if legacy else OUT
+	if file_name != file_name.get_file(): return false
+	if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory)) != OK: return false
+	var file := FileAccess.open(directory+file_name,FileAccess.WRITE)
 	if file == null: return false
-	file.store_string(JSON.stringify(report,"\t",true))
+	file.store_string(JSON.stringify(report,"\t" if legacy else "",true))
 	return true

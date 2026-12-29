@@ -26,7 +26,9 @@ static func owned_relics(flow: RefCounted, owned: bool) -> Array[StringName]:
 	var result: Array[StringName] = []
 	for id: StringName in RELICS.run_ids():
 		if (id in flow.relic_ids) == owned: result.append(id)
-	result.sort()
+	# StringName ordering depends on interned names in this process. Keep
+	# seeded exchanges independent of which UI and scripts loaded first.
+	result.sort_custom(func(a: StringName,b: StringName): return String(a) < String(b))
 	return result
 
 static func exchangeable_relics(flow: RefCounted) -> Array[StringName]:

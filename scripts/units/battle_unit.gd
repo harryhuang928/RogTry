@@ -32,6 +32,7 @@ var ultimate_threshold := 100
 var ultimate_cost := 100
 var imprints: Dictionary = {}
 # Keyed by item definition, so duplicate copies share this wearer's one use.
+var team_gear := {}
 var pending_gear_morale: Dictionary = {}
 var display_name: String:
 	get:
@@ -145,6 +146,7 @@ static func create_from_run(
 	result.imprints = unit.imprints.duplicate()
 	for binding: SkillBinding in unit.item_bindings:
 		var params := binding.effect.parameters
+		if params.has("team_gear"): result.team_gear[params.team_gear] = true
 		if params.has("morale_gear"):
 			result.pending_gear_morale[params.morale_gear] = params.morale_label
 	result.soul_mode = unit.get_soul_mode()

@@ -44,7 +44,9 @@
 
 参见[补给与来源台账](opening-rewards-20261230.md)、[合成图谱和锻造](recipe-interface-20261230.md)、[九种锻印与反例](imprint-synergy-20261230.md)及[录像观察与机核文章](opening-references-20261230.md)。
 
-## 96 个相同种子下的路线对照
+## 首次投放时的 96 种子对照
+
+这组数字对应版本 7641265。后续修改了开局守卫、后两幕首领、联动和遗物交换排序。当前结果及另外两条真实路线见[队伍联动](team-links-20261230.md)。
 
 使用 `act-one-0` 至 `act-one-95`，每条策略每个种子只打一局。下表每一幕数字为累计通过该幕的人次。所有策略都用正式战斗结算，选择时不读未来战果。策略不等于玩家，组合之间还存在招募、购装、锻造和站位差异。
 
@@ -78,4 +80,4 @@ godot --headless -s res://tests/run_rotation_routes.gd -- --policy=selective --f
 
 每组分六批，起点为 0、16、32、48、64、80，更换 tag 以免覆盖。前五组的 policy 依次为 blind、fixed、five、anchor、selective。后三组均用 selective，分别加 `--command-kit`、`--command-kit --respect-order`、`--flex-kit`。加 `--paired` 才会跑战后对照。记录位于 `.godot/rotation-routes/`。
 
-使用原生窗口验证时去掉 headless 并在用户参数中加 `--visual`。本轮核对了 Windows 桌面两档分辨率的鼠标操作，尚未验证触屏。三人购买路径两站平均 1.79 回合，单人辅助最久 21 回合。真实玩家是否愿意保留自选、首轮推演是否给得过细、面对后两幕是否愿意拆开传令搭档，仍待试玩。
+使用原生窗口验证时去掉 headless 并在用户参数中加 `--visual`。本轮核对了 Windows 桌面两档分辨率的鼠标操作，尚未验证触屏。按修订后的[开局复测](opening-rewards-20261230.md)，24 个种子的三人购买路线每战平均 1.46 回合，单人样本最久 10 回合。真实玩家是否愿意保留自选、首轮推演是否给得过细、面对后两幕是否愿意拆开传令搭档，仍待试玩。

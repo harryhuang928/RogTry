@@ -35,6 +35,7 @@ func _capture(key: String) -> void:
 func _mouse(pos: Vector2, pressed: bool, button: MouseButton) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = button
+	event.button_mask = (MOUSE_BUTTON_MASK_LEFT if button == MOUSE_BUTTON_LEFT else MOUSE_BUTTON_MASK_RIGHT) if pressed else 0
 	event.pressed = pressed
 	event.position = pos
 	event.global_position = pos

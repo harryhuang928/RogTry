@@ -111,7 +111,9 @@ func after_effect(mark: String, owner: BattleUnit, target: BattleUnit, context: 
 	match mark:
 		"裂甲","蚀魔":
 			var other := "magic_down" if mark == "裂甲" else "armor_down"
-			if not _partners(owner, target, other).is_empty(): _refund(mark, owner, owner)
+			if not _partners(owner, target, other).is_empty():
+				_refund(mark, owner, owner)
+				sim.effects.links.strip_guard(owner,target,mark)
 		"接力":
 			var gain := target.current_morale - morale_before
 			if not relay_waiting.has(target.entity_id): relay_waiting[target.entity_id] = []

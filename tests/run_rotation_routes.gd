@@ -31,9 +31,31 @@ var flex_kit := "--flex-kit" in OS.get_cmdline_user_args()
 var respect_order := "--respect-order" in OS.get_cmdline_user_args() or flex_kit
 var command_kit := "--command-kit" in OS.get_cmdline_user_args() or flex_kit
 var control_kit := false
+# --link-kit=guard|care|pursuit|bind|escort|mixed  --paired replays only affected fights.
+const KITS := preload("res://tests/link_kits.gd")
+var link_kit := ""
+
+class WithoutLinks extends "res://scripts/battle/team_links.gd":
+	func protect(_target: BattleUnit, _charge: Dictionary) -> void: pass
+	func on_immune(_protected: Array[BattleUnit], _charge: Dictionary, _attacker: BattleUnit) -> void: pass
+	func after_hits(_attacker: BattleUnit, _hits: Array[Dictionary]) -> void: pass
+	func on_heal(_owner: BattleUnit, _target: BattleUnit, _hp: int, _mark: String) -> void: pass
+	func rescue(_patient: BattleUnit, _source: BattleUnit, _provider: String) -> void: pass
+	func on_bound(_owner: BattleUnit, _target: BattleUnit) -> void: pass
+	func strip_guard(_owner: BattleUnit, _target: BattleUnit, _mark: String) -> void: pass
+
 var audit := "--paired" in OS.get_cmdline_user_args()
 const MEDIA := [7,8,9,10]
 
+
+# Install before the entry phase, including the first enemy drum, in the
+# isolated control battle only.
+class ControlBattle extends BattleSimulation:
+	func _begin_round() -> void:
+		if round_number == 0:
+			effects.links = WithoutLinks.new()
+			effects.links.setup(self)
+		super._begin_round()
 
 func _initialize() -> void:
 	var count := 5
@@ -46,6 +68,11 @@ func _initialize() -> void:
 		if arg.begins_with("--tag="): tag = arg.get_slice("=",1).validate_filename()
 		if arg.begins_with("--policy="): policies = [arg.get_slice("=",1)]
 		if arg == "--control-kit": control_kit = true
+		if arg.begins_with("--link-kit="): link_kit = arg.get_slice("=",1)
+	if link_kit and (link_kit not in KITS.RELICS or command_kit or control_kit):
+		push_error("Expected one --link-kit=guard|care|pursuit|bind|escort|mixed")
+		quit(1)
+		return
 	if count <= 0 or start < 0 or policies[0] not in ["fixed","blind","adaptive","stable","flex","anchor","selective","five"] or (control_kit and policies[0] not in ["selective","anchor","flex"]):
 		push_error("Expected --seeds=N and optional --policy=fixed|blind|adaptive|stable|flex|anchor|selective|five [--control-kit for flex, anchor or selective]")
 		quit(1)
@@ -110,6 +137,7 @@ func _campaign(label: String) -> bool:
 	var grades := {}
 	var cursor := 0
 	build = FIXED.new()
+	build.link_kit = link_kit
 	build.command_kit = command_kit
 	build.flex_kit = flex_kit
 	rng.seed = ("policy:" + label).hash()
@@ -147,6 +175,9 @@ func _campaign(label: String) -> bool:
 				if event and event.choice_kind != &"" and flow.event_result_text.is_empty():
 					var choice := &""
 					for opt in flow.event_choices():
+						if link_kit and opt.enabled and opt.get("relic_id",&"") in KITS.RELICS[link_kit]:
+							choice = opt.id
+							break
 						if opt.enabled and (choice == &"" or opt.id == &"equipment"): choice = opt.id
 					if not flow.choose_event(choice,flow.run_id,flow.visit_id): return false
 				if not flow.complete_room(flow.make_result(&"completed")): return false
@@ -459,8 +490,10 @@ func _battle() -> bool:
 		"owned":flow.shop.owned.size(),"gold":flow.shop.gold,"outcome":result.outcome,"actions":sim.action_number})
 	route[-1].pattern = flow.active_formation().display_name
 	var opening := {"full":0,"command":0,"charge":0,"hand_off":0,"first_ko":0}
+	var links := {}
 	for event: Dictionary in sim.events:
-		if event.round > 1: break
+		if event.type == &"team_link": links[event.link] = int(links.get(event.link,0))+1
+		if event.round > 1: continue
 		if event.type == &"imprint_triggered" and event.phase == "command": opening.command += 1
 		if event.type not in [&"attack",&"skill"] or event.team != &"ally": continue
 		if event.ultimate:
@@ -474,12 +507,19 @@ func _battle() -> bool:
 	if audit and command_kit and build.issuer in flow.player_layout.values() and flow.shop.owned[build.issuer].get("imprints",{}).get("ultimate","") == "传令":
 		route[-1].without_command = _probe(flow.player_layout,route[-1].pattern,"command")
 		route[-1].without_morale = _probe(flow.player_layout,route[-1].pattern,"energy")
-	if audit and route.size()>1 and route[-2].party.size()==5 and flow.player_layout.size()==5:
+	route[-1].rounds = sim.round_number
+	route[-1].overtime = sim.overtime_active
+	route[-1].links = links
+	if link_kit:
+		route[-1].relics = flow.relic_ids.duplicate()
+		route[-1].kit = link_kit
+		if audit and not links.is_empty():
+			route[-1].survivors = _survivors(sim)
+			route[-1].without_links = _probe(flow.player_layout,route[-1].pattern,"links")
+	if audit and not link_kit and route.size()>1 and route[-2].party.size()==5 and flow.player_layout.size()==5:
 		_compare_after_commit(route[-2],route[-1])
 	if policy in ["flex","anchor","selective","five"]:
 		route[-1].medium = _medium_record(sim,encounter)
-		route[-1].rounds = sim.round_number
-		route[-1].overtime = sim.overtime_active
 	return flow.await_result(result) and flow.complete_room(result)
 
 
@@ -516,13 +556,20 @@ func _probe(layout: Dictionary, pattern: String, omit := "") -> String:
 		if omit == "command" and unit.imprints.get("ultimate") == "传令": unit.imprints.erase("ultimate")
 		if omit == "energy": unit.entry_morale_bonus = 0
 		party[slot] = unit
-	var sim := BattleSimulation.new()
+	var sim: BattleSimulation = ControlBattle.new() if omit == "links" else BattleSimulation.new()
 	sim.rules = flow.act.battle_rules
 	sim.formation = flow.act.formation.with_pattern(pattern)
 	if not sim.start(party,flow.current_encounter().create_party(),flow.battle_seed(),flow.relic_ids):
 		push_error(sim.last_error)
 		return "error"
-	return {&"ally":"victory",&"enemy":"defeat",&"draw":"draw"}.get(sim.run_to_end(),"error")
+	var winner := sim.run_to_end()
+	if omit == "links":
+		route[-1].prior_actions = sim.action_number
+		route[-1].prior_survivors = _survivors(sim)
+	return {&"ally":"victory",&"enemy":"defeat",&"draw":"draw"}.get(winner,"error")
+
+func _survivors(sim: BattleSimulation) -> int:
+	return sim.units.filter(func(u): return u.team_id==&"ally" and u.is_alive()).size()
 
 
 func _medium_record(sim: BattleSimulation, encounter: EncounterDefinition) -> Dictionary:

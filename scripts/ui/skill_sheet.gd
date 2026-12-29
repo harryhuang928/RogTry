@@ -102,8 +102,8 @@ static func _bindings(bindings: Array, kind: StringName, spirit: bool, terms: Di
 		if b.skill_filter != kind: continue
 		if kind != &"" and b.form_filter != &"" and (b.form_filter == &"spirit") != spirit: continue
 		var params := b.effect.parameters
-		if params.has("imprint") or params.has("morale_gear"):
-			var text: String = PATTERNS.mark_text(params.imprint) if params.has("imprint") else PATTERNS.GEAR[params.morale_gear][0]
+		if params.has("imprint") or params.has("gear_id"):
+			var text: String = PATTERNS.mark_text(params.imprint) if params.has("imprint") else PATTERNS.GEAR[params.gear_id][0]
 			for term: String in ["armor_down","magic_down","ward","shared_ward","stun","extra","morale","followup","damage_bonus"]:
 				var name: String = TERMS[term][0]
 				if name in text: text = text.replace(name,_word(term,terms))

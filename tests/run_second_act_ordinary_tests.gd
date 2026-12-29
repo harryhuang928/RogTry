@@ -46,8 +46,21 @@ func run() -> bool:
 		reports.append_array([base, changed])
 		check(base.allied_damage != changed.allied_damage or base.controls != changed.controls, "Same assets formation intervention changes outcome")
 		if index == 6:
+			# Counter Bastion protects both opening slots. Compare the mage in
+			# either protected slot as well as the original back position.
+			var second := simulate(act, source, sample, true, 4)
+			reports.append(second)
 			check(base.taunt_redirects.size() > 0, "Taunt actually redirects attacks")
-			check(not changed.group_attacks.is_empty() and not base.group_attacks.is_empty() and changed.group_attacks[0].action < base.group_attacks[0].action and changed.actions < base.actions, "Moving mage forward advances post-taunt group attack and cleanup")
+			for trial: Dictionary in [changed,second]:
+				check(not trial.group_attacks.is_empty() and not base.group_attacks.is_empty()
+					and trial.group_attacks[0].actor == base.group_attacks[0].actor
+					and trial.group_attacks[0].action < base.group_attacks[0].action,
+					"Both forward placements accelerate the same mage's first group attack")
+			check(not changed.group_attacks.is_empty() and not second.group_attacks.is_empty()
+				and changed.group_attacks[0].action < second.group_attacks[0].action and changed.actions < second.actions,
+				"Taking the first protected slot advances group attack and cleanup relative to the second")
+			check(base.allied_damage < changed.allied_damage and base.allied_damage < second.allied_damage,
+				"Keeping the original guard and ranger in front reduces damage")
 		else:
 			check(base.controls.size() == 1 and changed.controls.size() == 1, "Single stun actually lands in both formations")
 			check(base.allied_damage < changed.allied_damage and base.actions < changed.actions, "Keeping the taunting tank forward preserves the ranger action and reduces damage")
@@ -65,14 +78,14 @@ func int_keys(value: Dictionary) -> Dictionary:
 	for key: Variant in value: result[int(key)] = value[key]
 	return result
 
-func make_party(sample: Dictionary, swap_slot: int) -> Dictionary:
+func make_party(sample: Dictionary, swap_slot: int, lead_slot: int = 2) -> Dictionary:
 	var result := {}
 	var owned := int_keys(sample.party.owned)
 	var layout := int_keys(sample.party.layout)
 	var equipment := int_keys(sample.party.equipment)
 	if swap_slot > 0:
-		var previous: Variant = layout[2]
-		layout[2] = layout[swap_slot]
+		var previous: Variant = layout[lead_slot]
+		layout[lead_slot] = layout[swap_slot]
 		layout[swap_slot] = previous
 	var catalog := EquipmentDefinition.load_catalog()
 	for slot: int in layout:
@@ -82,7 +95,7 @@ func make_party(sample: Dictionary, swap_slot: int) -> Dictionary:
 		result[slot] = recruit
 	return result
 
-func simulate(act: ActDefinition, source: EncounterDefinition, sample: Dictionary, swap: bool) -> Dictionary:
+func simulate(act: ActDefinition, source: EncounterDefinition, sample: Dictionary, swap: bool, lead_slot: int = 2) -> Dictionary:
 	var encounter := act.scaled_encounter(source, 8, &"regular")
 	var sim := BattleSimulation.new()
 	sim.formation = act.formation
@@ -90,7 +103,7 @@ func simulate(act: ActDefinition, source: EncounterDefinition, sample: Dictionar
 	var relics: Array[StringName] = []
 	for id: String in sample.relics: relics.append(StringName(id))
 	var swap_slot := (6 if source.id == &"second_crossbow_patrol" else 8) if swap else 0
-	check(sim.start(make_party(sample, swap_slot), encounter.create_party(), int(sample.seed), relics), "Battle starts")
+	check(sim.start(make_party(sample, swap_slot, lead_slot), encounter.create_party(), int(sample.seed), relics), "Battle starts")
 	var redirects: Array[Dictionary] = []
 	var steps := 0
 	while sim.phase == &"running" and steps < 1500:
@@ -101,7 +114,7 @@ func simulate(act: ActDefinition, source: EncounterDefinition, sample: Dictionar
 	check(sim.phase == &"finished" and not sim.overtime_active, "Battle finishes without overtime")
 	var report := {"id": String(source.id), "seed": String(sample.seed), "result": String(sim.result), "rounds": sim.round_number, "actions": sim.action_number, "allied_damage": 0, "ally_deaths": 0, "controls": [], "skips": [], "taunt_redirects": redirects, "taunt_grants": 0, "group_attacks": [], "enemy_deaths": [], "stun_attempts": 0}
 	var controlled_rounds := {}
-	report.swap_slots = [2, swap_slot] if swap else []
+	report.swap_slots = [lead_slot, swap_slot] if swap else []
 	report.sentry_attacks = []
 	for key: String in sim.effects.limits:
 		if key.contains("second_patrol_stun"): report.stun_attempts += int(sim.effects.limits[key])

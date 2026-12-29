@@ -433,6 +433,8 @@ func _advance_battle(animate: bool = false) -> void:
 			_log.append_text("  %s · %s\n" % [update.actor_name,Opening.relic_text(update)])
 		elif update.type == &"relic_support":
 			_log.append_text("  %s · %s\n" % [Opening.caption(simulation,update.entity),update.label])
+		elif update.type == &"team_link":
+			_log.append_text("  " + preload("res://scripts/ui/opening_forecast.gd").link_text(simulation,update) + "\n")
 		elif update.type == &"equipment_morale":
 			_log.append_text("  %s · %s\n" % [Opening.caption(simulation,update.entity),Opening.gear_text(update)])
 		elif update.type == &"imprint_triggered":

@@ -140,6 +140,7 @@ func effects() -> bool:
 				runtime.emit(&"immune" if key=="R13" else &"after",a,ctx)
 				seen[key] = a.current_hp>hp and (key!="R16" or b.current_hp>hp_b)
 			"E06","E05":
+				ctx.status_id = &"stun"
 				for i in 2: runtime.emit(&"after" if key=="E06" else &"control_applied",a,ctx)
 				seen[key] = runtime.pending_extras.size()==1 and runtime.pending_extras[0].target==(a if key=="E05" else b)
 			"E03":

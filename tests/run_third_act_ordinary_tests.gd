@@ -47,6 +47,11 @@ func run() -> void:
 		check(alternative.allied_damage < baseline.allied_damage or alternative.ally_deaths < baseline.ally_deaths or alternative.blocked_healing_needed < baseline.blocked_healing_needed, "Formation offers effective intervention: " + String(source.id))
 		if index == 6:
 			check(baseline.armor_hits > 0, "Physical attacks actually use reduced armor")
+			check(not baseline.source_actions.is_empty() and not alternative.source_actions.is_empty()
+				and not baseline.source_actions[0].targets.is_empty() and not alternative.source_actions[0].targets.is_empty()
+				and baseline.source_actions[0].targets[0].target == &"ally:5" and alternative.source_actions[0].targets[0].target == &"ally:2"
+				and baseline.source_actions[0].targets[0].target_name == alternative.source_actions[0].targets[0].target_name,
+				"The scout aims at the same guard in the middle lane of both formations")
 			check(alternative.applied == 0 and alternative.source_immune_hits > baseline.source_immune_hits, "Guard immunity delays armor until source is eliminated")
 		else:
 			check(baseline.blocked_heals > 0 or alternative.blocked_heals > 0, "Healing is actually blocked during window")
@@ -57,7 +62,7 @@ func run() -> void:
 			check(baseline.source_actions[0].ultimate and baseline.source_actions[0].targets.is_empty(), "First healing-block cast deals no attack damage")
 			check(baseline.block_applied_before_immune, "Attack immunity remains after healing-block cast")
 	var file := FileAccess.open(OUTPUT + "results.json", FileAccess.WRITE)
-	file.store_string(JSON.stringify({"source": INPUT, "scope": "Actual second-act final assets carried unchanged into third-act row10 point checks. Migrated historical purchase evidence; no natural third-act arrival or balance claim. Same seed, assets and relics; only listed formation swaps.", "checks": checks, "failures": failures, "battles": reports}, "\t"))
+	file.store_string(JSON.stringify({"source": INPUT, "scope": "Actual second-act final assets carried unchanged into third-act row10 point checks. Migrated historical purchase evidence; no natural third-act arrival or balance claim. Same seed, assets and relics; only the listed position changes. Bridge puts former 5,4,2,6,8 in slots 1,4,5,6,9.", "checks": checks, "failures": failures, "battles": reports}, "\t"))
 	print("THIRD_ORDINARY_REPORTS: " + OUTPUT + "results.json")
 	print("THIRD_ORDINARY_TESTS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -72,8 +77,12 @@ func make_party(sample: Dictionary, swap: bool, encounter_id: StringName, swap_s
 	var owned := int_keys(sample.party.owned)
 	var layout := int_keys(sample.party.layout)
 	var equipment := int_keys(sample.party.equipment)
-	if swap:
-		var slot := swap_slot if swap_slot > 0 else (4 if encounter_id == &"third_armor_scout" else 8)
+	if swap and encounter_id == &"third_armor_scout" and swap_slot == 0:
+		# The first two slots both start immune. Put the same guard outside that pair
+		# while keeping them in the scout's lane.
+		layout = {1:layout[5], 4:layout[4], 5:layout[2], 6:layout[6], 9:layout[8]}
+	elif swap:
+		var slot := swap_slot if swap_slot > 0 else 8
 		var original: Variant = layout[2]
 		layout[2] = layout[slot]
 		layout[slot] = original
@@ -89,13 +98,15 @@ func simulate(act: ActDefinition, source: EncounterDefinition, sample: Dictionar
 	var encounter := source.duplicate(true) as EncounterDefinition
 	if buff != &"": encounter.battle_buffs.assign([buff])
 	var sim := BattleSimulation.new()
-	sim.formation = act.formation
+	var bridge := swap and encounter.id == &"third_armor_scout" and swap_slot == 0
+	sim.formation = act.formation.with_pattern("斜桥阵") if bridge else act.formation
 	sim.rules = act.battle_rules
 	var relics: Array[StringName] = []
 	for id: String in sample.relics: relics.append(StringName(id))
 	check(sim.start(make_party(sample, swap, encounter.id, swap_slot), encounter.create_party(), int(sample.seed), relics), "Starts " + String(encounter.id))
 	var steps := 0
-	var report := {"id": String(encounter.id), "swap": ("2/4" if encounter.id == &"third_armor_scout" else "2/8") if swap else "none", "buff": String(buff), "result": "", "rounds": 0, "actions": 0, "allied_damage": 0, "ally_deaths": 0, "applied": 0, "buff_hits": 0, "armor_hits": 0, "source_immune_hits": 0, "blocked_heals": 0, "block_applied_before_immune": false, "blocked_healing_needed": 0, "persisted_after_source_death": false, "recovered_heals": 0, "healing_block_expired": false, "healing_blocked_steps": 0, "armor_steps": 0, "damage_by_name": {}, "status_events": [], "source_actions": [], "heals": []}
+	var change := "bridge-guard-5" if bridge else "2/8" if swap else "none"
+	var report := {"id": String(encounter.id), "pattern": sim.formation.display_name, "swap": change, "buff": String(buff), "result": "", "rounds": 0, "actions": 0, "allied_damage": 0, "ally_deaths": 0, "applied": 0, "buff_hits": 0, "armor_hits": 0, "source_immune_hits": 0, "blocked_heals": 0, "block_applied_before_immune": false, "blocked_healing_needed": 0, "persisted_after_source_death": false, "recovered_heals": 0, "healing_block_expired": false, "healing_blocked_steps": 0, "armor_steps": 0, "damage_by_name": {}, "status_events": [], "source_actions": [], "heals": []}
 	var previously_blocked := {}
 	var processed := 0
 	if swap_slot > 0: report.swap = "2/%d" % swap_slot

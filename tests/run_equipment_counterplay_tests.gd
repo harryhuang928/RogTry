@@ -1,6 +1,7 @@
 extends SceneTree
 const REPORT = preload("res://scripts/analysis/equipment_counterplay_report.gd")
-var analysis = REPORT.new()
+var legacy := "--legacy" in OS.get_cmdline_user_args()
+var analysis = REPORT.new(legacy)
 var report: Dictionary = {}
 var checks := 0
 var failures := 0
@@ -15,24 +16,78 @@ func check(ok: bool, label: String) -> void:
 		push_error(label)
 
 func run() -> void:
+	var mode := "legacy" if legacy else "current"
+	print("E2 mode: "+mode)
 	var historical_before: Dictionary = analysis.helper.historical_hashes()
 	report = analysis.generate()
-	check(not report.is_empty() and report.get("errors",["aborted"]).is_empty(),"Report completes; factual replays match")
-	for message: String in analysis.errors: push_error(message)
+	check(not report.is_empty() and report.get("errors",["aborted"]).is_empty(),"E2 "+mode+" generation or replay verification failed")
 	if failures > 0:
-		analysis.save({"failures":failures,"errors":analysis.errors},"failed-generation.json")
+		for message: String in analysis.errors.slice(0,5): push_error(message)
+		var directory: String = REPORT.LEGACY_OUT if legacy else REPORT.OUT
+		if legacy:
+			print("Legacy mode requires matching 2026-12-03 archives and game version. No substitute selected. Omit --legacy to run the current suite.")
+		check(analysis.save({"mode":mode,"failures":failures,"errors":analysis.errors,"battles":analysis.helper.battles},"failed-generation.json"),"Save failure details")
+		check(analysis.helper.historical_hashes() == historical_before,"Failure cannot change historical inputs")
+		print("E2 stopped: %d diagnostics -> %sfailed-generation.json" % [analysis.errors.size(),directory])
 		quit(1)
 		return
-	var cases := [&"conditional_contracts",&"natural_contracts",&"reward_contracts",&"historical_input_contracts"]
+	var cases := [&"conditional_contracts",&"reward_contracts"]
+	cases.append_array([&"natural_contracts",&"historical_input_contracts"] if legacy else [&"live_contracts",&"opening_contracts"])
 	for test: StringName in cases:
 		if call(test) != true:
 			failures += 1
 			push_error("Case aborted: "+String(test))
 	check(analysis.save(report),"Report saved")
 	check(analysis.helper.historical_hashes() == historical_before,"E2 generation and saving cannot overwrite historical inputs")
-	check(analysis.save({"cases":cases.size(),"checks_before_final_save":checks,"failures":failures,"battles":analysis.helper.battles,"errors":analysis.errors,"historical_inputs_before":historical_before,"historical_inputs_after":analysis.helper.historical_hashes(),"historical_validation":report.historical_validation},"validation.json"),"Validation saved")
+	var summary := {"mode":mode,"cases":cases.size(),"checks_before_final_save":checks,"failures":failures,
+		"battles":analysis.helper.battles,"errors":analysis.errors,"historical_inputs_before":historical_before,
+		"historical_inputs_after":analysis.helper.historical_hashes()}
+	if legacy: summary.historical_validation = report.historical_validation
+	else: summary.current_validation = report.current_validation
+	check(analysis.save(summary,"validation.json"),"Validation saved")
 	print("EQUIPMENT_COUNTERPLAY_TESTS: %d cases, %d checks, %d battles, %d failures" % [cases.size(),checks,analysis.helper.battles,failures])
 	quit(1 if failures else 0)
+
+func live_contracts() -> bool:
+	check(report.mode == "current" and report.chapter == REPORT.LIVE_ACT.resource_path and not report.has("historical_validation"),"Live results have distinct provenance")
+	check(REPORT.LEGACY_OUT != REPORT.OUT and not REPORT.OUT.contains("milestone-") and not REPORT.LEGACY_OUT.contains("milestone-"),"Separate, nonhistorical outputs")
+	var probe := REPORT.new(true)
+	check(probe.verified_json(REPORT.LIVE_ACT.resource_path,"invalid").is_empty() and probe.errors[0].contains("mismatch"),"Legacy rejects a changed input")
+	probe = REPORT.new(true)
+	check(probe.verified_json(REPORT.LEGACY_OUT+"deliberately-missing.json","missing").is_empty() and probe.errors[0].contains("Missing"),"Legacy rejects absent inputs")
+	var originals := 0
+	var pairs := 0
+	for series in report.growth:
+		check(series.verified_battles in range(1,13) and (series.verified_battles == 12 or series.terminal_result in ["enemy","draw"]),"Replay every reached fight through terminal state")
+		check(series.fights_using_reward == series.paired_future_battles.size(),"Every earned reward actually in play has a pair")
+		originals += series.verified_battles
+		pairs += series.paired_future_battles.size()
+		for pair in series.paired_future_battles:
+			check(pair.fight > series.first_reward_after_fight and (pair.state_before.completed or pair.state_before.layers > 0),"Reward available before paired battle")
+			check(pair.with_reward.encounter == pair.reward_disabled_only.encounter,"Same current enemy lineup, multipliers and buffs")
+	check(originals == report.current_validation.source_battles and pairs == report.current_validation.paired_future_battles,"Live counters agree with individual evidence")
+	check(report.battles == report.controlled.size()+originals*2+pairs+report.opening.size()*3,"Count generated, exact, and reward-only runs separately")
+	return true
+
+func opening_contracts() -> bool:
+	var first := {}
+	var crafted := 0
+	for row in report.opening:
+		var record: Dictionary = row.snapshot.equipment[row.item_uid]
+		check(record.owner == row.holder and record.definition == row.item and row.snapshot.gold >= 0,"Recorded workshop item, owner and wallet")
+		check(row.replay_equal and row.with_item.result in ["ally","enemy","draw"],"Standalone replay from purchased party reproduces all events")
+		check(row.with_item.seed == row.unequipped.seed and row.with_item.encounter == row.unequipped.encounter,"Bench control keeps the encounter and exact seed")
+		check(row.with_item.start_units != row.unequipped.start_units,"Unequipping changes the fighter's actual stats")
+		if row.station == 1:
+			check(row.item == "C07" and row.snapshot.transactions.any(func(tx):return tx.get("workshop")=="claim"),"Claimed, equipped opening gloves through RunFlowState")
+			first[row.root_seed] = row
+		else:
+			var previous: Dictionary = first[row.root_seed]
+			check(row.station == 2 and previous.with_item.result == "ally" and not previous.drop.is_empty(),"Continue only a settled win")
+			check(row.item == EquipmentInventory.recipe(previous.item,previous.drop.definition) and row.snapshot.equipment.size()==1,"Actual first drop combined with the equipped part")
+			crafted += 1
+	check(first.size() == 5 and crafted > 0,"Five fixed openings and at least one earned craft")
+	return true
 
 func historical_input_contracts() -> bool:
 	check(REPORT.E1_PATH != "res://.godot/milestone-20261201/equipment/report.json","E2 never consumes the overwritten original E1 path")
@@ -89,7 +144,7 @@ func reward_contracts() -> bool:
 		if series.first_direct_hit_benefit != null:
 			positive += 1
 			check(int(series.first_direct_hit_benefit.fight) > int(series.first_reward_after_fight),"First direct benefit occurs in a later battle")
-		if int(series.completed_after_fight) == 12:
+		if (int(series.completed_after_fight) == 12 if legacy else series.first_reward_after_fight == series.verified_battles):
 			terminal_only += 1
 			check(series.paired_future_battles.is_empty() and series.first_direct_hit_benefit == null,"Terminal completion cannot benefit the completed act")
 		for pair: Dictionary in series.paired_future_battles:

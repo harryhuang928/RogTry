@@ -72,7 +72,7 @@ func _support(id: StringName, unit: BattleUnit, kind: String, amount: float) -> 
 		status.amount = maxf(amount,float(status.get("amount",0)))
 		status.expires = maxi(expires,int(status.get("expires",0)))
 		state[kind] = status
-	var names := {"armor_down":"破甲","magic_down":"蚀魔","damage_buff":"蓄势","control_guard":"控制保护"}
+	var names := {"armor_down":"破甲","magic_down":"蚀魔","damage_buff":"下次增伤","control_guard":"控制保护"}
 	battle._record({"type":&"relic_support","relic_id":id,"entity":unit.entity_id,
 		"effect":kind,"label":CATALOG.name_of(id)+" · "+names[kind]+(" +1" if kind=="control_guard" else " %d%%" % roundi(amount*100))})
 
@@ -89,7 +89,9 @@ func begin_round() -> void:
 		_support(&"reserve_ward", receiver, "damage_buff",0.3)
 	if &"field_medicine" in ids:
 		_support(&"field_medicine",receiver,"control_guard",1)
-		trigger(&"field_medicine", receiver, receiver.heal(ceili(receiver.get_stats().max_hp * 0.15)))
+		var restored := receiver.heal(ceili(receiver.get_stats().max_hp * 0.15))
+		trigger(&"field_medicine",receiver,restored)
+		if restored > 0: battle.effects.links.rescue(receiver,receiver,"急救药箱")
 
 func after_resolution(target: BattleUnit, resolution: Dictionary) -> void:
 	if target.team_id == BattleSimulation.ALLY and target.is_alive() and resolution.outcome == &"BLOCK" and use_build(&"guard_clasp", 2):
@@ -132,6 +134,7 @@ func after_control(owner: BattleUnit, target: BattleUnit, blocked: bool) -> void
 		if receiver == null or unit.current_morale < receiver.current_morale: receiver = unit
 	if receiver == null or not use_build(&"binding_seal", 2): return
 	control_actions[battle.action_number] = true
+	battle.effects.links.on_bound(owner,target)
 	_support(&"binding_seal",receiver,"damage_buff",0.25)
 	trigger(&"binding_seal", receiver, receiver.gain_morale(8))
 
@@ -180,7 +183,7 @@ func on_spirit(fighter: BattleUnit) -> void:
 func grant_ward(id: StringName, unit: BattleUnit, expires: int) -> void:
 	var state := battle.effects.state(unit)
 	if not state.has("ward"): state.ward = []
-	var added: bool = battle.effects.add_charges(state.ward, 1, 3, unit, expires)
+	var added: bool = battle.effects.add_charges(state.ward, 1, 3, unit, expires, id)
 	trigger(id, unit, 1 if added else 0, "攻击免疫")
 
 func trigger(id: StringName, unit: BattleUnit, amount: int, stat := "") -> void:

@@ -303,7 +303,7 @@ func _sync() -> void:
 	%ChapterLabel.text = act.display_name if act != null else "章节配置缺失"
 	if _map_view.act_map != flow.map:
 		_map_view.show_map(flow.map, act.rows if act != null else 15, act.columns if act != null else 7)
-	_relic_button.sync(flow.relic_ids, act != null and act.relics_enabled)
+	_relic_button.sync(flow.relic_ids, act != null and act.relics_enabled,flow)
 	var shopping := flow.phase == &"shopping" and not _debug_view
 	%BattleHost.visible = is_instance_valid(battle_view) and not shopping
 	shop_view.visible = shopping

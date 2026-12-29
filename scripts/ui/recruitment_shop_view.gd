@@ -290,7 +290,7 @@ func sync() -> void:
 	if flow.shop_reason == &"map": _leave.text = "返回地图"
 	if flow.shop_reason == &"preparation": _leave.text = "返回出战准备"
 	_wallet.text = "%d 金币" % shop.gold
-	_relics.sync(flow.relic_ids, flow.act.relics_enabled)
+	_relics.sync(flow.relic_ids, flow.act.relics_enabled,flow)
 	gear.reset(flow)
 	_clear(_team)
 	_clear(_bag)

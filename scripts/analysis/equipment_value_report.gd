@@ -139,11 +139,12 @@ func summarize_battle(sim: BattleSimulation, steps: int) -> Dictionary:
 		"action_counter":sim.action_number,"teams":totals,"actors":by_actor,"events":types,
 		"overtime":sim.overtime_active,"native_playback_seconds":null,"equipment_metrics":Inventory.battle_metrics(sim,ROSTER)}
 
-func fight(ally: Dictionary, enemy: Dictionary, seed_value: int) -> BattleSimulation:
+func fight(ally: Dictionary, enemy: Dictionary, seed_value: int, relics: Array[StringName] = [],
+		formation: FormationDefinition = FORMATION, rules: BattleRules = RULES) -> BattleSimulation:
 	var sim := Simulation.new()
-	sim.formation = FORMATION
-	sim.rules = RULES
-	require(sim.start(ally,enemy,seed_value),"Start combat: " + sim.last_error)
+	sim.formation = formation
+	sim.rules = rules
+	require(sim.start(ally,enemy,seed_value,relics),"Start combat: " + sim.last_error)
 	var steps := 0
 	while sim.phase == &"running" and steps < 4000:
 		sim.step()
@@ -210,7 +211,10 @@ func encounter_party(encounter: EncounterDefinition) -> Dictionary:
 		result[encounter.enemy_slots[i]] = unit
 	return result
 
-func growth_series(item: String, acquired_at: int, seed_offset: int) -> Dictionary:
+## Standalone E1 keeps the fixed fixture. E2 may instead request live pools and
+## retain the original event stream in memory for an independent exact replay.
+func growth_series(item: String, acquired_at: int, seed_offset: int, live_act: ActDefinition = null) -> Dictionary:
+	var chapter: ActDefinition = ACT if live_act == null else live_act
 	var inv := Inventory.new()
 	var owner: int = 1 if item in ["G01","T01"] else 2 if item in ["G02","T02"] else 0
 	var support: Array = ["R07","R07"] if owner == 1 else ["R08","R10"] if owner == 2 else ["R13","R14"]
@@ -234,12 +238,17 @@ func growth_series(item: String, acquired_at: int, seed_offset: int) -> Dictiona
 			if pair[1] == owner: inv.apply_to(unit,owner)
 			ally[pair[0]] = unit
 		var kind: StringName = &"boss" if turn == 11 else &"elite" if turn == 9 else &"monster"
-		var pool: Array = ACT.encounter_pool(kind,rows[turn])
-		var encounter: EncounterDefinition = ACT.scaled_encounter(pool[turn % pool.size()],rows[turn],kind)
+		var pool: Array = chapter.encounter_pool(kind,rows[turn])
+		if pool.is_empty():
+			require(false,"No growth fixture at %s / %s" % [kind,rows[turn]])
+			break
+		var encounter: EncounterDefinition = chapter.scaled_encounter(pool[turn % pool.size()],rows[turn],kind)
 		var before := inv.snapshot()
 		if uid > 0 and (int(before[uid].layers) > 0 or bool(before[uid].completed)): effective_fights += 1
-		var sim := fight(ally,encounter_party(encounter),1201000+seed_offset*100+turn)
+		var enemy := encounter_party(encounter) if live_act == null else encounter.create_party()
+		var sim := fight(ally,enemy,1201000+seed_offset*100+turn,[],chapter.formation,chapter.battle_rules)
 		var battle := summarize_battle(sim,int(sim.get_meta(&"advance_steps")))
+		if live_act != null: battle.trace = sim.events.duplicate(true)
 		var committed := false
 		if sim.result == &"ally": committed = inv.commit_victory("battle-%d" % turn,battle.equipment_metrics)
 		if uid > 0:
