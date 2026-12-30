@@ -95,14 +95,7 @@ func _collect(label: String, baseline: bool) -> bool:
 				var before := {}
 				if event and event.choice_kind == &"expedition_cache": before = _teams(baseline)
 				if event and event.choice_kind != &"" and flow.event_result_text.is_empty():
-					var options := flow.event_choices().filter(func(x): return x.enabled)
-					if options.is_empty(): return false
-					var choice: StringName = options[0].id
-					if baseline: choice = options[rng.randi_range(0,options.size()-1)].id
-					else:
-						for option in options:
-							if option.id == &"equipment": choice = option.id
-					if not flow.choose_event(choice,flow.run_id,flow.visit_id): return false
+					if not _take_event(baseline): return false
 				if not flow.complete_room(flow.make_result(&"completed")) or not _capture(baseline,before): return false
 			&"preparing_battle":
 				if not _advance_fight(baseline): return false
@@ -140,14 +133,15 @@ func _advance_fight(baseline: bool) -> bool:
 func _same_build(team: Dictionary, reference: Dictionary) -> bool:
 	var summary := [team.party,team.relic_ids,flow.shop.gold,0,0,0]
 	for member in team.grades:
-		summary[3] += mini(2,team.grades[member])
+		summary[3] += int(team.grades[member])
 		summary[4] += team.builds[member].marks.size()
 		summary[5] += team.builds[member].items.size()
 	return JSON.parse_string(JSON.stringify(summary)) == [reference.party,reference.relics,reference.gold,reference.tiers,reference.marks,reference.gear]
 
 func _capture(baseline: bool, before := {}) -> bool:
 	var row := flow.inspect_node(flow.current_node_id).row
-	if station_index != flow.act_index*16+row-1 or (row==9) != (not before.is_empty()): return false
+	# A question mark can also reveal a treasure away from the fixed cache row.
+	if station_index != flow.act_index*16+row-1 or (flow.current_room_type() == &"treasure") != (not before.is_empty()): return false
 	if not baseline: frames.append({"act":flow.act_index+1,"row":row})
 	var frame := frames[station_index]
 	if frame.act != flow.act_index+1 or frame.row != row: return false
@@ -158,9 +152,17 @@ func _capture(baseline: bool, before := {}) -> bool:
 		frame[key] = team
 		if before.is_empty(): continue
 		var prior: Dictionary = before[key]
-		if team.relic_ids.size() != prior.relic_ids.size()+1 or team.relic_ids.slice(0,-1) != prior.relic_ids: return false
-		for field in ["party","pattern","grades","builds"]:
-			if team[field] != prior[field]: return false
+		var reward: Dictionary = flow.visit_history[-1].get(&"finished_reward", {})
+		var expected: Dictionary = prior.duplicate(true)
+		if not reward.is_empty():
+			var item: Dictionary = flow.shop.equipment.instances.get(reward.instance, {})
+			if item.is_empty() or item.definition != reward.definition: return false
+			if expected.builds.has(item.owner): expected.builds[item.owner].items.append(item.definition)
+		else:
+			var relic: StringName = flow.visit_history[-1].get(&"relic_reward", &"")
+			if relic == &"" or relic in prior.relic_ids: return false
+			expected.relic_ids.append(relic)
+		if team != expected: return false
 		frame["pre_"+key] = prior
 	station_index += 1
 	return true

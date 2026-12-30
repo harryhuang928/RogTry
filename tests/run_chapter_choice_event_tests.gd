@@ -157,7 +157,7 @@ func eligibility() -> bool:
 		check(not OFFERS.is_eligible(event, flow, 6), "No usable old assets prevents meaningless event")
 		flow.shop.equipment.acquire("G01")
 		flow.shop.equipment.acquire("T01")
-		flow.shop.equipment.acquire("C12")
+		flow.shop.equipment.acquire("R11")
 		flow.shop.equipment.acquire("R11")
 		check(not OFFERS.is_eligible(event, flow, 6), "Growth/quest/restricted gear cannot enable event")
 	return true

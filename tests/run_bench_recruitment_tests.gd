@@ -133,7 +133,7 @@ func exercise_market(seed_text: String, lock_promotion: bool) -> void:
 	await process_frame
 	check("备战 6" in view._owned.text and "晋升" in view._rules_label.text, "The market identifies the bench and promotion boost")
 	check(view.get_combined_minimum_size().x <= root.size.x, "Market fits at 1280")
-	check("备战" in view._buttons[slot].text and "晋升 B" in view._buttons[slot].text, "Price button shows bench status and promotion result")
+	check("备战晋升" in view._buttons[slot].text and "B 级" in view._buttons[slot].accessibility_name and view._buttons[slot].icon != null, "Bench promotion has a price icon and accessible rank")
 	view.request_purchase(slot, shop.revision, flow.run_id)
 	check(view._overlay.visible and shop.gold == gold - cost, "Choose a route before payment")
 	view.choose_route(&"B")

@@ -10,6 +10,7 @@ var heading: Label
 var caption: Label
 var icon: TextureRect
 var emblem := preload("res://scripts/ui/relic_emblem.gd").new()
+var insignia := preload("res://scripts/ui/threat_insignia.gd").new()
 var body := RichTextLabel.new()
 var note: Label
 var hint: Label
@@ -50,10 +51,6 @@ static func unit_data(unit, context: String, role: StringName, live := {}, estim
 		extra = "速度 %d    物攻 %d    魔攻 %d\n" % [stats.speed, stats.physical_attack, stats.magic_attack] + extra
 	if live.is_empty() and unit is BattleUnit:
 		line += "\n入场气势 %d/%d" % [unit.current_morale,unit.ultimate_threshold]
-		if unit.is_controlled: line += "  ·  受控"
-		elif unit.blocks(&"ultimate"): line += "  ·  大招被封"
-		elif unit.current_morale >= unit.ultimate_threshold: line += "  ·  满气可开大"
-		else: line += "  ·  还差 %d 气" % (unit.ultimate_threshold-unit.current_morale)
 	if live.is_empty() and unit is RunUnit:
 		const Patterns := preload("res://scripts/skills/workshop_patterns.gd")
 		var cap := Patterns.ultimate_threshold(unit)
@@ -74,6 +71,8 @@ static func equipment_data(def: EquipmentDefinition) -> Dictionary:
 func _ready() -> void:
 	name = "FieldGuide"
 	add_to_group("field_guides")
+	var popup := get_viewport() as PopupPanel
+	if popup != null: popup.popup_hide.connect(dismiss)
 	layer = 32
 	add_child(card)
 	card.name = "InspectionCard"
@@ -95,6 +94,8 @@ func _ready() -> void:
 	emblem.mini = true
 	emblem.custom_minimum_size = Vector2(54,54)
 	header.add_child(emblem)
+	insignia.custom_minimum_size = Vector2(54,54)
+	header.add_child(insignia)
 	var names := VBoxContainer.new()
 	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(names)
@@ -178,6 +179,8 @@ func _open(node: Control, animate := true) -> void:
 	icon.texture = data.get("icon")
 	icon.visible = icon.texture != null
 	emblem.visible = data.has("relic")
+	insignia.visible = data.has("insignia")
+	if insignia.visible: insignia.set_mark(data.insignia,data.command)
 	if emblem.visible:
 		emblem.relic = data.relic
 		emblem.queue_redraw()
@@ -198,7 +201,7 @@ func _fit() -> void:
 	var w := minf(bounds.x - 2*PAD, 448.0 if _data.has("terms") else 336.0)
 	card.custom_minimum_size.x = w
 	body.size.x = w - 50
-	caption.size.x = w - (128 if icon.visible or emblem.visible else 50)
+	caption.size.x = w - (128 if icon.visible or emblem.visible or insignia.visible else 50)
 	note.size.x = w - 50
 	var h := 50 + 4 * 8 + 1 + maxf(56,heading.get_minimum_size().y + caption.get_minimum_size().y + 4) + hint.get_minimum_size().y
 	if note.visible: h += maxf(note.get_minimum_size().y,82 if _terms.size() > 1 else 0)
@@ -273,7 +276,7 @@ func _input(event: InputEvent) -> void:
 		if node != null and node.has_method("inspection_key"):
 			_key = node.inspection_key()
 			if _key == "": node = null
-		if node != null and node.has_meta("gear_uid"): return # Right click is unequip.
+		if node != null and (node.has_meta("gear_uid") or node.has_meta("recipe_icon")): return
 		if node != null and not get_viewport().gui_is_dragging():
 			if node == source and pinned and _key == _active_key:
 				_suppress = source

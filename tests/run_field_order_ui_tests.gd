@@ -48,12 +48,12 @@ func run() -> void:
 	frame.position = (Vector2(root.size)-frame.size)*0.5
 	await capture("map")
 	check(preview.order_line.visible and "震鼓" in preview.order_line.text,"Known encounter names order")
-	check(preview.order_line.size.x <= 452,"Map hint within folio")
+	check(frame.get_global_rect().encloses(preview.order_line.get_global_rect()) and preview.marks.has_node("Order_drum"),"Map flag and heading fit the folio")
 	var hidden := RunMapNode.new()
 	hidden.map_type = &"unknown"
 	hidden.encounter = node.encounter
 	preview.present(hidden)
-	check(preview.order_line.text.is_empty() and not preview.order_line.visible and preview.grid.get_child_count()==0,"No leftover leader or direction in unknown room")
+	check(preview.order_line.text.is_empty() and not preview.order_line.visible and preview.grid.get_child_count()==0 and preview.details.text.is_empty() and preview.marks.get_child_count()==0,"No leftover leader or direction in unknown room")
 	frame.hide()
 	frame.queue_free()
 	await process_frame
@@ -73,7 +73,7 @@ func run() -> void:
 		for row in [["ward","备战席枪兵"],["triage","咒术师"],["mirror","咒术师"],["drum","护航员"]]:
 			var hint := advice.counter(b,{"kind":row[0],"slot":3},"")
 			check(row[1] in hint,"Counter from the actual roster "+str(row)+" got "+hint)
-		check("燕尾阵" in ui.effects.text and "我3放前排" in ui.effects.text and "我6放护航员" in ui.effects.text,"Cross has no lower pair, suggest a usable formation")
+		check(ui.marks.has_node("Order_drum") and not b.has_method("first_round") and "增伤" in ui.effects.text and "减伤" in ui.effects.text,"Show order and percentages without simulating a turn")
 		check("震鼓" in ui.effects.text and "同路" in ui.effects.text,"Counter visible in central panel")
 		check(root.get_visible_rect().encloses(b._start_button.get_global_rect()),"Start on screen")
 		check(b._cells.enemy[3]._badge.visible and b._cells.ally[6]._badge.visible,"Corresponding units marked on both boards")
@@ -85,15 +85,15 @@ func run() -> void:
 		check(b._cells.ally[3]._badge.visible and b._cells.ally[6]._badge.visible,"Empty lane on new pattern")
 		for slot: int in [1,3,4,6,8]:
 			check(b.place_character({1:0,3:8,4:12,6:16,8:5}[slot],slot),"Place combatant")
-		check("眩晕" in ui.order_hint.text,"Editor warns that the seal consumed protection")
+		check(ui.bench_marks.has_node("Order_drum") and "眩晕" not in ui.order_hint.text,"The editor shows public rules only")
 		ui.finish_editing()
-		check("保护可能先挡封印" in ui.effects.text,"Highlight the entry conflict after moving into the pair")
+		check("保护可能先挡封印" not in ui.effects.text and "震鼓" in ui.effects.text,"No predicted entry outcome after moving into the pair")
 		# The seal priest acts before the drum. The first guard blocks that seal only.
 		var spirit: BattleUnit = b.simulation.get_unit(&"ally",3)
 		check(not spirit.blocks(&"spirit") and spirit.is_controlled,"First protection consumed by entry seal")
 		ui.open_editor()
 		check(b.place_character(8,1),"Move spirit away, leave guard ahead of escort")
-		check("已挡住" in ui.order_hint.text,"Editor reacts to change of front unit")
+		check("已挡住" not in ui.order_hint.text and "震鼓" in ui.order_hint.text,"Editor keeps the order without revealing its resolution")
 		ui.finish_editing()
 		check(not b.simulation.get_unit(&"ally",3).is_controlled,"New front ally blocks drum")
 		await capture("protected-"+str(width))

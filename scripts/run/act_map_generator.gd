@@ -7,7 +7,7 @@ const NO_ADJACENT: Array[StringName] = [&"elite", &"rest_site", &"shop", &"treas
 const COMBAT_TYPES: Array[StringName] = [&"monster", &"elite", &"boss"]
 
 
-static func generate(act: ActDefinition, seed_text: String, opening_rewards := false) -> ActMap:
+static func generate(act: ActDefinition, seed_text: String, opening_rewards := false, difficulty := 0) -> ActMap:
 	var result := ActMap.new()
 	result.seed = seed_text
 	result.generator_version = RunRandom.VERSION
@@ -51,6 +51,9 @@ static func generate(act: ActDefinition, seed_text: String, opening_rewards := f
 					return result
 		if removed == 0 and repaired.is_empty():
 			break
+	# Preserve the original paths, encounters and RNG stream on both sides of 40.
+	if difficulty >= 40 and _campaign_routes(act):
+		_add_pressure(act, result, bags)
 	_count_types(result)
 	for kind in SPECIAL_TYPES:
 		var missing: int = maxi(0, int(result.targets.get(kind, 0)) - int(result.actual_counts.get(kind, 0)))
@@ -280,6 +283,25 @@ static func _repair_types(act: ActDefinition, map: ActMap, rng: RandomNumberGene
 			repaired.append(node)
 			missing -= 1
 	return repaired
+
+
+static func _add_pressure(act: ActDefinition, map: ActMap, bags: Dictionary) -> void:
+	var choices: Array[RunMapNode] = []
+	var count := 0
+	for node in sorted_nodes(map):
+		if node.map_type == &"elite": count += 1
+		if node.map_type != &"monster" or node.row <= 5: continue
+		if act.id == &"first_act" and node.row <= act.treasure_row: continue
+		if _can_assign(act, map, node, &"elite"): choices.append(node)
+	map.targets[&"elite"] = 5
+	var rng := RunRandom.create_rng(map.seed, act.id, &"elite_pressure")
+	RunRandom.shuffle(choices, rng)
+	for node in choices:
+		if count >= 5: break
+		if not _can_assign(act, map, node, &"elite"): continue
+		node.map_type = &"elite"
+		node.encounter = _bind_encounter(act, map, node, bags, rng)
+		count += 1
 
 
 static func _bind_encounter(act: ActDefinition, map: ActMap, node: RunMapNode, bags: Dictionary, rng: RandomNumberGenerator) -> EncounterDefinition:

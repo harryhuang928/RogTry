@@ -1,6 +1,6 @@
 {
   "starting_gold": 50,
-  "prices": {"C": 15, "B": 30, "A": 60},
+  "prices": {"C": 15, "B": 35, "A": 70, "S": 140},
   "copies_per_grade": 2,
   "offer_slots": 5,
   "opening_c_slots": 3,

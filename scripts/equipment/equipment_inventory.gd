@@ -64,6 +64,36 @@ func at(owner: int, slot: int) -> int:
 func is_part(uid: int) -> bool:
 	return instances.has(uid) and instances[uid].definition in PATTERNS.PARTS
 
+## A sale returns the same instances, including all growth and quest progress.
+func release_owner(owner: int) -> void:
+	if owner < 0: return
+	var released := false
+	for item: Dictionary in instances.values():
+		if item.owner != owner: continue
+		item.owner = -1
+		item.slot = -1
+		released = true
+	if released: revision += 1
+
+## Check the *result* of a transfer or fusion. Replacing a copy in its own
+## slot and combining two idle parts are legal, equipping a second copy isn't.
+func conflict_for_move(uid: int, owner: int, slot: int, auto_combine: bool) -> String:
+	if owner < 0 or not instances.has(uid): return ""
+	var product: String = instances[uid].definition
+	var replaced := at(owner,slot)
+	if auto_combine and is_part(uid):
+		var mate := replaced if is_part(replaced) and replaced != uid else _partner(owner,uid)
+		if mate < 0: return ""
+		product = recipe(product,instances[mate].definition)
+		replaced = mate
+	if not catalog.has(product) or catalog[product].quality == "普通": return ""
+	for other: int in instances:
+		if other in [uid,replaced]: continue
+		var worn: Dictionary = instances[other]
+		if worn.owner == owner and worn.definition == product:
+			return "已穿戴%s，同一角色不能穿两件相同成装" % catalog[product].display_name
+	return ""
+
 func _partner(owner: int, uid: int) -> int:
 	for slot in SLOT_COUNT:
 		var other := at(owner, slot)
@@ -93,6 +123,7 @@ func move_plan(uid: int, owner: int, slot: int, owned: Dictionary, expected: int
 	if target >= 0:
 		if not instances.has(target) or instances[target].owner != owner or instances[target].slot != slot: return {}
 		other = target
+	if not conflict_for_move(uid,owner,slot,auto_combine).is_empty(): return {}
 	if auto_combine and is_part(uid):
 		var partner := other if is_part(other) else _partner(owner, uid) if owner >= 0 else -1
 		if partner >= 0 and partner != uid:

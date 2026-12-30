@@ -226,9 +226,10 @@ func amy_purchase() -> bool:
 		offer_amy(shop,0)
 		check(shop.quote(0).needs_route and not shop.buy(0,shop.revision), "C+C requires route without spending on missing choice")
 		check(shop.buy(0,shop.revision,route) and shop.gold == 20, "Second C selects actual Amy route")
-		shop.gold = 100
+		# Start one coin short of the two remaining tickets (35 + 70).
+		shop.gold = 104
 		offer_amy(shop,1)
-		check(shop.buy(0,shop.revision), "B+B advances Amy to tier2")
+		check(shop.quote(0).price == 35 and shop.buy(0,shop.revision) and shop.gold == 69, "B+B advances Amy to tier2")
 		var recruit := RecruitmentShop.make_recruit(ROSTER.characters[7],shop.owned[7],&"amy_owned")
 		check(recruit.promotion_route == route and recruit.promotion_tier == 2, "Owned route retained")
 		var first := battle({2:recruit})
@@ -236,9 +237,17 @@ func amy_purchase() -> bool:
 		var next := battle({2:RecruitmentShop.make_recruit(ROSTER.characters[7],shop.owned[7],&"amy_owned")})
 		check(next.get_unit(&"ally",2).current_hp == 30000 and not next.get_unit(&"ally",2).is_spirit_form, "Purchased promotion survives rebuilding while wounds reset")
 		offer_amy(shop,2)
-		check(shop.buy(0,shop.revision) and shop.owned[7].grade == 3, "A+A still supports S transaction")
+		var revision := shop.revision
+		check(shop.quote(0).price == 70 and not shop.buy(0,revision) and shop.gold == 69 and shop.revision == revision
+			and shop.owned[7].grade == 2, "An unaffordable A ticket cannot spend gold, advance Amy or consume stock")
+		shop.gold += 1
+		check(shop.buy(0,revision) and shop.owned[7].grade == 3 and shop.gold == 0, "A+A buys S with the exact ticket price")
 		var top := RecruitmentShop.make_recruit(ROSTER.characters[7],shop.owned[7],&"amy_owned")
-		check(top.describe_build() == recruit.describe_build(), "S retains designed tier2 without invented third tier")
+		check(top.is_s_grade and top.promotion_tier == 2 and top.promotion_route == route and top.spirit_threshold == recruit.spirit_threshold,
+			"S preserves Amy's selected route and soul threshold")
+		check(top.get_stats().max_hp == 34500 and top.get_stats().magic_attack == 25200
+			and is_equal_approx(top.get_spirit_basic_skill().multiplier, recruit.get_spirit_basic_skill().multiplier * 1.10),
+			"S improves Amy's own panel and spirit skill")
 	return true
 
 func amy_replay() -> bool:

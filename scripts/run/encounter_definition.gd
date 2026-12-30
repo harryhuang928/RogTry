@@ -13,6 +13,54 @@ extends Resource
 @export var attack_multiplier: float = 1.0
 @export var battle_buffs: Array[StringName] = []
 @export var order: Dictionary = {}
+@export var difficulty: int = 0
+@export var challenge_chapter: int = 0
+@export var after_cache: bool = false
+@export var boss_slot: int = 0
+@export var rebirth_slot: int = 0
+@export var enemy_grades: Dictionary = {}
+@export var enemy_routes: Dictionary = {}
+@export_storage var _original_lineup: Array[CharacterDefinition] = []
+
+
+## Configure the node's private copy, after scaling and order assignment.
+## Previews, retries and the combat simulator all consume the same snapshots.
+func configure_challenge(level: int, chapter: int, row: int, kind: StringName, seed_text: String, node_id: StringName) -> void:
+	difficulty = clampi(level, 0, 100)
+	challenge_chapter = chapter
+	after_cache = false
+	boss_slot = 0
+	rebirth_slot = 0
+	enemy_grades = {}
+	enemy_routes = {}
+	if _original_lineup.is_empty(): _original_lineup = enemy_characters.duplicate()
+	enemy_characters = _original_lineup.duplicate()
+	for slot in enemy_slots: enemy_grades[slot] = 0
+	if enemy_slots.is_empty(): return
+	if kind == &"boss":
+		boss_slot = int(preload("res://scripts/run/challenge_lineup.gd").BOSSES.get(id, [5])[0])
+		if boss_slot not in enemy_slots: boss_slot = enemy_slots[0]
+	if difficulty >= 70 and chapter >= 2:
+		var rng := RunRandom.create_rng(seed_text, id, &"challenge_rebirth", node_id)
+		rebirth_slot = enemy_slots[rng.randi_range(0, enemy_slots.size() - 1)]
+	preload("res://scripts/run/challenge_lineup.gd").arrange(self, row, kind, seed_text, node_id)
+
+
+## Shared by the battle and the public enemy information pane. Units already
+## include entry passives and can be iterated in any formation order.
+static func guard_slot_for(units: Array[BattleUnit], leader_slot: int) -> int:
+	var best := 0
+	var attack := -1
+	for unit in units:
+		if unit.team_id != &"enemy" or not unit.is_alive(): continue
+		var slot := int(String(unit.slot_id))
+		if slot == leader_slot: continue
+		var stats := unit.get_stats()
+		var value := maxi(stats.physical_attack, stats.magic_attack)
+		if value > attack or (value == attack and slot < best):
+			best = slot
+			attack = value
+	return best
 
 
 func create_party() -> Dictionary:
@@ -22,6 +70,12 @@ func create_party() -> Dictionary:
 		var slot := enemy_slots[index]
 		var definition := enemy_characters[index]
 		var recruit := RunUnit.create(definition, StringName("enemy:%d:%s" % [slot, definition.definition_id]))
+		var grade := int(enemy_grades.get(slot, 0))
+		for tier in mini(2, grade):
+			if not recruit.promote(enemy_routes.get(slot, &"A")): return {}
+		if grade == 3 and not recruit.apply_s_grade(): return {}
+		recruit.challenge = {"level":difficulty, "chapter":challenge_chapter, "after_cache":after_cache,
+			"boss":boss_slot, "rebirth":rebirth_slot}
 		recruit.encounter_buffs = battle_buffs.duplicate()
 		recruit.field_order = order.duplicate()
 		var hp_scale := hp_multiplier * (1.5 if &"vitality" in battle_buffs else 1.0)
@@ -35,6 +89,11 @@ func create_party() -> Dictionary:
 
 func validation_errors(allowed_slots: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8, 9]) -> Array[String]:
 	var errors: Array[String] = []
+	if difficulty < 0 or difficulty > 100 or (boss_slot != 0 and boss_slot not in enemy_slots) or (rebirth_slot != 0 and rebirth_slot not in enemy_slots):
+		errors.append("Invalid encounter difficulty or challenge target")
+	for slot in enemy_grades:
+		if slot not in enemy_slots or enemy_grades[slot] not in [0,1,2,3]:
+			errors.append("Invalid enemy grade or slot")
 	if not order.is_empty():
 		if order.get("slot", -1) not in enemy_slots or order.get("kind", "") not in preload("res://scripts/run/field_order.gd").TYPES:
 			errors.append("Field order needs a known kind and an occupied slot")

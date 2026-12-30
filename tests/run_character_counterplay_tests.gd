@@ -41,10 +41,11 @@ func generate_and_supply() -> bool:
 		and live.attack_multiplier == after.attack_multiplier, "Historical fixtures leave campaign reinforcements and scaling intact")
 	for key: String in report.supplies:
 		var supply: Dictionary = report.supplies[key]
-		check(supply.gold_start == 50 and supply.character_spend == 45 and supply.gold_end == 5,"Real equal 45-gold budgets")
+		var expected_spend := 50 if key == "b_control" else 45
+		check(supply.gold_start == 50 and supply.character_spend == expected_spend and supply.gold_end == 50 - expected_spend,"One B plus one C costs 50, three C units cost 45")
 		var spend := 0
 		for transaction: Dictionary in supply.transactions: spend += int(transaction.price)
-		check(spend == 45 and supply.refresh_spend == 0,"Transactions reconcile without gifts")
+		check(spend == expected_spend and supply.refresh_spend == 0,"Transactions reconcile without gifts")
 		check(REPORT.buy_opening(supply.wanted) == supply,"Actual opening seed search reproduces")
 	check(report.supplies.b_control.owned[14].tier == 1 and report.supplies.b_control.owned[14].route == "A","B control route actually purchased")
 	return true
@@ -92,5 +93,6 @@ func replay_and_boundaries() -> bool:
 		var tier := 2
 		var a := REPORT.SHOP.make_recruit(definition,{"grade":2,"route":route,"tier":tier},&"a")
 		var s := REPORT.SHOP.make_recruit(definition,{"grade":3,"route":route,"tier":tier},&"s")
-		check(a.describe_build() == s.describe_build() and REPORT.C1.stats_of(a.get_stats()) == REPORT.C1.stats_of(s.get_stats()),"S text matches actual role/skill boundary; isolated record check only")
+		check(s.is_s_grade and s.promotion_route == a.promotion_route and s.get_stats().max_hp == roundi(a.get_stats().max_hp * 1.15),
+			"S retains the route and gains health in an isolated recruit comparison")
 	return true

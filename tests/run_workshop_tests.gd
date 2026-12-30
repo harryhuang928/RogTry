@@ -39,6 +39,7 @@ func press(key: String) -> void:
 		ev.position = b.get_global_rect().get_center()
 		ev.global_position = ev.position
 		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.double_click = down and key == "PartsBox"
 		ev.pressed = down
 		root.push_input(ev,true)
 		await process_frame
@@ -62,7 +63,7 @@ func run() -> void:
 	var bag := flow.shop.equipment
 	ui.shop_view.sync()
 	await capture("market")
-	await press("Open_claim")
+	await press("PartsBox")
 	await press("Pick_C02")
 	await capture("supply")
 	await press("WorkshopConfirm")
@@ -72,10 +73,11 @@ func run() -> void:
 	check(flow.workshop.stamps==1 and flow.workshop.supplies==0,"first victory grants a mark, not a voucher")
 	# Isolate the second station voucher. Real drops are covered by opening_rewards.
 	flow.workshop.supplies += 1
-	await press("Tab_claim")
+	ui.shop_view.sync()
+	await press("PartsBox")
 	await press("Pick_C02")
 	await press("WorkshopConfirm")
-	await press("Tab_combine")
+	await press("Open_combine")
 	await press("Pick_E02")
 	await capture("combine")
 	if "--visual" in OS.get_cmdline_user_args():
@@ -93,6 +95,8 @@ func run() -> void:
 	check(flow.shop.owned[index].get("imprints",{}).get("basic")=="守望","commit basic imprint")
 	check(flow.shop.owned==flow.player_promotions,"battle snapshot")
 	await press("WorkshopBack")
+	var count := ui.shop_view._team.find_child("ImprintCount",true,false) as Label
+	check(count != null and count.text=="印 1","Show committed imprint count on the bench")
 	check(flow.move_equipment(3,index,0,bag.revision,flow.run_id),"equip synthesized staff")
 	ui.shop_view.leave_shop()
 	ui.get_node("%OverviewButton").button_pressed = true
@@ -115,7 +119,7 @@ func run() -> void:
 	check(flow._open_node(flow.map.get_node(&"r09_c3")),"open cache")
 	ui._sync()
 	var offers := flow.event_choices()
-	check(offers.size()==3 and offers == flow.event_choices(),"three stable relic choices")
+	check(offers.size()==6 and offers == flow.event_choices(),"two stable sets of three treasure choices")
 	await capture("relic")
 	var gold := flow.shop.gold
 	await press("ChooseEvent_"+String(offers[0].id))

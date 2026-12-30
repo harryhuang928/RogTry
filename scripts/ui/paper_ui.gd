@@ -24,9 +24,15 @@ static func texture(key: String) -> Texture2D:
 	if not _textures.has(path): _textures[path] = load(path)
 	return _textures[path]
 
+static func equipment_path(id: StringName) -> String:
+	var base := DIR + "item_" + String(id)
+	return base + ".svg" if ResourceLoader.exists(base + ".svg") else base + ".png"
+
 static func equipment_icon(id: StringName) -> Texture2D:
-	var key := "item_" + String(id)
-	return texture(key) if ResourceLoader.exists(DIR + key + ".png") else null
+	var path := equipment_path(id)
+	if not ResourceLoader.exists(path): return null
+	if not _textures.has(path): _textures[path] = load(path)
+	return _textures[path]
 
 static func character(id: StringName, portrait: bool = false) -> Texture2D:
 	var key := String(id)

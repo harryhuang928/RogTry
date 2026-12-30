@@ -9,6 +9,8 @@ var _run: String
 var _flow: RunFlowState
 var _visit: int
 var _layer: CanvasLayer
+var _phase: StringName
+var _focus: WeakRef
 
 static func components(id: String) -> Array:
 	for i in Patterns.PARTS.size():
@@ -91,14 +93,14 @@ static func locations(bag: EquipmentInventory, items: Dictionary, a: String, b: 
 	elif out.held == 2:
 		out.short = "卸下两件"
 		out.direct = "分别卸下两件即可合成"
-		out.hint = "两件散件都在队员身上，右键分别卸下，再回图谱合成。"
+		out.hint = "两件散件都在队员身上，分别拖回装备栏，再回图谱合成。"
 	elif out.held == 0:
 		out.short = "可合成"
 		out.direct = "已有两件，图谱可直接合成"
 	return out
 
 static func _icon(id: String) -> String:
-	return "[img=23x23]%sitem_%s.png[/img]" % [Paper.DIR,id]
+	return "[img=23x23]%s[/img]" % Paper.equipment_path(id)
 
 static func morale(def: EquipmentDefinition) -> int:
 	return def.entry_morale()
@@ -140,9 +142,9 @@ static func equipment_data(def: EquipmentDefinition, record: Dictionary = {}, ba
 				if names and partner != id:
 					lines.append("[font_size=14]%s已穿%s[/font_size]" % [names,bag.catalog[partner].display_name])
 			if record.get("owner",-1) >= 0:
-				lines.append("[font_size=14]把另一件拖给持有人，或先右键卸下。[/font_size]")
+				lines.append("[font_size=14]把另一件拖给持有人，或拖回装备栏。[/font_size]")
 			elif items.values().any(func(stack): return not stack.held.is_empty()):
-				lines.append("[font_size=14]可拖给持有人，或先右键卸下再合成。[/font_size]")
+				lines.append("[font_size=14]可拖给持有人，或拖回装备栏再合成。[/font_size]")
 		else:
 			var a: String = materials[0]
 			var b: String = materials[1]
@@ -251,33 +253,60 @@ static func can_drag(node: Control) -> bool:
 	return hold.phase in [HoldGesture.WAITING,HoldGesture.MOVING] and hold.uid == node.get_meta("gear_uid",-1)
 
 static func bind_hold(node: Control, right_click := true, action := Callable()) -> void:
-	if node.has_meta("recipe_hold"): return
+	if node.has_meta("recipe_hold"):
+		node.get_meta("recipe_hold").action = action
+		return
 	var hold := HoldGesture.new()
 	hold.action = action
 	node.set_meta("recipe_hold",hold)
 	node.add_child(hold)
 	if right_click:
+		# Reserve the right click for the matching recipes, even on a hover card.
+		node.set_meta("recipe_icon",true)
 		node.gui_input.connect(func(event: InputEvent):
 			if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-				if node.has_meta("gear_uid") and node.has_meta(Guide.KEY): Guide.pin(node))
+				node.accept_event()
+				if event.button_mask & MOUSE_BUTTON_MASK_LEFT or node.get_viewport().gui_is_dragging(): return
+				if hold.action.is_valid(): hold.action.call_deferred()
+				elif node.has_meta(Guide.KEY): Guide.pin(node))
 
-static func open(host: Control, flow: RunFlowState, source_uid := -1, refresh := Callable()) -> Control:
-	if flow == null or flow.workshop == null or not host.is_inside_tree(): return null
+## Non-inventory icons get a read-only book. It must not spend an encounter
+## reward, the contents of an unopened chest or unrelated loose ingredients.
+static func bind_icon(node: Control, flow: RunFlowState, id: String) -> void:
+	if flow == null or flow.shop == null or not flow.shop.equipment.catalog.has(id): return
+	var bag := flow.shop.equipment
+	node.mouse_filter = Control.MOUSE_FILTER_STOP
+	Guide.bind_to(node, equipment_data.bind(bag.catalog[id],{},bag))
+	if id in Patterns.PARTS or id in Patterns.GEAR:
+		bind_hold(node,true,_inspect_icon.bind(node,flow,id))
+	else:
+		bind_hold(node)
+
+static func _inspect_icon(node: Control, flow: RunFlowState, id: String) -> void:
+	if not is_instance_valid(node) or not node.is_visible_in_tree() or node.has_node("RecipeLayer"): return
+	open(node,flow,-1,Callable(),"combine",id)
+
+static func open(host: Control, flow: RunFlowState, source_uid := -1, refresh := Callable(), mode := "combine", source_id := "") -> Control:
+	if flow == null or flow.shop == null or not host.is_inside_tree(): return null
+	if mode == "claim" and (flow.workshop == null or flow.workshop.supplies < 1 or flow.phase not in [&"shopping",&"preparing_battle"]): return null
 	var overlay = load("res://scripts/ui/recipe_guide.gd").new()
-	overlay._show_book(host,flow,source_uid,refresh)
+	overlay._show_book(host,flow,source_uid,refresh,mode,source_id)
 	return overlay
 
-func _show_book(host: Control, flow: RunFlowState, uid: int, refresh: Callable) -> void:
+func _show_book(host: Control, flow: RunFlowState, uid: int, refresh: Callable, mode: String, source_id: String) -> void:
 	_host = host
 	_run = flow.run_id
 	_visit = flow.visit_id
 	_flow = flow
+	_phase = flow.phase
+	var focused := host.get_viewport().gui_get_focus_owner()
+	if is_instance_valid(focused): _focus = weakref(focused)
 	_layer = CanvasLayer.new()
 	_layer.name = "RecipeLayer"
-	_layer.layer = 24
+	_layer.layer = 24 if source_id.is_empty() else 26
 	host.add_child(_layer)
 	_layer.add_child(self)
-	name = "RecipePopup"
+	name = "PartsBoxPopup" if mode == "claim" else "RecipePopup"
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	color = Color("162f35ad")
 	theme = Paper.page_theme(null)
@@ -289,13 +318,13 @@ func _show_book(host: Control, flow: RunFlowState, uid: int, refresh: Callable) 
 	center.mouse_filter = MOUSE_FILTER_PASS
 	var page = load("res://scripts/ui/workshop_view.gd").new()
 	center.add_child(page)
-	page.custom_minimum_size = Vector2(978,582)
+	page.custom_minimum_size = Vector2(1100,525) if mode == "claim" else Vector2(978,582)
 	page.finished.connect(close)
 	if refresh.is_valid(): page.updated.connect(refresh)
-	page.open(flow,"combine",uid,true)
+	page.open(flow,mode,uid,true,source_id)
 
 func _process(_delta: float) -> void:
-	if not is_instance_valid(_host) or not _host.is_visible_in_tree() or _flow.run_id != _run or _flow.visit_id != _visit or _flow.phase not in [&"shopping",&"preparing_battle"]:
+	if not is_instance_valid(_host) or not _host.is_visible_in_tree() or _flow.run_id != _run or _flow.visit_id != _visit or _flow.phase != _phase:
 		close()
 
 func _gui_input(event: InputEvent) -> void:
@@ -314,6 +343,9 @@ func _input(event: InputEvent) -> void:
 	close()
 
 func close() -> void:
-	if is_instance_valid(_layer):
+	if is_instance_valid(_layer) and not _layer.is_queued_for_deletion():
 		hide()
 		_layer.queue_free()
+		if _focus != null:
+			var previous := _focus.get_ref() as Control
+			if is_instance_valid(previous) and previous.is_visible_in_tree(): previous.grab_focus()

@@ -44,9 +44,11 @@ var item_bindings: Array[SkillBinding] = []
 var entry_morale_bonus: int = 0
 var promotion_route: StringName = &""
 var promotion_tier: int = 0
+var is_s_grade := false
 ## Set only on disposable encounter recruits, never player ownership.
 var encounter_buffs: Array[StringName] = []
 var field_order: Dictionary = {}
+var challenge: Dictionary = {}
 
 func promote(route: StringName) -> bool:
 	if _profile == null or route not in [&"A", &"B"] or promotion_tier >= 2:
@@ -57,6 +59,26 @@ func promote(route: StringName) -> bool:
 	promotion_tier += 1
 	_build = _profile.configuration(route, promotion_tier)
 	return true
+
+
+## S improves the chosen final build, including both spirit skills. This is
+## separate from the two authored route steps and never edits a shared skill.
+func apply_s_grade() -> bool:
+	if is_s_grade or (_profile != null and promotion_tier != 2): return false
+	is_s_grade = true
+	return true
+
+
+func _active_skill(template: AttackSkillDefinition, key: String) -> AttackSkillDefinition:
+	if template == null: return null
+	var skill := UnitBuildProfile.skill(template, _build, key)
+	if is_s_grade and skill.deals_damage:
+		skill.multiplier = snappedf(skill.multiplier * 1.10, 0.0001)
+		if skill.secondary_multiplier >= 0:
+			skill.secondary_multiplier = snappedf(skill.secondary_multiplier * 1.10, 0.0001)
+		skill.description = skill.summary()
+	return skill
+
 
 func get_bindings() -> Array[SkillBinding]:
 	var result: Array[SkillBinding] = []
@@ -72,6 +94,15 @@ func get_bindings() -> Array[SkillBinding]:
 			owned.form_filter = StringName(pair[2])
 			result.append(owned)
 	for passive in _passive_skills: result.append_array(passive.copy_bindings())
+	# Increase personal healing and follow-up coefficients, never the healing
+	# from gear/imprints, chance rolls, immunity counts, or action limits.
+	if is_s_grade:
+		for binding: SkillBinding in result:
+			if binding.effect.kind not in [&"heal", &"followup"]: continue
+			var parameters := binding.effect.parameters
+			for stat in ["magic", "hp"]:
+				if parameters.has(stat):
+					parameters[stat] = snappedf(float(parameters[stat]) * 1.10, 0.0001)
 	for skill: String in imprints:
 		result.append(preload("res://scripts/skills/workshop_patterns.gd").imprint(skill,imprints[skill]))
 	for bonus in item_bindings: result.append(bonus.copy())
@@ -156,7 +187,18 @@ func get_stats() -> UnitStats:
 	if _profile != null:
 		var growth := _profile.growth(promotion_tier)
 		for stat: String in growth: base.set(stat, int(base.get(stat)) + int(growth[stat]))
-	return _upgrades.evaluate(base)
+	if is_s_grade:
+		base.max_hp = roundi(base.max_hp * 1.15)
+		base.physical_attack = roundi(base.physical_attack * 1.12)
+		base.magic_attack = roundi(base.magic_attack * 1.12)
+	var stats := _upgrades.evaluate(base)
+	# Apply once to the complete encounter panel, before battle entry passives.
+	var level := int(challenge.get("level", 0))
+	if level > 0:
+		stats.max_hp = roundi(stats.max_hp * (100 + level) / 100.0)
+		stats.physical_attack = roundi(stats.physical_attack * (250 + level) / 250.0)
+		stats.magic_attack = roundi(stats.magic_attack * (250 + level) / 250.0)
+	return stats
 
 
 func get_resource_profile() -> UnitResourceProfile:
@@ -164,11 +206,11 @@ func get_resource_profile() -> UnitResourceProfile:
 
 
 func get_basic_skill() -> AttackSkillDefinition:
-	return UnitBuildProfile.skill(_basic_skill, _build, "basic") if _basic_skill != null else null
+	return _active_skill(_basic_skill, "basic")
 
 
 func get_ultimate_skill() -> AttackSkillDefinition:
-	return UnitBuildProfile.skill(_ultimate_skill, _build, "ultimate") if _ultimate_skill != null else null
+	return _active_skill(_ultimate_skill, "ultimate")
 
 
 func get_entry_passives() -> Array[EntryEffectDefinition]:
@@ -185,8 +227,8 @@ func get_hero_skill() -> EntryEffectDefinition:
 
 
 func get_spirit_basic_skill() -> AttackSkillDefinition:
-	return UnitBuildProfile.skill(_spirit_basic_skill, _build, "spirit_basic") if _spirit_basic_skill != null else null
+	return _active_skill(_spirit_basic_skill, "spirit_basic")
 
 
 func get_spirit_ultimate_skill() -> AttackSkillDefinition:
-	return UnitBuildProfile.skill(_spirit_ultimate_skill, _build, "spirit_ultimate") if _spirit_ultimate_skill != null else null
+	return _active_skill(_spirit_ultimate_skill, "spirit_ultimate")

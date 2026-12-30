@@ -4,6 +4,7 @@ extends RefCounted
 
 const INITIAL_PLAYER_LAYOUT := {2: 0, 4: 1, 5: 3, 6: 4, 8: 2}
 const MAX_HEARTS := 3
+const CHALLENGE := preload("res://scripts/run/challenge.gd")
 const STARTER_ROSTER := preload("res://data/characters/starter_roster.tres")
 const BASE_UNKNOWN_ODDS := {&"monster": 0.1, &"treasure": 0.02, &"shop": 0.03}
 const COMBAT_TYPES: Array[StringName] = [&"monster", &"elite", &"boss"]
@@ -19,6 +20,8 @@ var root_seed: String = ""
 var run_id: String = ""
 var hearts: int = MAX_HEARTS
 var battle_attempt: int = 1
+var difficulty := 0
+var first_after_cache := false
 var phase: StringName = &"generating"
 var current_node_id: StringName = &""
 var visit_id: int = 0
@@ -52,8 +55,9 @@ var _last_event_id: StringName = &""
 var _pending_result: RoomResult
 
 
-func start_run(act_definition: ActDefinition, seed: String = "", opening_rewards := false) -> bool:
+func start_run(act_definition: ActDefinition, seed: String = "", opening_rewards := false, level := 0) -> bool:
 	_reset()
+	difficulty = clampi(level, 0, CHALLENGE.MAX_LEVEL)
 	act = act_definition
 	root_seed = seed if not seed.is_empty() else Crypto.new().generate_random_bytes(16).hex_encode()
 	run_id = Crypto.new().generate_random_bytes(16).hex_encode()
@@ -61,7 +65,7 @@ func start_run(act_definition: ActDefinition, seed: String = "", opening_rewards
 		return _fail("章节配置为空。")
 	if root_seed.contains("\n") or root_seed.contains("\r"):
 		return _fail("种子不能包含换行。")
-	map = ActMapGenerator.generate(act, root_seed, opening_rewards)
+	map = ActMapGenerator.generate(act, root_seed, opening_rewards, difficulty)
 	if map == null:
 		return _fail("地图生成器没有返回地图。")
 	diagnostics.append_array(map.diagnostics)
@@ -80,11 +84,11 @@ func start_run(act_definition: ActDefinition, seed: String = "", opening_rewards
 func restart_run(seed: String = "") -> bool:
 	if not campaign_acts.is_empty():
 		var acts: Array[ActDefinition] = campaign_acts.duplicate()
-		return start_campaign(acts, seed)
-	return start_run(act, seed)
+		return start_campaign(acts, seed, difficulty)
+	return start_run(act, seed, false, difficulty)
 
 
-func start_campaign(acts: Array[ActDefinition], seed: String = "") -> bool:
+func start_campaign(acts: Array[ActDefinition], seed: String = "", level := 0) -> bool:
 	var definitions: Array[ActDefinition] = acts.duplicate()
 	var ids: Array[StringName] = []
 	if definitions.is_empty():
@@ -95,14 +99,37 @@ func start_campaign(acts: Array[ActDefinition], seed: String = "") -> bool:
 			_reset()
 			return _fail("冒险章节为空或标识重复。")
 		ids.append(definition.id)
-	if not start_run(definitions[0], seed, definitions[0].recruitment_act): return false
+	if not start_run(definitions[0], seed, definitions[0].recruitment_act, level): return false
 	campaign_acts = definitions
 	if act.recruitment_act:
 		workshop = EXPEDITION.new()
 		workshop.enter_act()
 		shop.use_workshop()
-		FIELD_ORDERS.prepare_map(map,act)
+		_prepare_challenge()
 	return true
+
+
+func _prepare_challenge() -> void:
+	first_after_cache = false
+	shop.refresh_surcharge = 1 if difficulty >= 20 and act_index > 0 else 0
+	FIELD_ORDERS.prepare_map(map, act)
+	for node: RunMapNode in map.nodes.values():
+		if node.encounter != null:
+			_configure_encounter(node.encounter, node, node.map_type)
+
+
+func _configure_encounter(fight: EncounterDefinition, node: RunMapNode, kind: StringName) -> void:
+	if difficulty >= 30 and kind == &"elite" and (act_index > 0 or node.row > act.treasure_row):
+		CHALLENGE.add_elite_buff(fight)
+	fight.configure_challenge(difficulty, act_index + 1, node.row, kind, map.seed, node.id)
+
+
+func treasure_gold() -> int:
+	return 25 if difficulty >= 50 and act_index > 0 else act.treasure_gold
+
+
+func boss_penalty() -> int:
+	return CHALLENGE.loss(difficulty, current_room_type() == &"boss", &"defeat")
 
 
 func has_next_act() -> bool:
@@ -112,14 +139,14 @@ func has_next_act() -> bool:
 func advance_act(source_run_id: String, source_act_id: StringName) -> bool:
 	if phase != &"between_acts" or source_run_id != run_id or act == null or source_act_id != act.id or not has_next_act(): return false
 	var next_act := campaign_acts[act_index + 1]
-	var next_map := ActMapGenerator.generate(next_act, root_seed)
+	var next_map := ActMapGenerator.generate(next_act, root_seed, false, difficulty)
 	if not next_map.is_valid(): return _fail("下一幕地图生成失败：\n" + "\n".join(next_map.errors))
 	act_index += 1
 	if workshop != null: workshop.enter_act()
 	act = next_act
 	shop.unlock_offer_grade(act.recruitment_max_grade)
 	map = next_map
-	if workshop != null: FIELD_ORDERS.prepare_map(map,act)
+	if workshop != null: _prepare_challenge()
 	diagnostics.append_array(map.diagnostics)
 	completed_nodes.clear()
 	unknown_odds = BASE_UNKNOWN_ODDS.duplicate()
@@ -321,7 +348,9 @@ func complete_room(result: RoomResult) -> bool:
 		_fail(result.diagnostic if not result.diagnostic.is_empty() else "战斗内部错误。")
 		return true
 	if result.costs_heart():
-		hearts -= 1
+		var spent := mini(hearts, CHALLENGE.loss(difficulty, current_room_type() == &"boss", result.outcome))
+		hearts -= spent
+		visit_history[-1][&"hearts_spent"] = spent
 		visit_history[-1][&"hearts_left"] = hearts
 		last_gold_reward = 0
 		if hearts == 0:
@@ -337,6 +366,9 @@ func complete_room(result: RoomResult) -> bool:
 	_last_completed_node_id = current_node_id
 	last_completed_type = current_room_type()
 	last_relic_reward = &""
+	if workshop != null and last_completed_type == &"treasure" and inspect_node(current_node_id).row == act.treasure_row:
+		first_after_cache = difficulty >= 10
+		if act_index == 2: shop.unlock_offer_grade(3)
 	if workshop == null and act.relics_enabled and ((result.outcome == &"victory" and last_completed_type == &"elite") \
 		or (result.outcome == &"completed" and last_completed_type == &"treasure" and inspect_node(current_node_id).row == act.treasure_row)):
 		_grant_room_relic()
@@ -379,7 +411,7 @@ func battle_gold(node: RunMapNode, kind: StringName) -> int:
 
 func room_gold_reward() -> int:
 	if act == null or not act.recruitment_act: return 0
-	if current_room_type() == &"treasure": return act.treasure_gold
+	if current_room_type() == &"treasure": return treasure_gold()
 	var event := current_event()
 	return event.gold_reward if event != null and event.choice_kind == &"" else 0
 
@@ -389,8 +421,7 @@ func choose_opening_relic(id: StringName, source_run_id: String, source_visit_id
 		return false
 	if source_visit_id >= 0 and source_visit_id != visit_id: return false
 	if act_index > 0 and source_visit_id < 0: return false
-	# Later chapters offer a deliberate replacement, never another stacked opening relic.
-	if act_index > 0:
+	if act_index > 0 and difficulty < 80:
 		for old_id in RELICS.opening_ids():
 			if old_id in relic_ids and old_id != id: relic_ids.erase(old_id)
 	if id not in relic_ids:
@@ -434,6 +465,7 @@ func summary_text() -> String:
 		total = 0
 		for definition in campaign_acts: total += definition.rows + 2
 	var heading := "已完成章节 %d／%d\n" % [cleared_act_ids.size(), campaign_acts.size()] if not campaign_acts.is_empty() else ""
+	if not campaign_acts.is_empty(): heading = "挑战难度  %s\n" % CHALLENGE.label(difficulty) + heading
 	heading += "剩余爱心 %d／%d\n" % [hearts, MAX_HEARTS]
 	return heading + "完成节点 %d／%d\n战斗胜利 %d 场（含精英 %d 场）\n旅途获得 %d 金币 · 剩余 %d 金币\n\n队伍：%s\n\n本局遗物：\n%s\n\n种子：%s" % [completed, total, battles, elites, earned, shop.gold if shop != null else 0, "、".join(team), RELICS.describe(relic_ids), root_seed]
 
@@ -533,6 +565,9 @@ func _open_node(node: RunMapNode) -> bool:
 	battle_attempt = 1
 	node.resolved_type = resolved[&"type"]
 	node.resolved_encounter = resolved.get(&"encounter")
+	if node.resolved_encounter != null and first_after_cache:
+		node.resolved_encounter.after_cache = true
+		first_after_cache = false
 	node.resolved_event = resolved.get(&"event")
 	if resolved.has(&"odds"):
 		unknown_odds = resolved[&"odds"]
@@ -555,6 +590,8 @@ func _open_node(node: RunMapNode) -> bool:
 		phase = &"shopping"
 		if node.map_type == &"ancient" and act.relics_enabled:
 			opening_relic_choices = RELICS.opening_ids()
+			if difficulty >= 80 and act_index > 0:
+				for held in relic_ids: opening_relic_choices.erase(held)
 			phase = &"choosing_relic"
 	return true
 
@@ -607,6 +644,15 @@ func _fill_player_positions(only_index: int = -1) -> void:
 				player_layout = candidate
 				break
 
+func sell_character(index: int, shop_version: int, bag_version: int, source_run: String, visit: int) -> bool:
+	if phase != &"shopping" or shop == null or source_run != run_id or visit != visit_id: return false
+	if not shop.sell(index, shop_version, bag_version): return false
+	var position: Variant = player_layout.find_key(index)
+	if position != null: player_layout.erase(position)
+	player_promotions = shop.owned.duplicate(true)
+	if player_layout.is_empty(): _fill_player_positions()
+	return true
+
 
 func refresh_shop(expected_revision: int, source_run_id: String) -> bool:
 	return phase == &"shopping" and shop != null and source_run_id == run_id and shop.refresh(expected_revision)
@@ -614,8 +660,8 @@ func refresh_shop(expected_revision: int, source_run_id: String) -> bool:
 
 func workshop_action(action: String, params: Array, source_run: String, visit: int, shop_version: int, bag_version: int) -> bool:
 	if workshop == null or shop == null: return false
-	var prep_combine := phase == &"preparing_battle" and action == "combine"
-	if not prep_combine and (phase != &"shopping" or not shop.is_open): return false
+	var can_prepare := phase == &"preparing_battle" and action in ["combine", "claim"]
+	if not can_prepare and (phase != &"shopping" or not shop.is_open): return false
 	if source_run != run_id or visit != visit_id or shop.revision != shop_version or shop.equipment.revision != bag_version: return false
 	const PATTERNS := preload("res://scripts/skills/workshop_patterns.gd")
 	match action:
@@ -709,14 +755,14 @@ func _resolve_room(node: RunMapNode) -> Dictionary:
 					chosen = encounter
 					break
 			resolved[&"encounter"] = act.scaled_encounter(chosen, node.row, kind)
-			if workshop != null: FIELD_ORDERS.assign(resolved[&"encounter"],map.seed,act.id,node)
+			if workshop != null:
+				FIELD_ORDERS.assign(resolved[&"encounter"],map.seed,act.id,node)
+				_configure_encounter(resolved[&"encounter"], node, kind)
 		elif kind == &"event":
 			var event := _choose_event(node.row)
 			if event == null:
 				return {&"error": "问号事件缺少合格内容：%s" % node.id}
 			resolved[&"event"] = event.duplicate() if workshop != null else event
-	elif kind == &"treasure" and workshop != null and node.row == act.treasure_row:
-		resolved[&"event"] = workshop.cache_event(act.treasure_gold)
 	elif kind in COMBAT_TYPES:
 		if node.encounter == null:
 			return {&"error": "战斗节点缺少遭遇：%s" % node.id}
@@ -730,6 +776,9 @@ func _resolve_room(node: RunMapNode) -> Dictionary:
 		resolved[&"event"] = event
 	elif kind not in [&"shop", &"treasure", &"rest_site"]:
 		return {&"error": "无法进入未知地图类型：%s" % node.map_type}
+	# Fixed chests and newly revealed treasure use the same two trays.
+	if kind == &"treasure" and workshop != null:
+		resolved[&"event"] = workshop.cache_event(treasure_gold())
 	resolved[&"type"] = kind
 	return resolved
 
@@ -778,6 +827,8 @@ func _fail(message: String) -> bool:
 
 func _reset() -> void:
 	hearts = MAX_HEARTS
+	difficulty = 0
+	first_after_cache = false
 	battle_attempt = 1
 	workshop = null
 	campaign_acts.clear()

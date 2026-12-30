@@ -23,11 +23,11 @@ func _init() -> void:
 	mouse_filter = MOUSE_FILTER_PASS
 
 
-func sync(remaining: int) -> void:
-	if count == remaining: return
+func sync(remaining: int, difficulty := 0) -> void:
 	count = remaining
 	accessibility_name = "本局剩余 %d 颗心，共 %d 颗" % [count, CAP]
-	tooltip_text = accessibility_name + "\n战败或平局失去 1 颗，重整后再战本关。\n跨幕不恢复，全部失去后本局结束。"
+	var detail := "首领战败失去 2 颗，其他战败或平局失去 1 颗。" if difficulty >= 90 else "战败或平局失去 1 颗。"
+	tooltip_text = accessibility_name + "\n" + detail + "\n有余心可重整再战，跨幕不恢复。失去全部爱心后本局结束。"
 	queue_redraw()
 
 
@@ -35,12 +35,12 @@ func _draw() -> void:
 	paint(self, size / 2, count, 1.09)
 
 
-static func paint(canvas: CanvasItem, center: Vector2, remaining: int, unit: float, loss_progress := 1.0) -> void:
+static func paint(canvas: CanvasItem, center: Vector2, remaining: int, unit: float, loss_progress := 1.0, spent := 1) -> void:
 	for i in CAP:
 		var at := center + Vector2((i - (CAP - 1) * 0.5) * 30.0 * unit, 0)
 		_heart(canvas, at, unit, i < remaining)
 		# The spent heart falls away from its empty socket on the result card.
-		if i == remaining and loss_progress < 1.0:
+		if remaining <= i and i < remaining + spent and loss_progress < 1.0:
 			var t := clampf((loss_progress - 0.18) / 0.82, 0.0, 1.0)
 			_heart(canvas, at + Vector2.DOWN * 12.0 * t * t, unit * (1.0 - t * 0.6), true, 1.0 - t)
 

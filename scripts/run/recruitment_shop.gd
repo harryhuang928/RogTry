@@ -14,6 +14,9 @@ var locked: Array[int] = []
 var revision: int = 0
 var max_offer_grade: int = 2
 var refresh_count: int = 0
+var refresh_surcharge := 0
+# Paid tickets belong to the current incarnation, not every unit ever bought with that name.
+var _tickets: Dictionary = {}
 var is_open: bool = false
 var last_error: String = ""
 var transactions: Array[Dictionary] = []
@@ -48,6 +51,8 @@ func initialize(roster: CharacterRoster, rng: RandomNumberGenerator, equipment_r
 	transactions.clear()
 	revision = 0
 	refresh_count = 0
+	refresh_surcharge = 0
+	_tickets.clear()
 	is_open = false
 	last_error = ""
 	for index in range(roster.characters.size()):
@@ -99,7 +104,7 @@ func close_shop() -> void:
 
 
 func refresh_cost() -> int:
-	return int(rules.refresh_base_cost) + refresh_count * int(rules.refresh_cost_step)
+	return int(rules.refresh_base_cost) + refresh_count * int(rules.refresh_cost_step) + (refresh_surcharge if refresh_count >= 1 else 0)
 
 
 func refresh(expected_revision: int) -> bool:
@@ -171,6 +176,7 @@ func buy(slot: int, expected_revision: int, chosen_route: StringName = &"") -> b
 	# All validation precedes any deduction, stock removal or ownership change.
 	gold -= int(proposal.price)
 	owned[int(proposal.index)] = record
+	_record_ticket(proposal.index, proposal.card_id, proposal.grade, proposal.price)
 	stock = stock.filter(func(card: Dictionary) -> bool:
 		return int(card.id) != int(proposal.card_id) and not (int(card.index) == int(proposal.index) and int(card.grade) < int(proposal.grade)))
 	for position in range(offers.size()):
@@ -180,6 +186,45 @@ func buy(slot: int, expected_revision: int, chosen_route: StringName = &"") -> b
 	transactions.append({"index": proposal.index, "purchased_grade": proposal.grade,
 		"result": record.duplicate(true), "price": proposal.price, "gold_after": gold})
 	revision += 1
+	return true
+
+
+func _record_ticket(index: int, card_id: int, grade: int, paid: int) -> void:
+	if not _tickets.has(index): _tickets[index] = []
+	_tickets[index].append({"id":card_id, "grade":grade, "paid":paid})
+
+
+func sale_quote(index: int) -> Dictionary:
+	if not is_open or not owned.has(index) or not _tickets.has(index): return {}
+	var paid := 0
+	for ticket: Dictionary in _tickets[index]:
+		paid += int(ticket.paid)
+	var count := 0
+	for item: Dictionary in equipment.instances.values():
+		if item.owner == index: count += 1
+	return {"paid":paid, "refund":floori(paid * 7 / 10.0), "gear":count,
+		"marks":owned[index].get("imprints", {}).size(), "allowed":owned.size() > 1,
+		"index":index, "shop_revision":revision, "bag_revision":equipment.revision}
+
+
+func sell(index: int, expected: int, bag_version: int) -> bool:
+	if revision != expected or equipment.revision != bag_version: return _reject("队伍或装备已变化，请重新确认。")
+	var offer := sale_quote(index)
+	if offer.is_empty(): return _reject("角色已离队。")
+	if not offer.allowed: return _reject("队伍至少保留一名角色。")
+	# Release only physical tickets actually consumed on this purchase chain.
+	for ticket: Dictionary in _tickets[index]:
+		if _in_stock(ticket.id): return _reject("招募记录已变化。")
+	equipment.release_owner(index)
+	for ticket: Dictionary in _tickets[index]:
+		stock.append({"id":ticket.id, "index":index, "grade":ticket.grade})
+	_tickets.erase(index)
+	owned.erase(index)
+	_last_fighters.erase(index)
+	gold += int(offer.refund)
+	transactions.append({"source":"sale", "index":index, "paid":offer.paid, "refund":offer.refund, "gold_after":gold})
+	revision += 1
+	last_error = ""
 	return true
 
 
@@ -197,6 +242,7 @@ static func make_recruit(definition: CharacterDefinition, record: Dictionary, id
 		if (grade == 0 and route != &"") or (grade > 0 and route not in [&"A", &"B"]): return null
 		for stage in range(tier):
 			if not recruit.promote(route): return null
+	if grade == 3 and not recruit.apply_s_grade(): return null
 	recruit.imprints = record.get("imprints",{}).duplicate()
 	return recruit
 
@@ -210,9 +256,9 @@ func _extra_weight(card: Dictionary) -> bool:
 	var grade := int(card.grade)
 	# An inexpensive new hire competes with B/A only after those grades unlock.
 	if not owned.has(index): return grade == 0 and max_offer_grade > 0
-	# A+A has no combat upgrade. Only help real C+C or B+B promotions.
+	# Bench units may now benefit from A+A as well.
 	return owned.size() > 5 and not _last_fighters.is_empty() and index not in _last_fighters \
-		and grade < 2 and grade == int(owned[index].grade)
+		and grade < 3 and grade == int(owned[index].grade)
 
 
 func _expanded_choices(choices: Array[Dictionary], shown: Array[int]) -> Array[Dictionary]:
@@ -223,11 +269,13 @@ func _expanded_choices(choices: Array[Dictionary], shown: Array[int]) -> Array[D
 
 
 func _draw(opening: bool = false) -> void:
+	var s_shown := false
 	var candidates: Array[Dictionary] = []
 	var kept_ids: Array[int] = []
 	var shown: Array[int] = []
 	for slot in locked:
 		kept_ids.append(int(offers[slot].id))
+		if int(offers[slot].grade) == 3: s_shown = true
 		shown.append(int(offers[slot].index))
 	for card in stock:
 		if _eligible(card) and int(card.id) not in kept_ids: candidates.append(card)
@@ -237,12 +285,14 @@ func _draw(opening: bool = false) -> void:
 			next.append(offers[slot])
 			continue
 		var choices := candidates.filter(func(card: Dictionary) -> bool:
+			if s_shown and int(card.grade) == 3: return false
 			return not opening or slot >= int(rules.opening_c_slots) or int(card.grade) == 0)
 		if choices.is_empty():
 			next.append({})
 			continue
 		if expanded_supply(): choices = _expanded_choices(choices, shown)
 		var card: Dictionary = choices[_rng.randi_range(0, choices.size() - 1)].duplicate(true)
+		if int(card.grade) == 3: s_shown = true
 		shown.append(int(card.index))
 		candidates = candidates.filter(func(other: Dictionary) -> bool: return int(other.id) != int(card.id))
 		if int(card.grade) > 0 and not _roster.characters[int(card.index)].build_path.is_empty():
@@ -312,8 +362,13 @@ func _eligible(card: Dictionary) -> bool:
 
 ## Chapter supply only expands; changing it never draws cards or resets locks/stock.
 func unlock_offer_grade(grade: int) -> void:
-	var next := clampi(grade, max_offer_grade, 2)
+	var next := clampi(grade, max_offer_grade, 3)
 	if next == max_offer_grade: return
+	if next == 3:
+		# A single S ticket per hero enters the finite deck only after act III's chest.
+		var base := _roster.characters.size() * int(rules.copies_per_grade) * 3
+		for index in _roster.characters.size():
+			stock.append({"id":base + index,"index":index,"grade":3})
 	max_offer_grade = next
 	revision += 1
 
@@ -344,6 +399,7 @@ func recruit_from_event(card_id: int, price: int) -> bool:
 		return _reject("角色配置无效。")
 	gold -= price
 	owned[int(selected.index)] = record
+	_record_ticket(selected.index, card_id, 0, price)
 	stock = stock.filter(func(card: Dictionary) -> bool: return int(card.id) != card_id)
 	# An event can sell the exact physical copy left on an unlocked shelf.
 	for slot in offers.size():

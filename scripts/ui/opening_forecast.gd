@@ -1,7 +1,7 @@
 extends RefCounted
-## A disposable copy of the actual battle, stopped at the first round boundary.
-## No room callbacks, rewards or writes to the live fight. No second damage formula.
-const KIND := {&"spirit":"通灵", &"imprint":"传令", &"delayed":"再动"}
+## Formatting for battle events that have already occurred.
+## build() is an isolated replay helper for regression tests. Gameplay never calls it.
+const KIND := {&"spirit":"通灵", &"imprint":"传令", &"delayed":"再动", &"reinforcement":"首领增援"}
 const OUTCOME := {&"MISS":"闪避", &"IMMUNE":"免疫", &"BLOCK":"格挡", &"CRITICAL":"暴击"}
 const LIMIT := 64
 

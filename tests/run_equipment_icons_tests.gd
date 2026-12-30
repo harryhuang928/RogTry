@@ -15,7 +15,7 @@ func run() -> void:
 		var badge := Paper.equipment_badge(catalog[id])
 		var icon := badge.get_child(0) as TextureRect
 		slot.set_equipment([{"definition": id}], catalog)
-		if icon == null or icon.texture == null or icon.texture.resource_path != Paper.DIR + "item_" + id + ".png" or slot._items[0].icon != icon.texture:
+		if icon == null or icon.texture == null or icon.texture.resource_path != Paper.equipment_path(id) or slot._items[0].icon != icon.texture:
 			push_error("Missing or mismatched equipment icon " + id)
 			failures += 1
 		badge.free()

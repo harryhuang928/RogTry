@@ -51,7 +51,7 @@ func battle(mark: String, gear: String, relics: Array[StringName], multi := fals
 	var bag := EquipmentInventory.new()
 	if gear:
 		var uid := bag.acquire(gear)
-		var index := 0 if gear in ["E05","R06"] else 1
+		var index := 0 if gear in ["B05","R06"] else 1
 		var wearer := first if index == 0 else next
 		check(bag.move(uid,index,0,{index:{}},bag.revision),"wear item")
 		bag.apply_to(wearer,index)
@@ -79,9 +79,9 @@ func combat() -> bool:
 	check(tagged.hp_lost > base.hp_lost and tagged.resolution.get("followup_damage",0)>0 and base.resolution.get("followup_damage",0)==0,"teammate imprint unlocks staff damage")
 	var spread := battle("","E02",[&"cleave_mark"],true)
 	check(second_hit(spread).resolution.get("followup_damage",0)>0,"multi-hit relic enables staff on another role")
-	var chained := battle("震荡","E05",[&"binding_seal",&"followthrough_badge"])
+	var chained := battle("震荡","B05",[&"binding_seal",&"followthrough_badge"])
 	for category in [&"control_applied",&"extra_action_granted",&"relic_support"]:
-		check(chained.events.any(func(e): return e.type==category),"stun feeds crown and ally: "+category)
+		check(chained.events.any(func(e): return e.type==category),"stun feeds boots and ally: "+category)
 	for id in [&"binding_seal",&"followthrough_badge"]:
 		check(chained.events.any(func(e): return e.type==&"relic_triggered" and e.relic_id==id),"chain reaches "+id)
 	check(chained.events.filter(func(e):return e.type==&"extra_action_granted").size()==1,"one extra, no recursion")
@@ -128,10 +128,17 @@ func effects() -> bool:
 					runtime.begin_chain()
 					runtime.emit(&"damage",a,next)
 					check(next.get("followup_damage",0)>0,"A new chain refreshes the equipped staff")
-			"R07","R08":
+			"B01","R08":
 				if key=="R08": target.add_status(BattleUnit.StatusEffect.CONTROL,&"fixture")
 				runtime.emit(&"damage",a,ctx)
-				seen[key] = ctx.get("damage_bonus",0)==0.3 if key=="R07" else ctx.get("followup_damage",0)>0
+				seen[key] = ctx.get("damage_bonus",0)==0.3 if key=="B01" else ctx.get("followup_damage",0)>0
+			"R07":
+				ctx.target_count = 1
+				runtime.emit(&"damage",a,ctx)
+				seen[key] = ctx.get("damage_bonus",0)==0.2
+			"B03":
+				runtime.emit(&"after",a,ctx)
+				seen[key] = b.current_hp>hp_b
 			"R09","R10":
 				ctx.ultimate = false
 				runtime.emit(&"hit",a,ctx)
@@ -139,10 +146,20 @@ func effects() -> bool:
 			"R03","R15","R16","R13":
 				runtime.emit(&"immune" if key=="R13" else &"after",a,ctx)
 				seen[key] = a.current_hp>hp and (key!="R16" or b.current_hp>hp_b)
-			"E06","E05":
+			"B02","B04","B05","B06":
+				ctx.ultimate = key!="B06"
 				ctx.status_id = &"stun"
-				for i in 2: runtime.emit(&"after" if key=="E06" else &"control_applied",a,ctx)
-				seen[key] = runtime.pending_extras.size()==1 and runtime.pending_extras[0].target==(a if key=="E05" else b)
+				var trigger: StringName = {"B02":&"after","B04":&"block","B05":&"control_applied","B06":&"after"}[key]
+				for i in 2: runtime.emit(trigger,a,ctx)
+				seen[key] = runtime.pending_extras.size()==1 and runtime.pending_extras[0].target==(b if key=="B02" else a)
+			"E06":
+				runtime.emit(&"after",a,ctx)
+				seen[key] = runtime.state(b).get("ward",[]).size()==1
+			"E05":
+				a.try_spend_morale(a.current_morale)
+				ctx.status_id = &"stun"
+				for i in 2: runtime.emit(&"control_applied",a,ctx)
+				seen[key] = a.current_morale==30
 			"E03":
 				runtime.emit(&"block",a,ctx)
 				seen[key] = runtime.state(b).get("ward",[]).size()==1
@@ -156,7 +173,7 @@ func effects() -> bool:
 		check(bag.move(uid,-1,-1,{0:{}},bag.revision),"unequip "+key)
 		bag.apply_to(source,0)
 		check(source.item_bindings.is_empty(),"no orphan binding "+key)
-	return seen.size()==15
+	return seen.size()==21
 
 func transactions() -> bool:
 	var flow := RunFlowState.new()
@@ -203,10 +220,12 @@ func transactions() -> bool:
 				var prior := rewards.stamps
 				check(offers.commit(&"double",flow).is_empty() and shop.gold==24 and prior==rewards.stamps,"atomic price rejection")
 				shop.gold = 25
-				check(not offers.commit(&"double",flow).is_empty() and shop.gold==0 and prior+2==rewards.stamps,"paid imprint")
+				var boxes_before := rewards.supplies
+				check(not offers.commit(&"double",flow).is_empty() and shop.gold==0 and prior+1==rewards.stamps and rewards.supplies==boxes_before+1,"paid imprint and box")
 			if event.choice_kind==&"relic_repurposing":
 				var prior := rewards.stamps
-				check(not offers.commit(&"sacrifice",flow).is_empty() and rewards.stamps==prior+2 and flow.relic_ids==[&"war_banner"],"sacrifice keeps opener")
+				var boxes_before := rewards.supplies
+				check(not offers.commit(&"sacrifice",flow).is_empty() and rewards.stamps==prior+1 and rewards.supplies==boxes_before+1 and flow.relic_ids==[&"war_banner"],"sacrifice keeps opener, grants one stamp and one box")
 	rewards.bounty = true
 	rewards.enter_act()
 	check(not rewards.bounty and rewards.first_elite,"contracts expire")

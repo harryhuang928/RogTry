@@ -21,7 +21,7 @@ signal result_confirmed(result: RoomResult)
 
 const Opening := preload("res://scripts/ui/opening_forecast.gd")
 var simulation: BattleSimulation
-var forecast: Dictionary = {}
+const THREAT_INFO := preload("res://scripts/run/threat_breakdown.gd")
 var mode: StringName = &"formation"
 var placements: Dictionary = {2: 0, 4: 1, 5: 3, 6: 4, 8: 2}
 var enemy_placements: Dictionary = {2: 0, 4: 0, 5: 0, 6: 0, 8: 0}
@@ -35,6 +35,7 @@ var _last_target: StringName = &""
 var _overtime_announced: bool = false
 var flow_mode: bool = false
 var run_hearts := -1
+var defeat_cost := 1
 var encounter: EncounterDefinition
 var _room_context: RoomResult
 var _frozen_result: RoomResult
@@ -99,7 +100,7 @@ func _ready() -> void:
 	if encounter != null and (not encounter.battle_buffs.is_empty() or not encounter.order.is_empty()):
 		_buff_button = Button.new()
 		_buff_button.name = "EncounterBuffButton"
-		_buff_button.text = "敌方强化 · %d 项" % (encounter.battle_buffs.size() + int(not encounter.order.is_empty()))
+		_buff_button.text = "强化详情"
 		_start_button.get_parent().add_child(_buff_button)
 		PAPER.Motion.button(_buff_button)
 		_buff_dialog = ColorRect.new()
@@ -193,6 +194,7 @@ func _apply_promotion(recruit: RunUnit, index: int) -> void:
 	recruit.imprints = promotions[index].get("imprints",{}).duplicate()
 	for tier in range(int(promotions[index].tier)):
 		recruit.promote(StringName(promotions[index].route))
+	if int(promotions[index].get("grade", 0)) == 3: recruit.apply_s_grade()
 
 
 func selected_recruit() -> RunUnit:
@@ -240,14 +242,7 @@ func _new_simulation() -> BattleSimulation:
 	return battle
 
 
-func first_round() -> Dictionary:
-	if not forecast.is_empty(): return forecast
-	if mode != &"formation" or placements.is_empty(): return {}
-	forecast = Opening.build(_new_simulation())
-	return forecast
-
 func _preview() -> void:
-	forecast = {}
 	simulation = _new_simulation()
 	_phase_label.text = "01  布阵"
 	_log.clear()
@@ -372,7 +367,9 @@ func start_battle() -> void:
 	if encounter != null and not encounter.order.is_empty():
 		intro = preload("res://scripts/run/field_order.gd").brief(encounter.order)
 		_log.append_text(intro+"\n")
-	stage.begin(simulation,intro)
+	for entry: Dictionary in simulation.events:
+		if entry.type == &"difficulty_triggered": _log.append_text("  %s\n" % entry.message)
+	stage.begin(simulation,intro,encounter)
 
 
 func _on_playback_complete() -> void:
@@ -443,11 +440,16 @@ func _advance_battle(animate: bool = false) -> void:
 			_log.append_text("  %s · %s\n" % [Opening.caption(simulation,update.entity),Opening.gear_text(update)])
 		elif update.type == &"imprint_triggered":
 			_log.append_text("  " + Opening.imprint_text(simulation,update) + "\n")
+		elif update.type == &"difficulty_triggered":
+			_log.append_text("  第 %d 回合 · %s\n" % [update.round,update.message])
 		elif update.type == &"field_order":
 			_log.append_text("  %s · %s\n" % [simulation._find_entity(update.entity).display_name,update.label])
 		elif update.type == &"encounter_buff_triggered":
-			_log.append_text("  【%s】%s · %s +%d\n" % [preload("res://scripts/run/encounter_buff_catalog.gd").DATA[update.buff_id][0], update.actor_name,
-				"生命" if update.buff_id in [&"rebirth", &"triage"] else "额外出手" if update.buff_id == &"impatience" else "气势", update.amount])
+			var outcome: String = update.get("blocked_reason","")
+			if outcome.is_empty():
+				var stat := "生命" if update.buff_id in [&"rebirth",&"triage"] else "额外出手" if update.buff_id == &"impatience" else "气势"
+				outcome = "%s +%d" % [stat,update.amount]
+			_log.append_text("  【%s】%s · %s\n" % [EncounterBuffCatalog.DATA[update.buff_id][0],update.actor_name,outcome])
 		elif update.type == &"spirit_transformed":
 			_log.append_text("  通灵：%s · 第%d次 · 消耗%d魂，剩余%d魂 · %s恢复满血%s%s\n" % [
 				update.actor_name, update.transform_count, update.souls_spent, update.souls_after,
@@ -516,9 +518,10 @@ func _freeze_result(outcome: StringName, diagnostic: String) -> void:
 	if _frozen_result.costs_heart() and run_hearts > 0:
 		# Preview only. The run commits the loss once the player confirms this exact result.
 		stage.heart_lost = true
-		stage.hearts = run_hearts - 1
+		stage.hearts_spent = mini(run_hearts, defeat_cost if outcome == &"defeat" else 1)
+		stage.hearts = run_hearts - stage.hearts_spent
 		_return_button.text = "重整再战" if stage.hearts > 0 else "结束本局"
-		_log.append_text("失去 1 颗心，剩余 %d 颗。\n" % stage.hearts)
+		_log.append_text("失去 %d 颗心，剩余 %d 颗。\n" % [stage.hearts_spent, stage.hearts])
 	else:
 		_return_button.text = "继续冒险" if outcome == &"victory" else "查看诊断" if outcome == &"error" else "结束本局"
 	battle_finished.emit(_frozen_result)
@@ -544,11 +547,16 @@ func return_to_formation() -> void:
 
 
 func _encounter_threat_text() -> String:
-	return "%s\n%s\n\n本场特殊 BUFF · 仅当前战斗有效\n%s" % [encounter.display_name, encounter.description, _encounter_buff_text()]
+	var guard := THREAT_INFO.guard_for(encounter,simulation.units)
+	var text := encounter.display_name + "\n" + encounter.description + "\n\n"
+	text += THREAT_INFO.details(encounter,guard)
+	if not encounter.battle_buffs.is_empty():
+		text += "\n\n本场特殊 BUFF · 仅当前战斗有效\n" + EncounterBuffCatalog.describe(encounter.battle_buffs)
+	return text
 
 
 func _encounter_buff_text() -> String:
-	if simulation.effects != null: return simulation.encounter_buff_runtime.describe()
+	if mode != &"formation" and simulation.effects != null: return simulation.encounter_buff_runtime.describe()
 	return (preload("res://scripts/run/field_order.gd").describe(encounter.order)+"\n"+EncounterBuffCatalog.describe(encounter.battle_buffs)).strip_edges()
 
 

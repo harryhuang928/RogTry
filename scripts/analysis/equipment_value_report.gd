@@ -19,11 +19,14 @@ const HISTORICAL_INPUTS := [
 	"res://.godot/milestone-20261203/precalibration/manifest.json",
 	"res://.godot/milestone-20261203/equipment-history/e1-selected-reconstructed.json",
 	"res://.godot/milestone-20261203/equipment-history/manifest.json"]
-const PHYSICAL := [["C01","C07","C09"],["R01","R07","R09"],["E01","R01","R09"]]
+# Static catalog reference sets. The gloves now provide morale and critical
+# chance, so the physical benchmark uses an attack/accuracy piece instead.
+const PHYSICAL := [["C01","C11","C09"],["R01","R07","R09"],["E01","R01","R09"]]
 const MAGICAL := [["C02","C08","C10"],["R02","R08","R10"],["E02","R02","R10"]]
 const ARMOR := [["C03","C04","C05"],["R04","R05","R06"],["E03","R05","E06"]]
 const SPECIAL := ["G01","G02","G03","T01","T02","T03"]
 var catalog: Dictionary = Inventory.new().catalog
+var prices: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Shop.RULES_PATH)).prices
 var errors: Array[String] = []
 var battles := 0
 var _references: Dictionary = {}
@@ -100,7 +103,7 @@ func measure(unit: RunUnit, target_grade: int) -> Dictionary:
 func panel_rows() -> Array:
 	var result: Array = []
 	for index in [1,2,0]:
-		for grade in range(3):
+		for grade in range(4):
 			var base := measure(recruit(index,grade),grade)
 			for id: String in catalog:
 				for mature: bool in ([false] if catalog[id].kind == "static" else [false,true]):
@@ -170,7 +173,7 @@ func budget_rows() -> Array:
 			for route: String in ["A","B"]:
 				for full: bool in [false,true]:
 					var base_gear: Array = loadout(role,maxi(0,grade-1)) if full else []
-					var budget: int = [15,30,60][grade]
+					var budget := int(prices[Shop.GRADES[grade]])
 					var common: String = "C04" if role == 0 else "C01" if role == 1 else "C02"
 					var rare: String = "R04" if role == 0 else "R01" if role == 1 else "R02"
 					var epic: String = "E03" if role == 0 else "E01" if role == 1 else "E02"
@@ -178,7 +181,8 @@ func budget_rows() -> Array:
 						{"kind":"promotion","items":[],"spent":budget,"grade":grade+1},
 						{"kind":"equipment","items":[common if grade == 0 else rare if grade == 1 else epic],"spent":[12,24,40][grade],"grade":grade}]
 					if grade > 0 and not full:
-						variants.append({"kind":"equipment_bundle","items":[common,common] if grade == 1 else [rare,rare],"spent":24 if grade == 1 else 48,"grade":grade})
+						var complement: String = "R05" if role == 0 else "R09" if role == 1 else "R10"
+						variants.append({"kind":"equipment_bundle","items":[common,common] if grade == 1 else [rare,complement],"spent":24 if grade == 1 else 48,"grade":grade})
 					for variant: Dictionary in variants:
 						var gear := base_gear.duplicate()
 						var displaced: Array = []
@@ -217,7 +221,7 @@ func growth_series(item: String, acquired_at: int, seed_offset: int, live_act: A
 	var chapter: ActDefinition = ACT if live_act == null else live_act
 	var inv := Inventory.new()
 	var owner: int = 1 if item in ["G01","T01"] else 2 if item in ["G02","T02"] else 0
-	var support: Array = ["R07","R07"] if owner == 1 else ["R08","R10"] if owner == 2 else ["R13","R14"]
+	var support: Array = ["R07","R09"] if owner == 1 else ["R08","R10"] if owner == 2 else ["R13","R14"]
 	var uid := -1
 	var records: Array = []
 	var first_reward := -1
@@ -279,7 +283,7 @@ func supply_rows() -> Dictionary:
 		var p := float(shop_rules.quality_weights[item.quality])/100.0/float(counts[item.quality])
 		items.append({"id":id,"per_slot":p,"three_slots":1-pow(1-p,3),"price":item.price})
 	var searches: Array = []
-	for spec in [["C01",15],["R01",30],["E01",60],["physical_any",30]]:
+	for spec in [["C01",int(prices.C)],["R01",int(prices.B)],["E01",int(prices.A)],["physical_any",int(prices.B)]]:
 		for sample in range(100):
 			var shop := Shop.new()
 			shop.initialize(ROSTER,RunRandom.create_rng("e1-search-%d" % sample,&"e1",&"recruitment"),RunRandom.create_rng("e1-search-%d" % sample,&"e1",&"equipment"))
@@ -311,10 +315,10 @@ func supply_rows() -> Dictionary:
 func exceptional_rows() -> Array:
 	var result: Array = []
 	for role in [0,1,2]:
-		for grade in range(3):
-			if grade != 2: continue
-			result.append({"role":role,"grade_before":grade,"grade_after":grade+1,"price":[15,30,60][grade],
-				"before":measure(recruit(role,grade),grade),"after":measure(recruit(role,grade+1),grade)})
+		for route in ["A", "B"]:
+			result.append({"role":role,"route":route,"grade_before":2,"grade_after":3,
+				"price":int(prices.A),"direct_purchase_price":int(prices.S),
+				"before":measure(recruit(role,2,route),2),"after":measure(recruit(role,3,route),2)})
 	return result
 
 func counter_rows() -> Array:
@@ -352,10 +356,10 @@ func historical_hashes() -> Dictionary:
 
 func generate() -> Dictionary:
 	var initial_hashes := fingerprints()
-	var result := {"schema":2,"date":"2026-12-03","config_baseline":"a368cd7 historical chapter fixture / current battle implementation","engine":Engine.get_version_info().string,
+	var result := {"schema":3,"date":"2026-12-30","config_baseline":"a368cd7 historical chapter fixture / current battle implementation","engine":Engine.get_version_info().string,
 		"provenance":{"kind":"historical_configuration_rerun_not_original_bytes","original_e1_sha256":"0119cdc44d05c84736275f4a8b5ca2461017f4517cea3c1120ee1bae39329061",
 			"chapter_fixture":ACT.resource_path,"chapter_source":"git:a368cd7:data/run/first_act.tres","original_evidence_date":"2026-12-01"},
-		"scope":"E1 local fixtures; P1 owns actual shop/adventure progression","hashes":initial_hashes,
+		"scope":"Static catalog lab, including items outside the workshop. S uses the same reference gear as A. Chapter progression and shop availability are outside this comparison.","hashes":initial_hashes,
 		"panel":panel_rows(),"budgets":budget_rows(),"exceptions":exceptional_rows(),"counters":counter_rows(),"supply":supply_rows(),"growth":[]}
 	for item: String in SPECIAL:
 		for at in [1,6,10]:

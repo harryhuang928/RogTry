@@ -199,7 +199,7 @@ func event_supply_audit() -> void:
 				check(bag.instances.size() == before + 1 and bag.instances.values()[-1].definition == option.equipment and bag.instances.values()[-1].owner == -1, "Event delivers exactly the displayed component")
 				check("已入装备栏" in result.get("text","") and bag.catalog[option.equipment].display_name in result.text, "Event receipt matches preview")
 				grants += 1
-	check(visited == 18 and grants == 10, "Audit all campaign event templates and every direct offer")
+	check(visited == 18 and grants == 11, "Audit all campaign event templates and every direct offer, including last-forge boots")
 
 func ledger(key: String, hunt: bool) -> Array:
 	var flow := campaign(key)
@@ -223,7 +223,7 @@ func ledger(key: String, hunt: bool) -> Array:
 				if flow.current_room_type() == &"treasure":
 					check(shop.equipment.instances.size() + flow.workshop.supplies == stock_before, "Treasure adds no extra parts")
 					check(shop.gold == gold + flow.act.treasure_gold, "Both kinds of treasure pay gold once")
-					check(flow.visit_history[-1].has("relic_reward") == (flow.inspect_node(flow.current_node_id).row == flow.act.treasure_row), "Only the fixed cache gives a relic")
+					check(flow.visit_history[-1].has("relic_reward") and flow.event_choices().is_empty(), "A fixed or hidden treasure pays only the chosen relic")
 			&"preparing_battle":
 				var node := flow.inspect_node(flow.current_node_id)
 				if flow.act_index > 0:
@@ -277,6 +277,7 @@ func show_scene() -> void:
 		ui.select_node(id)
 		await capture("opening-map-%d" % row)
 		check("补给战" in ui.map_ui.preview_title.text and "随机散件" in ui.map_ui.preview_text.text, "Reward preview on the existing map")
+		check(ui.map_ui.reward_icon.visible and ui.map_ui.reward_amount.text == "+%d" % ui.flow.inspect_node(ui.selected_id).opening_gold, "Reward amount appears beside its coin")
 		ui.confirm_enter()
 		await process_frame
 		var battle = ui.battle_view

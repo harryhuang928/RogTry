@@ -1,7 +1,7 @@
 extends "res://tests/run_imprint_synergy_tests.gd"
 ## First test real crafts and natural turns. Then isolate failed conditions,
 ## partial gains and the shared per-wearer budget.
-const PARTNER := {"R07":"C01", "R08":"C02", "R13":"C14"}
+const PARTNER := {"B01":"C01", "R08":"C02", "R13":"C14"}
 const SPEAR := 11
 const SERIN := 10
 const FORECAST := preload("res://scripts/ui/opening_forecast.gd")
@@ -18,10 +18,10 @@ func crafted(id: String, index := MAGE, copies := 1) -> RunUnit:
 	var recruit := marked(index,"ultimate","蓄势")
 	var inventory := EquipmentInventory.new()
 	for slot in copies:
-		var glove := inventory.acquire("C07")
+		var glove := inventory.acquire("C12" if id == "B01" else "C07")
 		var partner := inventory.acquire(PARTNER[id])
 		var product := inventory.combine(glove,partner,inventory.revision)
-		check(product > 0 and inventory.instances[product].definition == id, "Actual glove recipe for " + id)
+		check(product > 0 and inventory.instances[product].definition == id, "Actual equipment recipe for " + id)
 		check(inventory.move(product,index,slot,{index:recruit},inventory.revision), "Wear crafted " + id)
 	inventory.apply_to(recruit,index)
 	check(PATTERNS.initial_morale(recruit) == mini(100,50+25*copies), "Gear alone never starts a charged ultimate")
@@ -64,7 +64,7 @@ func details() -> bool:
 func natural_handoff() -> bool:
 	var lead := marked(SWORD,"ultimate","传令")
 	equip_initial(lead)
-	var mage := crafted("R07")
+	var mage := crafted("B01")
 	var party := {2:lead,5:mage}
 	var opposition := {2:unit(GUARD)}
 	var sim := battle(party,opposition)
@@ -74,7 +74,7 @@ func natural_handoff() -> bool:
 	var next := sim.step()
 	check(next.extra_kind == &"imprint" and next.actor_morale_before == 150 and next.morale_spent == 150 and next.ultimate,
 		"Teammate grant pays the final 25 before skill selection")
-	verify_gain(sim,"R07",&"ally:5",&"ally:2",25)
+	verify_gain(sim,"B01",&"ally:5",&"ally:2",25)
 	var bonus := gains(sim)[0]
 	check(bonus.action == next.action and bonus.sequence < next.sequence and start.sequence < bonus.sequence,
 		"Pre-cast equipment event belongs to the recipient's action")
@@ -123,23 +123,23 @@ func natural_protection() -> bool:
 
 
 func denied_grants() -> bool:
-	var sim := battle({2:unit(GUARD),5:crafted("R07")})
+	var sim := battle({2:unit(GUARD),5:crafted("B01")})
 	var wearer := sim.get_unit(&"ally",5)
 	var giver := sim.get_unit(&"ally",2)
 	var enemy := sim.get_unit(&"enemy",2)
 	wearer.gain_morale(50)
 	effect(sim,enemy,wearer,"stun")
 	sim._grant_extra(giver,wearer,&"test",1)
-	check(sim.step().type == &"action_skipped" and wearer.current_morale == 125 and gains(sim).is_empty(), "Skipped opportunity cannot trigger R07")
+	check(sim.step().type == &"action_skipped" and wearer.current_morale == 125 and gains(sim).is_empty(), "Skipped opportunity cannot trigger B01")
 	for source in [wearer,enemy]:
 		sim._grant_extra(source,wearer,&"test",1)
-		check(not sim.step().ultimate and gains(sim).is_empty(), "Self and enemy grants never trigger R07")
+		check(not sim.step().ultimate and gains(sim).is_empty(), "Self and enemy grants never trigger B01")
 		wearer.try_spend_morale(25)
 	effect(sim,enemy,wearer,"ultimate_seal")
 	sim._grant_extra(giver,wearer,&"test",1,false,&"delayed")
 	var turn := sim.step()
 	check(not turn.ultimate and turn.actor_morale_before == 150 and wearer.current_morale == 150, "Seal still prevents a funded delayed attack")
-	verify_gain(sim,"R07",wearer.entity_id,giver.entity_id,25)
+	verify_gain(sim,"B01",wearer.entity_id,giver.entity_id,25)
 	var seal := events(sim,&"ultimate_sealed")[0]
 	check(gains(sim)[0].sequence < seal.sequence and seal.action == turn.action, "The funded, sealed and executed skill reports use one action number")
 	return true
@@ -186,7 +186,7 @@ func provoke(sim: BattleSimulation, id: String, victim_slot := 2) -> void:
 	var giver := sim.get_unit(&"ally",5)
 	var victim := sim.get_unit(&"enemy",victim_slot)
 	match id:
-		"R07":
+		"B01":
 			sim._grant_extra(giver,wearer,&"test",1)
 			sim.step()
 		"R08":
@@ -198,7 +198,7 @@ func provoke(sim: BattleSimulation, id: String, victim_slot := 2) -> void:
 
 func budgets() -> bool:
 	for id: String in PARTNER:
-		var user := crafted(id,GUARD,2)
+		var user := crafted(id,GUARD)
 		for initial: int in [100,140,150]:
 			var sim := battle({2:user,5:unit(MAGE)})
 			var wearer := sim.get_unit(&"ally",2)
@@ -208,6 +208,6 @@ func budgets() -> bool:
 			wearer.try_spend_morale(wearer.current_morale)
 			sim._begin_round()
 			provoke(sim,id,4)
-			check(gains(sim).size() == 1 and wearer.current_morale == (25 if id == "R07" else 0),
-				"Duplicate item, capped gain or new round cannot renew " + id)
+			check(gains(sim).size() == 1 and wearer.current_morale == (25 if id == "B01" else 0),
+				"Consumed trigger, capped gain or new round cannot renew " + id)
 	return true

@@ -105,22 +105,23 @@ func views(flow: RefCounted) -> Array[Dictionary]:
 	for proposal: Dictionary in proposals:
 		var reason := unavailable_reason(proposal, flow)
 		var view := {"id": proposal.id, "title": proposal.title, "description": proposal.description, "enabled": reason.is_empty(), "reason": reason}
+		view.cost = int(proposal.get("cost", 0))
+		view.gain = int(proposal.get("gain", 0))
 		# Pass only public, fixed preview data. Never expose the mutable offer or draw again.
 		match proposal.kind:
 			&"cache": view.relic_id = proposal.new_relic
+			&"cache_gear": view.equipment_ids = [proposal.equipment]
 			&"scrap": view.equipment_ids = [proposal.old_definition]
 			&"equipment": view.equipment_ids = [proposal.equipment]
 			&"reforge":
 				view.equipment_ids = [proposal.equipment]
 				view.old_equipment = proposal.old_definition
 				view.old_uid = proposal.uid
-				view.cost = proposal.cost
 			&"equipment_bundle": view.equipment_ids = proposal.equipments.duplicate()
 			&"sell": view.equipment_ids = [proposal.old_definition]
 			&"relic":
 				view.relic_id = proposal.new_relic
 				view.old_relic = proposal.old_relic
-				view.cost = proposal.cost
 			&"recruit":
 				if not proposal.card.is_empty():
 					view.recruit_id = ROSTER.characters[proposal.card.index].definition_id
@@ -132,6 +133,9 @@ func unavailable_reason(proposal: Dictionary, flow: RefCounted) -> String:
 	var cost := int(proposal.get("cost", 0))
 	if flow.shop.gold < cost: return "金币不足，还差%d金币。" % (cost - flow.shop.gold)
 	match proposal.kind:
+		&"cache_gear":
+			if not flow.shop.equipment.catalog.has(proposal.equipment) or not preload("res://scripts/skills/workshop_patterns.gd").GEAR.has(proposal.equipment):
+				return "当前无法领取这件成装。"
 		&"cache":
 			if proposal.new_relic in flow.relic_ids: return "已持有这件遗物。"
 		&"sacrifice":
@@ -173,7 +177,7 @@ func commit(option_id: StringName, flow: RefCounted) -> Dictionary:
 	var gain := int(selected.get("gain", 0))
 	var result_text := String(selected.title) + "\n"
 	match selected.kind:
-		&"cache", &"expedition", &"scrap", &"sacrifice":
+		&"cache", &"cache_gear", &"expedition", &"scrap", &"sacrifice":
 			var receipt: String = flow.workshop.commit(selected, flow)
 			if receipt.is_empty(): return {}
 			result_text += receipt

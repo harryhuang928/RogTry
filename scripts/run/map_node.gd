@@ -19,8 +19,12 @@ var resolved_event: NeutralEventDefinition
 
 func opening_reward_text() -> String:
 	if opening_gold <= 0: return ""
-	var extra := "锻印 ×1" if row == 1 else "散件自选 ×1"
-	return "%d 金币  ·  随机散件 ×1  ·  %s" % [opening_gold, extra]
+	return "%d 金币  ·  %s" % [opening_gold, opening_items_text()]
+
+func opening_items_text() -> String:
+	if opening_gold <= 0: return ""
+	var extra := "锻印 ×1" if row == 1 else "散件装备箱 ×1"
+	return "随机散件 ×1  ·  %s" % extra
 
 
 func content_signature() -> String:

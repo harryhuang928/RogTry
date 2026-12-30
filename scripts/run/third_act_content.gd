@@ -21,12 +21,12 @@ static func create_act() -> ActDefinition:
 	act.rest_max = 0
 	act.relics_enabled = true
 	act.encounter_buffs_enabled = true
-	act.entry_gold = 40
+	act.entry_gold = 32
 	act.treasure_gold = 30
-	act.battle_gold_base = 18
+	act.battle_gold_base = 14
 	act.battle_gold_per_row = 1
-	act.elite_gold_bonus = 15
-	act.boss_gold_bonus = 30
+	act.elite_gold_bonus = 12
+	act.boss_gold_bonus = 25
 	# The larger formations already gain actions. Keep ordinary growth gradual.
 	act.enemy_hp_start = 1.26
 	act.enemy_hp_per_row = 0.016

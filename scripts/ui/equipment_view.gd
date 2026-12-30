@@ -66,7 +66,7 @@ func _ready() -> void:
 	_slots = HBoxContainer.new()
 	_slots.add_theme_constant_override("separation", 12)
 	build.add_child(_slots)
-	_notice = _label("备战栏   ·   拖到队伍装备格，或点击装备再选目标格。右键卸下，替换时旧装备返回备战栏。", 15)
+	_notice = _label("备战栏   ·   拖到队伍装备格，或点击装备再选目标格。右键或长按查配方，拖回装备栏卸下，替换时旧装备返回备战栏。", 15)
 	body.add_child(_notice)
 	var inventory := HBoxContainer.new()
 	inventory.size_flags_vertical = SIZE_EXPAND_FILL
@@ -162,6 +162,7 @@ func _inspect_item(uid: int) -> void:
 	PAPER.Quality.apply(_preview, PAPER.Quality.tier(def.quality), PAPER.Quality.Kind.ROW)
 	_item_icon.show()
 	_item_icon.texture = PAPER.equipment_icon(def.id)
+	preload("res://scripts/ui/recipe_guide.gd").bind_icon(_item_icon,flow,String(def.id))
 	_description.text = def.describe(item).replace(" · ", "\n")
 	_description.scroll_to_line(0)
 
@@ -214,7 +215,7 @@ func sync() -> void:
 			b.focus_entered.connect(_inspect_item.bind(uid))
 		_inspect_item(first_uid)
 	_fit_grid()
-	_notice.text = "装备图鉴   ·   显示基础属性及获取限制" if _catalog_toggle.button_pressed else "备战栏   ·   拖到队伍装备格，或点击装备再选目标格。右键卸下，替换时旧装备返回备战栏。"
+	_notice.text = "装备图鉴   ·   显示基础属性及获取限制" if _catalog_toggle.button_pressed else "备战栏   ·   拖到队伍装备格，或点击装备再选目标格。右键或长按查配方，拖回装备栏卸下，替换时旧装备返回备战栏。"
 
 func _move(uid: int, owner: int, slot: int, version: int, run_id: String) -> void:
 	if flow.move_equipment(uid, owner, slot, version, run_id):
@@ -232,7 +233,9 @@ func _add_description(title: String, description: String, definition: EquipmentD
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	panel.add_child(row)
-	row.add_child(PAPER.equipment_badge(definition))
+	var badge := PAPER.equipment_badge(definition)
+	row.add_child(badge)
+	preload("res://scripts/ui/recipe_guide.gd").bind_icon(badge,flow,String(definition.id))
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(box)
 	box.add_child(_label(title, 18))

@@ -32,11 +32,12 @@ func _capture(key: String) -> void:
 	_check(frame.get_size() == root.size,"Native pixels %s" % key)
 	_check(frame.save_png(OUT+key+"-"+str(root.size.x)+".png") == OK,"Write "+key)
 
-func _mouse(pos: Vector2, pressed: bool, button: MouseButton) -> void:
+func _mouse(pos: Vector2, pressed: bool, button: MouseButton, double_tap := false) -> void:
 	var event := InputEventMouseButton.new()
 	event.button_index = button
 	event.button_mask = (MOUSE_BUTTON_MASK_LEFT if button == MOUSE_BUTTON_LEFT else MOUSE_BUTTON_MASK_RIGHT) if pressed else 0
 	event.pressed = pressed
+	event.double_click = double_tap and pressed
 	event.position = pos
 	event.global_position = pos
 	root.push_input(event,true)
@@ -61,7 +62,7 @@ func _press_node(b: Button, button: MouseButton, hold := false) -> void:
 	move.position = b.get_global_rect().get_center()
 	move.global_position = move.position
 	root.push_input(move,true)
-	_mouse(move.position,true,button)
+	_mouse(move.position,true,button,b.name=="PartsBox")
 	if hold: await create_timer(Recipes.HOLD_TIME + 0.15).timeout
 	else: await process_frame
 	_mouse(move.position,false,button)
@@ -101,7 +102,7 @@ func _forge_hints(flow: RunFlowState, item: int) -> void:
 	await _press("Owner%d" % sender)
 	await _press("Pick_传令")
 	await _hint(["正后 5 号位","75 → 100 / 100","补 25","含遗物"],"forge-command")
-	var bonus := bag.acquire("R07")
+	var bonus := bag.acquire("B01")
 	_check(flow.move_equipment(bonus,receiver,1,bag.revision,flow.run_id),"Equip another +25 morale")
 	await _press("Owner%d" % sender)
 	await _press("Pick_传令")
@@ -153,10 +154,10 @@ func _forge_hints(flow: RunFlowState, item: int) -> void:
 	await _press("Owner%d" % receiver)
 	await _press("Skill_ultimate")
 	await _hint(["75 → 150","差 75","仍差 25"])
-	_check(flow.move_equipment(bonus,receiver,0,bag.revision,flow.run_id),"Try R07")
+	_check(flow.move_equipment(bonus,receiver,0,bag.revision,flow.run_id),"Try B01")
 	await _press("Owner%d" % receiver)
 	await _press("Skill_ultimate")
-	var estimate := ["入场 75，差 75","传令 +50","若首次执行队友授予的再动","判定大招前猎王瞄镜 +25 → 150 / 150","含遗物，未计其他战中效果"]
+	var estimate := ["入场 75，差 75","传令 +50","若首次执行队友授予的再动","判定大招前掠影战靴 +25 → 150 / 150","含遗物，未计其他战中效果"]
 	await _hint(estimate + ["正前 2 号位"],"scope-charge")
 	flow.player_layout.erase(2)
 	await _press("Skill_ultimate")
@@ -165,15 +166,14 @@ func _forge_hints(flow: RunFlowState, item: int) -> void:
 	await _press("Owner%d" % sender)
 	await _press("Skill_ultimate")
 	await _hint(estimate + ["正后 5 号位"],"scope-command")
-	_check(flow.move_equipment(bonus,-1,-1,bag.revision,flow.run_id),"Return R07 for inspection")
+	_check(flow.move_equipment(bonus,-1,-1,bag.revision,flow.run_id),"Return B01 for inspection")
 	flow.player_layout = layout
 	flow.player_pattern = pattern
 
 func _long_cards(ui, bag: EquipmentInventory) -> void:
-	var guide := get_first_node_in_group("field_guides")
 	ui.shop_view.sync()
 	await _settle()
-	for id: String in ["R07","R08","R13"]:
+	for id: String in ["B01","R08","R13"]:
 		var target: Button
 		for button in ui.shop_view.gear.targets:
 			if not is_instance_valid(button) or not button.is_visible_in_tree(): continue
@@ -184,11 +184,16 @@ func _long_cards(ui, bag: EquipmentInventory) -> void:
 		_check(target != null,"Actual tray slot for " + id)
 		if target == null: continue
 		await _press_node(target,MOUSE_BUTTON_LEFT,true)
-		_check(guide.pinned and bag.catalog[id].description in guide.body.text,"Whole card text " + id)
-		_check(guide.body.get_content_height() <= guide.body.size.y and not guide.body.get_v_scroll_bar().visible,"No scrolling " + id)
-		_check(root.get_visible_rect().encloses(guide.card.get_global_rect()),"Card inside screen " + id)
+		var modal = ui.shop_view.gear._guide
+		_check(is_instance_valid(modal),"Finished item opens a book " + id)
+		if not is_instance_valid(modal): continue
+		var book = modal.find_child("RecipeBook",true,false)
+		var effect := modal.find_child("RecipeEffect",true,false) as Label
+		_check(book.pinned and book.chosen == id and effect.text == bag.catalog[id].description,"Show the exact recipe and effect " + id)
+		_check(root.get_visible_rect().encloses(effect.get_global_rect()),"Book inside screen " + id)
 		await _capture("card-"+id)
-		guide.dismiss()
+		modal.close()
+		await _settle()
 
 func _text_check(key: String, expected: String) -> void:
 	var label := host.find_child(key,true,false) as Label
@@ -210,8 +215,8 @@ func _worn_pairs(ui, flow: RunFlowState, belt: int, shield: int, glove: int) -> 
 	flow.workshop.supplies = 1
 	ui.shop_view.sync()
 	host = ui
-	await _press("Open_claim")
-	host = ui.shop_view.workshop_page
+	await _press("PartsBox")
+	host = ui.shop_view.gear._guide
 	await _press("Pick_C07")
 	_text_check("Held_C03",first+"、"+second+"已穿")
 	_text_check("ClaimAdvice_R12","把猎手手套拖给"+first)
@@ -222,12 +227,16 @@ func _worn_pairs(ui, flow: RunFlowState, belt: int, shield: int, glove: int) -> 
 	_text_check("ClaimAdvice_R03","分别卸下两件")
 	await _press("Pick_C01")
 	_text_check("ClaimAdvice_R15","领后拖给"+first)
-	await _press("Tab_combine")
+	await _press("WorkshopBack")
+	_check(flow.workshop.supplies == 1 and bag.instances == before,"Closing the choice leaves the box intact")
+	host = ui
+	await _press("Open_combine")
+	host = ui.shop_view.workshop_page
 	await _press("Pick_R03")
 	_text_check("MaterialStatus","2 件已穿")
 	_text_check("Source0",first+"已穿")
 	_text_check("Source1",second+"已穿")
-	_text_check("RecipeAdvice","分别卸下")
+	_text_check("RecipeAdvice","分别拖回")
 	_check(host.confirm.disabled,"Two equipped belts cannot be spent")
 	await _capture("worn-diagonal")
 	await _press("Pick_R06")
@@ -278,9 +287,9 @@ func _check_view() -> void:
 		_check(flow.buy_character(i,flow.shop.revision,flow.run_id,&"A" if q.needs_route else &""),"Roster")
 	var first: int = flow.shop.owned.keys()[0]
 	ui.shop_view.sync()
-	await _press("Open_claim")
+	await _press("PartsBox")
 	var page: Control = ui.shop_view.workshop_page
-	host = page
+	host = ui.shop_view.gear._guide
 	await _press("Pick_C07")
 	await _capture("supply")
 	await _press("WorkshopConfirm")
@@ -291,9 +300,11 @@ func _check_view() -> void:
 	var belt := bag.acquire("C03")
 	var shield := bag.acquire("C14")
 	var spare := bag.acquire("C07")
-	await _press("Tab_combine")
+	host = ui
+	await _press("Open_combine")
+	host = page
 	var book = page.find_child("RecipeBook",true,false)
-	_check(book._cells.size() == 15 and book.find_child("RecipeMatrix",true,false).get_child_count()==36,"5 by 5 plus axes")
+	_check(book._cells.size() == 21 and book.find_child("RecipeMatrix",true,false).get_child_count()==49,"6 by 6 plus axes")
 	await _press("Pick_E05",MOUSE_BUTTON_RIGHT)
 	_check(book.pinned and book.chosen == "E05","Right-click pin")
 	await _capture("matrix")
@@ -301,16 +312,13 @@ func _check_view() -> void:
 	_check(book.pinned and book.chosen == "R12","Hold pin at %d (pinned=%s, selected=%s)" % [root.size.x,book.pinned,book.chosen])
 	_check(bag.instances.size() == 6,"Inspection never spends")
 	await _press("Col_C07",MOUSE_BUTTON_LEFT,true)
-	var guide := get_first_node_in_group("field_guides")
-	_check(guide.pinned and book.part.is_empty(),"Axis hold at %d (focus losses=%d, pinned=%s, part=%s)" % [root.size.x,focus_losses,guide.pinned,book.part])
-	_check("入场气势 +25" in guide.body.text and "可合成方向" in guide.body.text,"Material stats and recipes")
-	await _capture("axis-info")
-	guide.dismiss()
-	await _press("Col_C07")
+	_check(book.part=="C07" and book._cells.size()==6,"Axis hold shows all six glove recipes")
 	await _capture("filtered")
-	_check(book._cells.size() == 5,"Single ingredient")
 	await _press("AllRecipes")
-	for id: String in ["R07","R08","R13"]:
+	await _press("Col_C12",MOUSE_BUTTON_RIGHT)
+	_check(book.part=="C12" and book._cells.size()==6,"Right click shows all six boot recipes")
+	await _press("AllRecipes")
+	for id: String in ["B01","R08","R13"]:
 		await _press("Pick_" + id)
 		var effect := book.find_child("RecipeEffect",true,false) as Label
 		_check(effect.text == bag.catalog[id].description and effect.get_visible_line_count()>=effect.get_line_count(),"Complete effect " + id)
@@ -345,14 +353,15 @@ func _check_view() -> void:
 	_check(source != null,"Tray material")
 	if source != null:
 		await _press_node(source,MOUSE_BUTTON_LEFT,true)
-		_check(guide.pinned and ui.shop_view.gear.selected == -1,"Long press on tray only inspects")
+		host = ui.shop_view.gear._guide
+		_check(is_instance_valid(host) and ui.shop_view.gear.selected == -1,"Long press on tray only inspects")
 		_check(not source.get_meta("gear_held",false),"Release disarms the hold latch")
-		_check(not guide.card.get_global_rect().intersects(source.get_global_rect()),"Preview leaves source clickable")
-		_check(wearer+"已穿厚皮腰带" in guide.body.text and "拖给"+wearer in guide.body.text,"The held glove names the matching belt's owner")
-		_check(not guide.body.get_v_scroll_bar().visible,"Worn component guidance fits the card")
+		_check(host.find_child("RecipeBook",true,false).part=="C07","Held glove opens its filtered recipe book")
+		_text_check("Availability_R12","拖给"+wearer)
 		await _capture("tray-info")
+		await _press("WorkshopBack")
 		await _press_node(source,MOUSE_BUTTON_LEFT)
-		_check(not guide.pinned and ui.shop_view.gear.selected == spare,"The next click selects the same slot")
+		_check(ui.shop_view.gear.selected == spare,"The next click selects the same slot")
 		ui.shop_view.gear.cancel_selection()
 		await _press_node(source,MOUSE_BUTTON_RIGHT)
 		host = ui.shop_view.gear._guide
@@ -378,6 +387,28 @@ func _check_view() -> void:
 	ui.confirm_enter()
 	await _settle()
 	_check(flow.phase == &"preparing_battle","Preparation")
+	var editor = ui.battle_view.formation_ui
+	editor.open_editor()
+	await _settle()
+	host = ui.battle_view
+	await _press("PartsBox")
+	host = editor.gear._guide
+	_check(is_instance_valid(host) and flow.workshop.supplies==1,"Deferred box opens on the preparation bench")
+	var total := bag.instances.size()
+	await _press("Pick_C12",MOUSE_BUTTON_RIGHT)
+	var preview = host.find_child("RecipePopup",true,false)
+	_check(is_instance_valid(preview) and preview.find_child("RecipeBook",true,false).part=="C12","A reward icon previews boot recipes")
+	if is_instance_valid(preview):
+		_check(preview.find_child("WorkshopConfirm",true,false)==null,"A read-only recipe cannot spend ingredients")
+		preview.close()
+		await _settle()
+	_check(flow.workshop.supplies==1 and total==bag.instances.size(),"Inspection neither claims nor consumes")
+	await _press("Pick_C12")
+	await _press("WorkshopConfirm")
+	_check(flow.workshop.supplies==0 and bag.instances.size()==total+1,"Claim one boot from the bench")
+	_check(ui.battle_view._room_context.equipment_snapshot==bag.snapshot(),"Preparation received the equipment change")
+	editor.finish_editing()
+	await _settle()
 	var now := changes
 	host = Recipes.open(ui.battle_view,flow,spare,func(): changes += 1)
 	await _capture("popup")

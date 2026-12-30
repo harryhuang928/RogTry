@@ -90,6 +90,15 @@ func _hold_edge(button: Button, distance := 4.0) -> void:
 	await _motion(point-Vector2(1,0))
 	await create_timer(Recipes.HOLD_TIME + 0.08).timeout
 
+func _showing(id: String) -> bool:
+	if not is_instance_valid(_gear._guide): return false
+	var book = _gear._guide.find_child("RecipeBook",true,false)
+	return book != null and book.part == id
+
+func _close_book() -> void:
+	if is_instance_valid(_gear._guide): _gear._guide.close()
+	await _settle()
+
 func _check_equipment(ui) -> void:
 	_gear.cancel_selection()
 	_guide.dismiss()
@@ -99,8 +108,9 @@ func _check_equipment(ui) -> void:
 	_check(source != null and target != null,"Real inventory slots")
 	if not source or not target: return
 	await _hold_edge(source)
-	_expect(_guide.pinned and _guide.source == source,"tray_edge_hold")
+	_expect(_showing("C07"),"tray_edge_hold")
 	await _up()
+	await _close_book()
 	_expect(_gear.selected == -1 and _bag.instances==before,"edge_release_no_click")
 	_gear.cancel_selection()
 	_guide.dismiss()
@@ -111,20 +121,21 @@ func _check_equipment(ui) -> void:
 	root.push_input(esc,true)
 	await create_timer(Recipes.HOLD_TIME + 0.08).timeout
 	await _up()
-	_expect(not _guide.pinned and _gear.selected<0,"cancel_waiting_hold")
+	_expect(not is_instance_valid(_gear._guide) and _gear.selected<0,"cancel_waiting_hold")
 	_gear.cancel_selection()
 	_guide.dismiss()
 	var point := await _down(source)
 	await _motion(point+Vector2(3,-1))
 	await _motion(point+Vector2(-1,2))
 	await create_timer(Recipes.HOLD_TIME + 0.08).timeout
-	_expect(_guide.pinned and _guide.source==source,"centre_hold")
+	_expect(_showing("C07"),"centre_hold")
 	var end := target.get_global_rect().get_center()
 	await _motion(point+Vector2(20,0))
 	await _motion(end)
 	await _motion(end+Vector2.ONE)
 	_expect(not root.gui_is_dragging() and _gear._dragging<0,"hold_blocks_drag")
 	await _up()
+	await _close_book()
 	_expect(_bag.instances == before and _gear.selected<0,"hold_blocks_drop")
 	if _bag.instances != before:
 		_return_item(ui)
@@ -173,8 +184,9 @@ func _check_equipment(ui) -> void:
 	if _bag.at(_owner,0)==_glove:
 		var worn := _slot(_owner)
 		await _hold_edge(worn)
-		_expect(_guide.pinned and _guide.source==worn,"worn_edge_hold")
+		_expect(_showing("C07"),"worn_edge_hold")
 		await _up()
+		await _close_book()
 		_expect(_bag.at(_owner,0)==_glove and _gear.selected<0,"worn_no_activation")
 		await _down(worn)
 		var right := InputEventMouseButton.new()
@@ -210,9 +222,9 @@ func _check_book(ui) -> void:
 	await _up()
 	var header := book.find_child("Col_C07",true,false) as Button
 	await _hold_edge(header)
-	_expect(_guide.pinned and _guide.source==header,"header_edge_hold")
+	_expect(book.part=="C07" and book._cells.size()==6,"header_edge_hold")
 	await _up()
-	_expect(book.part.is_empty(),"header_no_filter")
+	_expect(book.part=="C07","header_stays_filtered")
 	_guide.dismiss()
 	page.close()
 	await _settle()
@@ -230,8 +242,9 @@ func _check_preparation(ui) -> void:
 	await _down(_slot(-1))
 	await _up()
 	await _hold_edge(partner)
-	_expect(_gear.selected<0 and not _gear._preview.visible and _guide.pinned,"inspect_without_fusion_preview")
+	_expect(_gear.selected<0 and not _gear._preview.visible and _showing("C03"),"inspect_without_fusion_preview")
 	await _up()
+	await _close_book()
 	_expect(_bag.instances==snapshot,"inspect_without_fusing")
 	_guide.dismiss()
 	if _bag.instances!=snapshot: return
@@ -254,14 +267,19 @@ func _check_preparation(ui) -> void:
 	if _bag.at(_owner,0)!=_glove: return
 	var worn := _slot(_owner)
 	await _hold_edge(worn)
-	_expect(_guide.pinned and _guide.source==worn,"field_edge_hold")
+	_expect(_showing("C07"),"field_edge_hold")
 	await _motion(start)
 	await _motion(start + Vector2.ONE)
 	_expect(not root.gui_is_dragging() and formation.dragging_character<0,"field_hold_blocks_parent_drag")
 	await _up()
+	await _close_book()
 	_expect(_bag.at(_owner,0)==_glove and battle.placements==layout,"field_hold_unchanged")
 	await _motion(worn.get_global_rect().get_center(),false)
 	_mouse(_from,true,MOUSE_BUTTON_RIGHT)
 	_mouse(_from,false,MOUSE_BUTTON_RIGHT)
 	await _settle()
-	_expect(_bag.instances[_glove].owner<0,"field_right_click_unequips")
+	_expect(_bag.instances[_glove].owner==_owner and _showing("C07"),"field_right_click_shows_recipe")
+	if _showing("C07"):
+		var remove := _gear._guide.find_child("RecipeUnequip",true,false) as Button
+		await _press_node(remove,MOUSE_BUTTON_LEFT)
+		_expect(_bag.instances[_glove].owner<0,"field_book_can_unequip")

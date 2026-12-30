@@ -32,6 +32,7 @@ var selected: Button
 var _popup := false
 var _uid := -1
 var _result := ""
+var _source_id := ""
 var _parts_preview: HBoxContainer
 var _mark_info: Label
 var _mark_hint: Label
@@ -46,9 +47,10 @@ func _ready() -> void:
 	add_child(body)
 	hide()
 
-func open(value: RunFlowState, action: String, source_uid := -1, compact := false) -> void:
+func open(value: RunFlowState, action: String, source_uid := -1, compact := false, source_id := "") -> void:
 	flow = value
 	_popup = compact
+	_source_id = source_id
 	_uid = source_uid
 	_strip_position = 0
 	body.custom_minimum_size.x = 925 if compact else clampf(get_viewport_rect().size.x-128,920,1260)
@@ -108,18 +110,22 @@ func _render() -> void:
 	pending = []
 	selected = null
 	var top := _row(body)
-	var title := _text(top,"装备合成" if _popup else "行军工坊",26,Paper.JADE)
-	title.custom_minimum_size = Vector2(194,45)
+	var title := _text(top,"散件装备箱" if mode == "claim" else "装备合成" if _popup else "行军工坊",26,Paper.JADE)
+	title.custom_minimum_size = Vector2(220,45)
 	Paper.Journal.title(title,24)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = SIZE_EXPAND_FILL
 	top.add_child(spacer)
 	if not _popup:
 		var rewards := flow.workshop
-		for pair in [["claim","散件自选  ·  %d" % rewards.supplies],["combine","合成图谱"],["forge","技能锻造  ·  %d" % rewards.stamps]]:
+		for pair in [["combine","合成图谱"],["forge","技能锻造  ·  %d" % rewards.stamps]]:
 			var b := _button(top,pair[1],_tab.bind(pair[0]),mode==pair[0])
 			b.name = "Tab_" + pair[0]
-	var back := _button(top,"收起图谱" if _popup else "返回商店",finished.emit)
+	elif mode == "claim":
+		_text(top,"余下 %d 箱" % flow.workshop.supplies,18,RUST)
+	elif _uid >= 0 and flow.shop.equipment.instances.get(_uid,{}).get("owner",-1) >= 0:
+		_button(top,"卸下装备",_unequip.bind(_uid,flow.run_id,flow.visit_id,flow.shop.equipment.revision)).name = "RecipeUnequip"
+	var back := _button(top,"暂不选择" if mode == "claim" else "收起图谱" if _popup else "返回商店",finished.emit)
 	back.name = "WorkshopBack"
 	# Bind the displayed quote. A delayed signal must not spend a later run's inventory.
 	var commit := _commit.bind(mode,flow.run_id,flow.visit_id,flow.shop.revision,flow.shop.equipment.revision)
@@ -128,7 +134,8 @@ func _render() -> void:
 		body.add_child(book)
 		book.requested.connect(commit)
 		book.team_flow = flow
-		book.setup(flow.shop.equipment,_uid,_popup,status,_result)
+		book.read_only = not _source_id.is_empty() or flow.workshop == null
+		book.setup(flow.shop.equipment,_uid,_popup,status,_result,_source_id)
 	elif mode == "claim":
 		_parts()
 		_footer(commit)
@@ -148,7 +155,7 @@ func _focus_back() -> void:
 func _footer(commit: Callable) -> void:
 	body.add_child(HSeparator.new())
 	var bottom := _row(body,20)
-	var prompt := "选择散件，查看可合成的五件装备。" if mode=="claim" else "点击锻印查看效果。每招一枚，同一锻印最多给两名队员，刻下后无法更换。"
+	var prompt := "选择散件，查看可合成的六件装备。" if mode=="claim" else "点击锻印查看效果。每招一枚，同一锻印最多给两名队员，刻下后无法更换。"
 	preview = _text(bottom,status if status else prompt,16,Paper.JADE)
 	preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	preview.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -173,6 +180,7 @@ func _tile(parent: Control, key: String, callback: Callable, height: float) -> B
 		b.add_theme_stylebox_override(state,style)
 	parent.add_child(b)
 	b.pressed.connect(func():
+		if b.get_meta("gear_held",false): return
 		if is_instance_valid(selected): selected.button_pressed = false
 		selected = b
 		selected.button_pressed = true
@@ -184,12 +192,11 @@ func _badge(parent: Control, def: EquipmentDefinition, pixels: int, inspect: boo
 	badge.tooltip_text = ""
 	parent.add_child(badge)
 	if inspect:
-		Guide.bind_to(badge,Recipes.equipment_data.bind(def,{},flow.shop.equipment))
-		Recipes.bind_hold(badge)
+		Recipes.bind_icon(badge,flow,String(def.id))
 	else: badge.mouse_filter = MOUSE_FILTER_IGNORE
 
 func _parts() -> void:
-	_text(body,"开局与首幕第 2 站各可自选一次，悬赏和部分事件也会补给。余量跨幕保留。",16,Paper.MUTED)
+	_text(body,"从下方六件散件中挑一件。关闭后箱子仍在备战席，可带到下一幕。右键或长按图标可查看配方。",16,Paper.MUTED)
 	var row := _row(body)
 	var bag := flow.shop.equipment
 	var items := Recipes.stock(bag)
@@ -197,6 +204,7 @@ func _parts() -> void:
 		var def: EquipmentDefinition = bag.catalog[id]
 		var stock := Recipes.stock_text(items[id])
 		var b := _tile(row,id,_pick_part.bind(id),198)
+		Recipes.bind_icon(b,flow,id)
 		b.accessibility_name = def.display_name + "  " + stock + "  " + def.describe()
 		var stack := VBoxContainer.new()
 		Paper.full(stack,b)
@@ -254,10 +262,10 @@ func _pick_part(id: String) -> void:
 	_preview_parts(id)
 	confirm.disabled = flow.workshop.supplies < 1
 	var def: EquipmentDefinition = flow.shop.equipment.catalog[id]
-	preview.text = "已选%s  ·  消耗 1 次自选%s" % [def.display_name,"，装备入场气势合计上限 +50" if Recipes.morale(def) else ""]
+	preview.text = "已选%s  ·  消耗 1 个散件装备箱%s" % [def.display_name,"，装备入场气势合计上限 +50" if Recipes.morale(def) else ""]
 	if confirm.disabled: preview.text = "暂无自选次数。仍可在合成图谱查看全部搭配。"
 	var names := Recipes.holders(Recipes.stock(flow.shop.equipment)[id],ROSTER.characters.size())
-	if names: preview.text += "  %s已穿%s，可先右键卸下。" % [names,def.display_name]
+	if names: preview.text += "  %s已穿%s，可先拖回装备栏。" % [names,def.display_name]
 
 func _unit(index: int) -> RunUnit:
 	var unit := RecruitmentShop.make_recruit(ROSTER.characters[index],flow.shop.owned[index],&"forge")
@@ -432,13 +440,13 @@ func _rear_hint(mark: String) -> String:
 	return "%s  ·  按当前站位估算 %d → %d / %d，%s  ·  含遗物" % [who,start,start + gain,cap,state]
 
 func _scope_hint(unit: RunUnit, setup: String, start: int, cap: int) -> String:
-	# Only R07 couples directly to a granted action. R08/R13 need separate battle events.
+	# Only B01 couples directly to a granted action. R08/R13 need separate battle events.
 	if not unit.item_bindings.any(func(binding: SkillBinding):
-		return binding.effect.parameters.get("morale_gear","") == "R07"): return ""
+		return binding.effect.parameters.get("morale_gear","") == "B01"): return ""
 	var sent := mini(50,cap - start)
 	var gain := mini(25,cap - start - sent)
 	if gain <= 0: return ""
-	return "%s  ·  入场 %d，差 %d 气  ·  传令 +%d，若首次执行队友授予的再动，判定大招前猎王瞄镜 +%d → %d / %d（含遗物，未计其他战中效果）" % [
+	return "%s  ·  入场 %d，差 %d 气  ·  传令 +%d，若首次执行队友授予的再动，判定大招前掠影战靴 +%d → %d / %d（含遗物，未计其他战中效果）" % [
 		setup,start,cap-start,sent,gain,start+sent+gain,cap]
 
 func _charge_hint() -> String:
@@ -500,6 +508,12 @@ func _pick_mark(mark: String) -> void:
 	confirm.disabled = not problem.is_empty()
 	preview.text = problem if problem else "%s  ·  %s刻下【%s】，消耗 1 枚锻印。刻下后无法更换。" % [unit.display_name,"普攻" if skill=="basic" else "大招",mark]
 
+func _unequip(uid: int, run: String, visit: int, revision: int) -> void:
+	if not is_visible_in_tree() or flow.visit_id != visit or flow.phase not in [&"shopping",&"preparing_battle"]: return
+	if flow.move_equipment(uid,-1,-1,revision,run):
+		updated.emit()
+		finished.emit()
+
 func _commit(params: Array, action: String, run: String, visit: int, rev: int, bag_rev: int) -> void:
 	if not is_visible_in_tree() or params.is_empty() or action != mode: return
 	if flow.workshop_action(action,params,run,visit,rev,bag_rev):
@@ -513,6 +527,9 @@ func _commit(params: Array, action: String, run: String, visit: int, rev: int, b
 			_uid = -1
 			status = "%s 已放入备战栏。" % bag.catalog[item.definition].display_name
 		updated.emit()
+		if action == "claim" and _popup:
+			finished.emit()
+			return
 	else:
 		status = "物品或队伍已经变化，请重新选择。"
 		_uid = -1

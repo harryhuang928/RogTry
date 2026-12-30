@@ -22,7 +22,7 @@ func run() -> void:
 
 func report_coverage() -> bool:
 	report = REPORT.generate()
-	check(report.variants.size() == ROSTER.characters.size() * 5, "17 unique bases plus 68 promoted stages")
+	check(report.variants.size() == ROSTER.characters.size() * 7, "17 unique bases plus 102 promoted variants")
 	var forms := 0
 	var routes := {}
 	var healing_blocks: Array = []
@@ -36,11 +36,11 @@ func report_coverage() -> bool:
 		for binding: Dictionary in row.bindings:
 			check(binding.validation_errors.is_empty(), "Valid effective binding")
 			if binding.effect.kind == "healing_block": healing_blocks.append(row)
-	check(forms == 105 and routes.size() == 34, "105 form panels and 34 distinct routes")
+	check(forms == 147 and routes.size() == 34, "147 form panels and 34 distinct routes")
 	var control_blocks := healing_blocks.filter(func(row): return row.id == &"zhuli")
 	var erosion_blocks := healing_blocks.filter(func(row): return row.id == &"warlock")
-	check(control_blocks.size()==1 and control_blocks[0].route==&"B" and control_blocks[0].tier==2, "Zhuli B2 supplies control-triggered healing block")
-	check(erosion_blocks.size()==5 and healing_blocks.size()==6, "Warlock retains conditional healing block from base through both promotions")
+	check(control_blocks.size() == 2 and control_blocks.all(func(row): return row.route == &"B" and row.tier == 2), "Zhuli B2 supplies control-triggered healing block at A and S")
+	check(erosion_blocks.size() == 7 and healing_blocks.size() == 9, "Warlock retains conditional healing block across all grades")
 	check(REPORT.generate() == report, "Resource report repeats identically without mutation")
 	return true
 
@@ -50,7 +50,13 @@ func grade_boundaries() -> bool:
 			var a := SHOP.make_recruit(ROSTER.characters[index], {"grade":2,"tier":2,"route":route}, &"a")
 			var s := SHOP.make_recruit(ROSTER.characters[index], {"grade":3,"tier":2,"route":route}, &"s")
 			check(a != null and s != null, "Both A/S records accepted")
-			check(REPORT.stats_of(a.get_stats()) == REPORT.stats_of(s.get_stats()) and a.describe_build() == s.describe_build(), "S retains A stats and complete skill description")
+			check(s.is_s_grade and not a.is_s_grade and a.promotion_route == s.promotion_route and s.promotion_tier == 2, "S keeps the chosen two-step build")
+			var base := a.get_stats()
+			var upgraded := s.get_stats()
+			check(upgraded.max_hp == roundi(base.max_hp * 1.15) and upgraded.physical_attack == roundi(base.physical_attack * 1.12)
+				and upgraded.magic_attack == roundi(base.magic_attack * 1.12), "S improves health and both attacks")
+			var snapshot := REPORT.snapshot(index, StringName(route), 3)
+			check(snapshot.grade == "S" and snapshot.stats == REPORT.stats_of(upgraded), "S audit follows the live recruit path")
 	return true
 
 func control_and_healing_boundary() -> bool:
@@ -108,7 +114,7 @@ func morale_startup() -> bool:
 
 func deterministic_startup_probes() -> bool:
 	var probes := REPORT.startup_probes()
-	check(probes.size() == 36, "Four archetypes, three stages, three existing lab I threats")
+	check(probes.size() == 48, "Four archetypes, four grades, three existing lab I threats")
 	for probe: Dictionary in probes:
 		check(not probe.has("error") and probe.phase == &"finished", "Probe ends under bounded progression")
 		var recorded_actions := 0

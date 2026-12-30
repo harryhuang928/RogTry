@@ -37,7 +37,9 @@ func run() -> void:
 	quit(1 if failures > 0 else 0)
 
 func coverage() -> bool:
-	check(report.panel.size() == 486,"All 48 items, three roles and grades, six initial/mature pairs")
+	check(report.panel.size() == 720,"All 54 items, three roles, four grades and six initial/mature pairs")
+	var boots: Array = report.panel.filter(func(row): return row.item.begins_with("B") and row.grade == 3)
+	check(boots.size() == 18 and boots.all(func(row): return not row.shop_allowed), "All six crafted boots measured at S for all three roles, never sold directly")
 	check(report.budgets.size() == 120,"Three roles/grades, both routes, empty/full, budget alternatives")
 	check(report.growth.size() == 90,"Six special items x three acquisition times x five seeds")
 	for row: Dictionary in report.panel:
@@ -63,6 +65,7 @@ func resolver_anchor() -> bool:
 func budget_and_transfer() -> bool:
 	for row: Dictionary in report.budgets:
 		check(row.spent+row.remaining == row.budget and row.remaining >= 0,"Equal budget cap; leftover not hidden")
+		check(row.budget == [15,35,70][row.grade_before], "Promotion competes with the current matching ticket price")
 		check(row.gear_after.size() <= 3,"Three-slot constraint")
 		check(row.battles.size() == 3,"Three deterministic combat replays per option")
 	var inv := Inventory.new()
@@ -95,11 +98,19 @@ func growth_evidence() -> bool:
 	return true
 
 func supply_and_exceptions() -> bool:
-	check(report.supply.quality_counts == {"普通":17,"稀有":16,"史诗":11},"Only 44 unrestricted items in analytical supply")
+	check(report.supply.quality_counts == {"普通":18,"稀有":16,"史诗":11},"Only 45 unrestricted items in analytical supply")
 	check(report.supply.searches.size() == 400,"Four searches x 100 fixed seeds")
 	for row: Dictionary in report.supply.searches:
 		check(row.refresh_spent == row.refreshes*(row.refreshes+1)/2,"Escalating refresh actually paid")
 		check(row.refresh_spent+row.purchase_spent+row.remaining == row.budget,"No extra search budget")
+	check(report.exceptions.size() == 6, "Three reference roles on both routes compared at A and S")
 	for row: Dictionary in report.exceptions:
-		check(row.before == row.after,"S promotion currently give no new measured/build value")
+		var previous: Dictionary = row.before.stats
+		var promoted: Dictionary = row.after.stats
+		check(row.price == 70 and row.direct_purchase_price == 140, "An A ticket and a direct S ticket have distinct prices")
+		check(promoted.max_hp == roundi(previous.max_hp * 1.15)
+			and promoted.physical_attack == roundi(previous.physical_attack * 1.12)
+			and promoted.magic_attack == roundi(previous.magic_attack * 1.12), "S upgrades base HP and both attacks")
+		check(promoted.speed == previous.speed and row.after.actual_basic_payload.normal > row.before.actual_basic_payload.normal,
+			"Real S basic damage improves against the same A target without a speed bonus")
 	return true

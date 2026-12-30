@@ -30,11 +30,10 @@ func run() -> void:
 	check(flow.shop.gold == 60 and flow.workshop.supplies == 2 and flow.workshop.stamps == 1,"Retain earned supplies")
 	check(items.map(func(uid): return bag.instances[uid].definition) == ["C03","C14"],"Natural belt and shield")
 	await shot("guard-02-supplies")
-	await press("Open_claim")
 	for i in 2:
+		store.gear.open_box()
 		await press("Pick_C14")
 		await press("WorkshopConfirm")
-	await press("WorkshopBack")
 	items = bag.loose_parts()
 	check(items.map(func(uid): return bag.instances[uid].definition) == ["C03","C14","C14","C14"],"Two more shields from choices")
 	if items.size() != 4:
@@ -61,21 +60,19 @@ func run() -> void:
 	check(flow.phase == &"preparing_battle" and flow.current_encounter().id == &"weak_line","Enter front patrol")
 	var field = game.battle_view
 	var panel = field.formation_ui
-	if not panel.showing_forecast: await click(panel.forecast_button)
 	var initial := bag.snapshot()
-	var preview: Dictionary = field.first_round().duplicate(true)
-	check(panel.effects.is_visible_in_tree() and panel.effects.text == preview.text,"Visible first-round forecast")
-	for note in ["守望","守护者徽章","破甲 20%","不落壁垒","穿透","战旗手"]:
-		check(note in panel.effects.text,"Guard forecast includes " + note)
-	check("守护者徽章 · 我2 艾米 回气 20" in panel.effects.get_parsed_text(),"The extra 20 morale is credited to the badge")
+	var preview: Dictionary = preload("res://scripts/ui/opening_forecast.gd").build(field._new_simulation())
+	var facts: String = panel.effects.text
+	check(panel.effects.is_visible_in_tree() and not field.has_method("first_round"),"No forecast control")
+	check("守护者徽章" not in facts and "不落壁垒" not in facts and "回气 20" not in facts,"Prepare shows no predicted sequence or results")
 	await _place_banner(5,6)
-	check("守护者徽章" in panel.effects.text and "不落壁垒" not in panel.effects.text,"Badge survives, off-axis ally loses pierce")
-	var alternate: Array = field.first_round().actions
+	check(panel.effects.text == facts,"Repositioning does not disclose a change of target or damage")
+	var alternate: Array = preload("res://scripts/ui/opening_forecast.gd").build(field._new_simulation()).actions
 	check(alternate.any(func(e): return e.actor == &"enemy:6" and e.target == &"ally:6" and e.hp_lost > 0),"The hero hits the displaced standard bearer")
 	check(alternate.any(func(e): return e.actor == &"enemy:8" and e.target == &"ally:2" and e.resolution.outcome == &"IMMUNE"),"Instead, Amy now blocks the enemy mage")
 	await _show_links("guard-05-off-axis")
 	await _place_banner(6,5)
-	check(panel.effects.text == preview.text and field.simulation.action_number == 0,"Move back to restore the handoff without starting combat")
+	check(panel.effects.text == facts and field.simulation.action_number == 0,"Move back to restore the handoff without starting combat")
 	check(bag.snapshot() == initial,"Repositioning keeps gear")
 	await _show_links("guard-06-plan")
 	await _watch_guard(field,preview.actions)
@@ -93,17 +90,10 @@ func _place_banner(from: int, to: int) -> void:
 	await gesture(center(cells[from]),center(cells[to]))
 	check(field.placements.get(to,-1) == BANNER and not field.placements.has(from),"Move the rear attacker to " + str(to))
 	await click(panel.done_button)
-	if not panel.showing_forecast: await click(panel.forecast_button)
 	await settle()
 
 func _show_links(label: String) -> void:
-	var text: RichTextLabel = game.battle_view.formation_ui.effects
 	await pointer(Vector2(630,620),false,false)
-	var lines := text.get_parsed_text().split("\n")
-	for i in lines.size():
-		if "守护者徽章" in lines[i]:
-			text.scroll_to_paragraph(maxi(i-4,0))
-			break
 	await settle()
 	await shot(label)
 

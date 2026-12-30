@@ -12,6 +12,12 @@ var _source_run := ""
 var _source_visit := -1
 var _relics := preload("res://scripts/ui/relic_strip.gd").new()
 var _hearts := preload("res://scripts/ui/run_hearts.gd").new()
+const CASH := preload("res://scripts/ui/currency.gd")
+var _gear_tab := false
+var _cache_tabs := HBoxContainer.new()
+var _relic_tab := Button.new()
+var _item_tab := Button.new()
+var _chest_gold := Label.new()
 const ILLUSTRATIONS := {
 	&"merchant_cache": 0, &"breach_supply": 0,
 	&"stranded_recruit": 1,
@@ -62,7 +68,10 @@ func _ready() -> void:
 	header.add_child(_title)
 	body.add_child(_relics)
 	_gold = Label.new()
-	_gold.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var wallet_gap := Control.new()
+	wallet_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(wallet_gap)
+	CASH.coin(header)
 	_gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_gold.add_theme_color_override("font_color", PAPER.JADE)
 	header.add_child(_gold)
@@ -83,6 +92,24 @@ func _ready() -> void:
 	_story.add_theme_constant_override("line_spacing",5)
 	_story.add_theme_font_size_override("font_size",19)
 	page.add_child(_story)
+	_cache_tabs.name = "RewardGroups"
+	_cache_tabs.add_theme_constant_override("separation", 8)
+	page.add_child(_cache_tabs)
+	for tab in [_relic_tab, _item_tab]:
+		var items: bool = tab == _item_tab
+		tab.name = "TreasureGear" if items else "TreasureRelics"
+		tab.text = "成装" if items else "遗物"
+		tab.custom_minimum_size = Vector2(140, 46)
+		tab.size_flags_horizontal = SIZE_EXPAND_FILL
+		_cache_tabs.add_child(tab)
+		tab.pressed.connect(_switch_reward.bind(items))
+		PAPER.Motion.button(tab)
+	var payout := HBoxContainer.new()
+	payout.name = "Payout"
+	page.add_child(payout)
+	CASH.coin(payout, 24)
+	payout.add_child(_chest_gold)
+	PAPER.Journal.heading(_chest_gold, 19, PAPER.Journal.RUST)
 	var choices := VBoxContainer.new()
 	choices.size_flags_horizontal = SIZE_EXPAND_FILL
 	choices.add_theme_constant_override("separation",14)
@@ -120,8 +147,17 @@ func _ready() -> void:
 	hide()
 
 
+func _switch_reward(items: bool) -> void:
+	if not _matches_visit() or not _flow.event_result_text.is_empty() or items == _gear_tab: return
+	_gear_tab = items
+	refresh(true)
+	_scroll.scroll_vertical = 0
+	PAPER.Motion.cascade(_items)
+
+
 func present(flow: RunFlowState) -> void:
 	var fresh := _source_run != flow.run_id or _source_visit != flow.visit_id
+	if fresh: _gear_tab = false
 	_flow = flow
 	_source_run = flow.run_id
 	_source_visit = flow.visit_id
@@ -142,8 +178,9 @@ func refresh(focus_choice: bool = false) -> void:
 	var tile: int = ILLUSTRATIONS.get(event.choice_kind, -1)
 	_illustration.texture = PAPER.Journal.scene(tile, "encounters") if tile >= 0 else PAPER.Journal.scene(3)
 	_relics.sync(_flow.relic_ids,true,_flow)
-	_gold.text = "%d 金币" % _flow.shop.gold
-	_hearts.sync(_flow.hearts)
+	_gold.text = str(_flow.shop.gold)
+	_gold.accessibility_name = "余额 %d 金币" % _flow.shop.gold
+	_hearts.sync(_flow.hearts,_flow.difficulty)
 	_story.text = event.description
 	for child in _items.get_children():
 		_items.remove_child(child)
@@ -153,20 +190,34 @@ func refresh(focus_choice: bool = false) -> void:
 		_leave.queue_free()
 		_leave = null
 	var selected := not _flow.event_result_text.is_empty()
+	var cache := event.choice_kind == &"expedition_cache"
+	_items.add_theme_constant_override("separation", 8 if cache else 12)
+	_cache_tabs.visible = cache and not selected
+	_chest_gold.get_parent().visible = cache and not selected
+	if cache:
+		_story.text = "宝物已收下。" if selected else "任选一组，取走其中一件。\n可来回查看，选定即结算。"
+		_chest_gold.text = "+%d  ·  随宝物一起领取" % _flow.treasure_gold()
+		if not selected and not _flow.event_choices().any(func(v): return v.has("relic_id")):
+			_gear_tab = true
+			_relic_tab.disabled = true
+			_relic_tab.tooltip_text = "本局已收齐所有可获得的遗物"
+		else:
+			_relic_tab.disabled = false
+			_relic_tab.tooltip_text = "查看三件遗物"
+		PAPER.Journal.action(_relic_tab, "jade" if _gear_tab else "ember", 19)
+		PAPER.Journal.action(_item_tab, "ember" if _gear_tab else "jade", 19)
 	_continue_button.visible = selected
 	_status.text = "选择已生效，继续旅程。" if selected else "选择一项，悬停图标查看详情。"
 	_status.add_theme_color_override("font_color", PAPER.MUTED)
 	if selected:
-		var result := _label(_flow.event_result_text.replace("背包","备战栏"))
+		var result := _receipt(_flow.event_result_text.replace("背包","备战栏"), 21, PAPER.IVORY)
 		result.name = "EventResult"
-		result.add_theme_font_size_override("font_size", 20)
 		var receipt := PanelContainer.new()
 		receipt.add_theme_stylebox_override("panel", PAPER.extra_style("offer_jade", 30))
 		_items.add_child(receipt)
 		receipt.add_child(result)
 		receipt.custom_minimum_size.y = 150
-		result.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		PAPER.Journal.heading(result,21,PAPER.IVORY)
+		result.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		result.add_theme_constant_override("line_spacing",6)
 		if focus_choice:
 			PAPER.Motion.enter(receipt)
@@ -175,6 +226,7 @@ func refresh(focus_choice: bool = false) -> void:
 		return
 	var offers := _flow.event_choices()
 	for offer: Dictionary in offers:
+		if cache and _gear_tab != offer.has("equipment_ids"): continue
 		if offer.id == &"leave":
 			_leave = Button.new()
 			_leave.name = "ChooseEvent_leave"
@@ -188,10 +240,10 @@ func refresh(focus_choice: bool = false) -> void:
 			_footer.add_child(_leave)
 			continue
 		var panel := PanelContainer.new()
-		panel.add_theme_stylebox_override("panel", PAPER.Journal.skin("leaf", 16))
+		panel.add_theme_stylebox_override("panel", PAPER.Journal.skin("leaf", 12 if cache else 16))
 		_items.add_child(panel)
 		var heading := HBoxContainer.new()
-		panel.custom_minimum_size.y = 148 if offers.size() < 3 else 132
+		panel.custom_minimum_size.y = 118 if cache else 148 if offers.size() < 3 else 132
 		heading.add_theme_constant_override("separation", 12)
 		panel.add_child(heading)
 		PAPER.label(heading, "%02d" % _items.get_child_count(), 26, PAPER.JADE).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -242,6 +294,12 @@ func refresh(focus_choice: bool = false) -> void:
 		var button := Button.new()
 		button.name = "ChooseEvent_" + String(offer.id)
 		button.text = "选择" if bool(offer.enabled) else "条件不足"
+		if not cache and offer.cost > 0:
+			CASH.price(button, offer.cost, "支付", 19)
+			summary = summary.trim_prefix("支付 %d 金币，" % offer.cost).trim_prefix("支付%d金币，" % offer.cost).trim_prefix("支付%d金币。\n" % offer.cost)
+		elif not cache and offer.gain > 0:
+			CASH.price(button, offer.gain, "+", 19)
+			summary = summary.replace("，获得%d金币。" % offer.gain, "。").replace("获得%d金币。" % offer.gain, "").replace("，换取%d 金币。" % offer.gain, "。")
 		button.tooltip_text = String(offer.title) if bool(offer.enabled) else String(offer.reason)
 		button.disabled = not bool(offer.enabled)
 		button.custom_minimum_size = Vector2(130, 46)
@@ -250,13 +308,10 @@ func refresh(focus_choice: bool = false) -> void:
 		button.size_flags_horizontal = Control.SIZE_SHRINK_END
 		button.pressed.connect(_choose.bind(StringName(offer.id), _source_run, _source_visit))
 		heading.add_child(button)
-		var description := _label(summary)
-		description.add_theme_color_override("font_color", PAPER.INK)
-		content.add_child(description)
+		if not summary.is_empty():
+			content.add_child(_receipt(summary, 17, PAPER.INK))
 		if not bool(offer.enabled):
-			var reason := _label(String(offer.reason))
-			reason.add_theme_color_override("font_color", Color("875326"))
-			content.add_child(reason)
+			content.add_child(_receipt(String(offer.reason), 16, Color("875326")))
 	if focus_choice: _focus_first.call_deferred()
 
 
@@ -268,9 +323,10 @@ func _add_gear(row: HBoxContainer, definition: EquipmentDefinition) -> void:
 	var badge := PAPER.equipment_badge(definition, 52)
 	row.add_child(badge)
 	if _flow.workshop != null:
+		preload("res://scripts/ui/recipe_guide.gd").bind_icon(badge, _flow, String(definition.id))
 		GUIDE.bind_to(badge,func():
 			var data := GUIDE.equipment_data(definition)
-			data.caption = "散件  ·  可在工坊合成"
+			data.caption = "散件  ·  可在工坊合成" if String(definition.id) in preload("res://scripts/skills/workshop_patterns.gd").PARTS else "成装  ·  可直接穿戴"
 			return data)
 	else:
 		GUIDE.bind_to(badge, GUIDE.equipment_data.bind(definition))
@@ -295,6 +351,20 @@ func _relic_details(id: StringName, action: String) -> Dictionary:
 	return {"title": RELICS.name_of(id), "caption": action + "   ·   " + RELICS.quality_name(id),
 		"body": preload("res://scripts/ui/team_link_advice.gd").relic(_flow,id,RELICS.description_of(id)), "relic": id, "compact": true}
 
+
+func _receipt(value: String, pixels: int, color: Color) -> RichTextLabel:
+	var result := RichTextLabel.new()
+	result.bbcode_enabled = true
+	result.fit_content = true
+	result.scroll_active = false
+	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	result.custom_minimum_size.x = 300
+	result.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	result.add_theme_font_size_override("normal_font_size", pixels)
+	result.add_theme_color_override("default_color", color)
+	result.text = CASH.rich(value.replace("[", "[lb]"))
+	result.accessibility_name = value
+	return result
 
 func _label(value: String) -> Label:
 	var label := Label.new()

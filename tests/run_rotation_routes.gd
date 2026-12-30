@@ -1,6 +1,6 @@
 extends SceneTree
-## Paired, single-attempt campaigns. Never use a combat roll to pick an action.
-## --seeds=16 --start=0 --tag=batch [--policy=stable]
+## Paired campaigns including real retries. Never use a combat roll to pick an action.
+## --seeds=16 --start=0 --tag=batch [--policy=stable] [--difficulty=0]
 ## fixed   original buyer and cross with front guard
 ## blind   random affordable recruits and legal slots, same crafting plan
 ## adaptive   buy reserves, select team and align with visible enemy skills
@@ -23,9 +23,10 @@ var rng := RandomNumberGenerator.new()
 var route: Array[Dictionary]
 var flow: RunFlowState
 var chapters: Array[Dictionary]
+var route_difficulty := 0
 # --command-kit reserves two adjacent slots and spends player resources for
 # an early ultimate. --paired additionally replays with the stamp disabled.
-# --flex-kit pairs a spare C01 with C07 and lets a support cast from behind
+# --flex-kit pairs C01 with C12 for B01 and lets a support cast from behind
 # the lead counter when the current order would punish forcing the combo.
 var flex_kit := "--flex-kit" in OS.get_cmdline_user_args()
 var respect_order := "--respect-order" in OS.get_cmdline_user_args() or flex_kit
@@ -67,13 +68,14 @@ func _initialize() -> void:
 		if arg.begins_with("--start="): start = int(arg.get_slice("=",1))
 		if arg.begins_with("--tag="): tag = arg.get_slice("=",1).validate_filename()
 		if arg.begins_with("--policy="): policies = [arg.get_slice("=",1)]
+		if arg.begins_with("--difficulty="): route_difficulty = int(arg.get_slice("=",1))
 		if arg == "--control-kit": control_kit = true
 		if arg.begins_with("--link-kit="): link_kit = arg.get_slice("=",1)
 	if link_kit and (link_kit not in KITS.RELICS or command_kit or control_kit):
 		push_error("Expected one --link-kit=guard|care|pursuit|bind|escort|mixed")
 		quit(1)
 		return
-	if count <= 0 or start < 0 or policies[0] not in ["fixed","blind","adaptive","stable","flex","anchor","selective","five"] or (control_kit and policies[0] not in ["selective","anchor","flex"]):
+	if route_difficulty < 0 or route_difficulty > 100 or count <= 0 or start < 0 or policies[0] not in ["fixed","blind","adaptive","stable","flex","anchor","selective","five"] or (control_kit and policies[0] not in ["selective","anchor","flex"]):
 		push_error("Expected --seeds=N and optional --policy=fixed|blind|adaptive|stable|flex|anchor|selective|five [--control-kit for flex, anchor or selective]")
 		quit(1)
 		return
@@ -115,10 +117,10 @@ func _initialize() -> void:
 				total.runs += 1
 				for key in chapters[act]: total[key] = int(total.get(key,0)) + chapters[act][key]
 			runs.append({"seed":label,"cleared":flow.cleared_act_ids.size(),"roster":flow.shop.owned.keys(),
-				"shops":chapters,"battles":route})
-		report[name] = {"cleared":cleared,"battles":battles,"runs":runs,"swaps":swaps,
+				"shops":chapters,"battles":route,"hearts":flow.hearts,"gold":flow.shop.gold,"relics":flow.relic_ids.duplicate()})
+		report[name] = {"difficulty":route_difficulty,"cleared":cleared,"battles":battles,"runs":runs,"swaps":swaps,
 			"bare_swaps":bare_swaps,"reposition":reposition,"shop_totals":shop_totals}
-		print("ROUTE ",name," n=",count," cleared=",cleared," battles=",battles,
+		print("ROUTE ",name," difficulty=",route_difficulty," n=",count," cleared=",cleared," battles=",battles,
 			" swaps=",swaps," bare=",bare_swaps," reposition=",reposition)
 	var file := FileAccess.open(OUT + tag + ".json",FileAccess.WRITE)
 	if file == null:
@@ -141,7 +143,7 @@ func _campaign(label: String) -> bool:
 	build.command_kit = command_kit
 	build.flex_kit = flex_kit
 	rng.seed = ("policy:" + label).hash()
-	if not flow.start_campaign(acts,label): return false
+	if not flow.start_campaign(acts,label,route_difficulty): return false
 	for visit in 250:
 		match flow.phase:
 			&"won", &"lost":
@@ -149,6 +151,8 @@ func _campaign(label: String) -> bool:
 				return true
 			&"choosing_relic":
 				var relic := &"war_banner" if flow.act_index == 0 else &"counter_bastion"
+				if flow.opening_relic_choices.is_empty(): return false
+				if relic not in flow.opening_relic_choices: relic = flow.opening_relic_choices[0]
 				if not flow.choose_opening_relic(relic,flow.run_id,flow.visit_id): return false
 			&"between_acts":
 				_record_shop(cursor,grades)
@@ -173,13 +177,7 @@ func _campaign(label: String) -> bool:
 			&"in_room":
 				var event := flow.current_event()
 				if event and event.choice_kind != &"" and flow.event_result_text.is_empty():
-					var choice := &""
-					for opt in flow.event_choices():
-						if link_kit and opt.enabled and opt.get("relic_id",&"") in KITS.RELICS[link_kit]:
-							choice = opt.id
-							break
-						if opt.enabled and (choice == &"" or opt.id == &"equipment"): choice = opt.id
-					if not flow.choose_event(choice,flow.run_id,flow.visit_id): return false
+					if not _take_event(false): return false
 				if not flow.complete_room(flow.make_result(&"completed")): return false
 			&"preparing_battle":
 				if not _battle(): return false
@@ -187,8 +185,50 @@ func _campaign(label: String) -> bool:
 	return false
 
 
+# Both replays consume a single enabled option from the displayed trays.
+# Keep a build's matching relic when available. Otherwise consider an
+# immediate opening/extra-action item, with no information from future rooms.
+func _take_event(random_choice: bool) -> bool:
+	var options := flow.event_choices().filter(func(option): return option.enabled)
+	if options.is_empty(): return false
+	var selected: Dictionary = options[0]
+	var cache := flow.current_event().choice_kind == &"expedition_cache"
+	if random_choice:
+		selected = options[rng.randi_range(0, options.size() - 1)]
+	else:
+		for option: Dictionary in options:
+			if link_kit and option.get("relic_id", &"") in KITS.RELICS[link_kit]:
+				selected = option
+				break
+			if option.id == &"equipment": selected = option
+			if not cache or not option.has("equipment_ids"): continue
+			var item: String = option.equipment_ids[0]
+			if item not in ["R12", "E05", "B02", "B01", "B05"]: continue
+			var bag := flow.shop.equipment
+			var carry := build.carry
+			if carry not in flow.player_layout.values(): continue
+			var has_space := false
+			var already_worn := false
+			for slot in EquipmentInventory.SLOT_COUNT:
+				var worn := bag.at(carry, slot)
+				if worn < 0: has_space = true
+				elif bag.instances[worn].definition == item: already_worn = true
+			if has_space and not already_worn:
+				selected = option
+				break
+	if not flow.choose_event(selected.id, flow.run_id, flow.visit_id): return false
+	if not cache or not selected.has("equipment_ids"): return true
+	var reward: Dictionary = flow.visit_history[-1].get(&"finished_reward", {})
+	if reward.get("definition", "") != selected.equipment_ids[0]: return false
+	var inventory := flow.shop.equipment
+	var uid := int(reward.instance)
+	var member := FIXED.recipient(inventory, uid, flow.player_layout.values(), -1 if random_choice else build.carry)
+	if member < 0: return true
+	return flow.move_equipment(uid, member, inventory.quick_slot(uid, member, false), inventory.revision, flow.run_id)
+
+
 # Count actual transactions since entering this chapter. Grades are cumulative
-# at chapter end (or defeat). A and S share the same strength ceiling.
+# at chapter end (or defeat).
 func _record_shop(cursor: int, grades: Dictionary) -> void:
 	var row := {"hires":0,"events":0,"promotions":0,"replacements":0,"owned":flow.shop.owned.size(),
 		"C":0,"B":0,"A":0,"S":0,"A_or_higher":0}
@@ -244,7 +284,7 @@ func _buy_blind() -> bool:
 				if q.index in [7,8,9,10] and build.carry >= 0: continue
 			positions.append(pos)
 		if positions.is_empty():
-			if shop.refresh_cost() <= 4 and shop.gold >= 15+shop.refresh_cost() and flow.refresh_shop(shop.revision,flow.run_id): continue
+			if shop.refresh_cost() <= 4 and shop.gold >= int(shop.rules.prices.C)+shop.refresh_cost() and flow.refresh_shop(shop.revision,flow.run_id): continue
 			return true
 		var pos: int = positions[rng.randi_range(0,positions.size()-1)]
 		var q := shop.quote(pos)
@@ -263,7 +303,7 @@ func _buy_reserves() -> bool:
 		if shop.owned.has(member) or shop.owned.size() >= 9: continue
 		for pos in shop.offers.size():
 			var q := shop.quote(pos)
-			if q.is_empty() or q.index != member or q.price > shop.gold or q.price > 30: continue
+			if q.is_empty() or q.index != member or q.price > shop.gold or q.price > int(shop.rules.prices.B): continue
 			if not flow.buy_character(pos,shop.revision,flow.run_id): return false
 			if member in [7,8,9,10]: build.carry = member
 			break
@@ -286,23 +326,24 @@ func _second_medium() -> bool:
 	for pos in shop.offers.size():
 		var q := shop.quote(pos)
 		if q.is_empty() or q.index not in MEDIA or shop.owned.has(q.index): continue
-		if q.price <= mini(shop.gold,30): return flow.buy_character(pos,shop.revision,flow.run_id)
+		if q.price <= mini(shop.gold, int(shop.rules.prices.B)): return flow.buy_character(pos,shop.revision,flow.run_id)
 	return true
 
 
 func _prepare_control_kit() -> bool:
 	if not flow.shop.owned.has(9): return true
 	# The first material is already C02. Pair it with C07 for R08 and then
-	# two C07s for E05. Never alter gear already acquired or move it for free.
+	# C07 + C12 for B05. Never alter gear already acquired or move it for free.
 	if build.chosen == 1 and build.carry == 9:
-		for i in [1,2,3]: build.planned[i] = "C07"
+		for i in [1,2]: build.planned[i] = "C07"
+		build.planned[3] = "C12"
 	if flow.workshop.stamps == 0 or flow.shop.owned[9].get("imprints",{}).has("basic"): return true
 	if not flow.workshop.mark_error(flow.shop.owned,9,"basic","震荡").is_empty(): return true
 	return build.transact(flow,"forge",[9,"basic","震荡"])
 
 
 func _medium_score(member: int, order: String, effects: Array, size: int) -> int:
-	var score := mini(flow.shop.owned[member].grade,2)*2 + mini(_worn(member),1)
+	var score := int(flow.shop.owned[member].grade)*2 + mini(_worn(member),1)
 	match member:
 		7: # Amy's action chains can spend wards and pursue revivals.
 			score += 9 if order == "ward" or &"ward" in effects else 3
@@ -375,7 +416,7 @@ func _respond() -> bool:
 			for member: int in team:
 				if member in MEDIA: continue
 				var record: Dictionary = flow.shop.owned[member]
-				var investment: int = mini(record.grade,2)*3 + _worn(member)*4 + record.get("imprints",{}).size()*2
+				var investment: int = int(record.grade)*3 + _worn(member)*4 + record.get("imprints",{}).size()*2
 				if investment < least:
 					candidate = member
 					least = investment
@@ -395,7 +436,7 @@ func _respond() -> bool:
 		var physical := attack.damage_type == AttackPayload.DamageType.PHYSICAL
 		var matches_order := (physical and order == "mirror") or (not physical and order == "iron")
 		var record: Dictionary = flow.shop.owned[member]
-		weight[member] += mini(record.grade,2)*3 + _worn(member)*4 + record.get("imprints",{}).size()*2
+		weight[member] += int(record.grade)*3 + _worn(member)*4 + record.get("imprints",{}).size()*2
 		if matches_order: weight[member] += 4
 		if member in MEDIA:
 			spirit_scores[member] = _medium_score(member,order,effects,enemy.size()) if policy == "flex" else weight[member]
@@ -489,6 +530,9 @@ func _battle() -> bool:
 		"order":encounter.order,"bare":bare,"grades":grades,
 		"owned":flow.shop.owned.size(),"gold":flow.shop.gold,"outcome":result.outcome,"actions":sim.action_number})
 	route[-1].pattern = flow.active_formation().display_name
+	route[-1].attempt = flow.battle_attempt
+	route[-1].hearts_before = flow.hearts
+	route[-1].relics = flow.relic_ids.duplicate()
 	var opening := {"full":0,"command":0,"charge":0,"hand_off":0,"first_ko":0}
 	var links := {}
 	for event: Dictionary in sim.events:
@@ -511,7 +555,6 @@ func _battle() -> bool:
 	route[-1].overtime = sim.overtime_active
 	route[-1].links = links
 	if link_kit:
-		route[-1].relics = flow.relic_ids.duplicate()
 		route[-1].kit = link_kit
 		if audit and not links.is_empty():
 			route[-1].survivors = _survivors(sim)
@@ -520,7 +563,10 @@ func _battle() -> bool:
 		_compare_after_commit(route[-2],route[-1])
 	if policy in ["flex","anchor","selective","five"]:
 		route[-1].medium = _medium_record(sim,encounter)
-	return flow.await_result(result) and flow.complete_room(result)
+	if not flow.await_result(result) or not flow.complete_room(result): return false
+	route[-1].hearts_after = flow.hearts
+	route[-1].income = flow.last_gold_reward
+	return true
 
 
 # This runs only after recording the real outcome. The decision routine never

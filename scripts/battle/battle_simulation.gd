@@ -21,6 +21,8 @@ var battle_seed: int = 0
 var overtime_active: bool = false
 var effects: KeywordRuntime
 const ORDER_RUNTIME := preload("res://scripts/battle/field_order_runtime.gd")
+const CHALLENGE_RUNTIME := preload("res://scripts/battle/challenge_runtime.gd")
+var challenge := CHALLENGE_RUNTIME.new()
 var field_order := ORDER_RUNTIME.new()
 var encounter_buff_runtime = preload("res://scripts/battle/encounter_buff_runtime.gd").new()
 var relic_runtime = preload("res://scripts/relics/relic_battle_runtime.gd").new()
@@ -91,6 +93,8 @@ func start(ally: Dictionary, enemy: Dictionary, seed_value: int, relic_ids: Arra
 	encounter_buff_runtime.setup(self, buff_source.encounter_buffs)
 	field_order = ORDER_RUNTIME.new()
 	field_order.setup(self,buff_source.field_order)
+	challenge = CHALLENGE_RUNTIME.new()
+	challenge.setup(self, buff_source.challenge)
 	relic_runtime = preload("res://scripts/relics/relic_battle_runtime.gd").new()
 	relic_runtime.setup(self, relic_ids)
 	_begin_round()
@@ -100,6 +104,7 @@ func start(ally: Dictionary, enemy: Dictionary, seed_value: int, relic_ids: Arra
 			effects.emit(&"entry", fighter, {"groups": {}, "hostile_phase": hostile})
 	relic_runtime.apply_entry()
 	field_order.enter()
+	challenge.enter()
 	return true
 
 
@@ -160,6 +165,7 @@ func step() -> Dictionary:
 			_current_team = _other(_current_team)
 			actor = _take_next(_current_team)
 		if actor == null:
+			if challenge.grant_reinforcement(): return step()
 			_record({"type": &"round_ended"})
 			_begin_round()
 			var round_spirits: Array[Dictionary] = []
@@ -189,11 +195,11 @@ func step() -> Dictionary:
 			"grant_id": request.get("grant_id", 0)})
 		_current_team = next_team
 		return skipped
-	if is_extra and actor.pending_gear_morale.has("R07"):
+	if is_extra and actor.pending_gear_morale.has("B01"):
 		var grantor := _find_entity(request.get("granted_by",&""))
 		if grantor != null and grantor != actor and grantor.team_id == actor.team_id:
 			# This opportunity survived control. Its skill has yet to be chosen.
-			effects.equipment_morale(actor,"R07",grantor.entity_id,action_number + 1)
+			effects.equipment_morale(actor,"B01",grantor.entity_id,action_number + 1)
 	var ultimate := actor.current_morale >= actor.ultimate_threshold and (
 		actor.current_morale >= actor.ultimate_cost
 	)
@@ -401,6 +407,7 @@ func _has_spirit_release() -> bool:
 func _settle_spirits(actor: BattleUnit, is_extra: bool, deaths: Array[BattleUnit], root_action: int) -> Array[Dictionary]:
 	effects.remove_dead_sources()
 	encounter_buff_runtime.after_deaths(deaths)
+	challenge.after_deaths(deaths)
 	# Batch all gains before transformation: the prepared skill never changes midway.
 	var activations: Array[Dictionary] = []
 	effects.flush_souls()
@@ -562,6 +569,7 @@ func _begin_round() -> void:
 	encounter_buff_runtime.begin_round()
 	field_order.begin_round()
 	relic_runtime.begin_round()
+	challenge.begin_round()
 	_remaining.clear()
 	_cursors = {ALLY: 0, ENEMY: 0}
 	_current_team = first_team

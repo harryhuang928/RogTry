@@ -22,22 +22,26 @@ var _cells := {}
 var _axes := {}
 var _header: Label
 var _note := ""
+var read_only := false
 
-func setup(inventory: EquipmentInventory, uid := -1, compact := false, note := "", prior := "") -> void:
+func setup(inventory: EquipmentInventory, uid := -1, compact := false, note := "", prior := "", source_id := "") -> void:
 	name = "RecipeBook"
 	bag = inventory
 	_note = note
 	size_flags_vertical = SIZE_EXPAND_FILL
 	add_theme_constant_override("separation",18)
-	if uid in bag.loose_parts():
+	var wanted: String = bag.instances[uid].definition if bag.instances.has(uid) else source_id
+	if wanted in Patterns.PARTS:
 		source_uid = uid
-		part = bag.instances[uid].definition
-	_tile = 56 if compact else clampi(roundi(get_viewport_rect().size.y * 0.092),60,86)
+		part = wanted
+	elif wanted in Patterns.GEAR:
+		prior = wanted
+	_tile = 49 if compact else clampi(roundi(get_viewport_rect().size.y * 0.075),49,74)
 	_items = Recipes.stock(bag)
 	for id: String in Patterns.GEAR:
 		var pair := Recipes.components(id)
 		if Recipes.pair(bag,pair[0],pair[1]).size() == 2: _ready_count += 1
-	_left.custom_minimum_size.x = maxf(378,_tile*6+30)
+	_left.custom_minimum_size.x = maxf(378,_tile*(Patterns.PARTS.size()+1)+Patterns.PARTS.size()*6)
 	_left.add_theme_constant_override("separation",9)
 	_right.add_theme_constant_override("separation",9)
 	var index := _panel("ticket",13)
@@ -46,6 +50,7 @@ func setup(inventory: EquipmentInventory, uid := -1, compact := false, note := "
 	info.size_flags_horizontal = SIZE_EXPAND_FILL
 	info.add_child(_right)
 	_draw_book(prior)
+	if wanted in Patterns.GEAR: _choose(wanted)
 
 func _panel(style: String, pad: int) -> PanelContainer:
 	var panel := PanelContainer.new()
@@ -110,7 +115,7 @@ func _draw_book(prior := "") -> void:
 func _matrix() -> void:
 	var grid := GridContainer.new()
 	grid.name = "RecipeMatrix"
-	grid.columns = 6
+	grid.columns = Patterns.PARTS.size()+1
 	for key in ["h_separation","v_separation"]: grid.add_theme_constant_override(key,6)
 	grid.size_flags_horizontal = SIZE_SHRINK_CENTER
 	_left.add_child(grid)
@@ -135,6 +140,7 @@ func _matrix() -> void:
 func _icon_button(parent: Control, def: EquipmentDefinition, px: int) -> Button:
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(px,px)
+	b.set_meta("recipe_icon",true)
 	b.icon = Paper.equipment_icon(def.id)
 	b.expand_icon = true
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -178,7 +184,7 @@ func _axis(parent: Control, id: String, prefix: String) -> void:
 	if not pile.held.is_empty(): _tag(b,"穿%d" % pile.held.size(),RUST,true)
 	b.accessibility_name += "  " + Recipes.stock_text(pile)
 	Guide.bind_to(b, Recipes.equipment_data.bind(def,{},bag))
-	Recipes.bind_hold(b)
+	Recipes.bind_hold(b,true,_filter.bind(id))
 
 func _filter(id: String) -> void:
 	part = id
@@ -210,13 +216,13 @@ func _filtered() -> void:
 		if names:
 			var where := "%s已穿%s" % [names,bag.catalog[partner].display_name]
 			_line(words,where,13,RUST).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		if pair.size() == 2:
+		if pair.size() == 2 and not read_only:
 			var quick := _button(row,"合成",requested.emit.bind(pair))
 			quick.name = "Craft_" + id
 		else:
 			var loc := Recipes.locations(bag,_items,part,partner)
 			_line(row,loc.short,14,Paper.MUTED if loc.missing else RUST).name = "Availability_" + id
-	_line(_left,"合成只用闲置散件，已穿材料可右键卸下。",14,Paper.MUTED)
+	_line(_left,"图谱只消耗闲置散件，已穿装备可拖回装备栏。",14,Paper.MUTED)
 
 func _track(button: Button, id: String) -> void:
 	if not _cells.has(id): _cells[id] = []
@@ -251,7 +257,8 @@ func _badge(parent: Control, def: EquipmentDefinition, pixels: int) -> void:
 	var badge := Paper.equipment_badge(def,pixels)
 	parent.add_child(badge)
 	Guide.bind_to(badge,Recipes.equipment_data.bind(def,{},bag))
-	Recipes.bind_hold(badge)
+	var key := String(def.id)
+	Recipes.bind_hold(badge,true,_filter.bind(key) if key in Patterns.PARTS else _choose.bind(key))
 
 func _stats(def: EquipmentDefinition) -> String:
 	return def.describe().get_slice("\n",0)
@@ -318,6 +325,9 @@ func _show(id: String) -> void:
 	var status := _line(_right,help,15,RUST if loc.hint else Paper.MUTED)
 	status.name = "RecipeAdvice"
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if read_only:
+		_line(_right,"配方预览    ·    不消耗背包中的装备",15,Paper.JADE)
+		return
 	var caption := "合成   ·   "+result.display_name
 	if loc.missing: caption = "材料不足"
 	elif loc.held: caption = "图谱合成需先卸下已穿材料"

@@ -159,7 +159,7 @@ static func generate() -> Dictionary:
 	return {"schema":"character-counterplay-v1", "date":"2026-12-02", "source_sha256":sources,
 		"config_version":JSON.stringify(sources,"",true).sha256_text(), "supplies":supplies, "comparisons":comparisons,
 		"alternatives":alternatives, "boundary":SCOPE + " Purchases use a seed-searched standalone shop. Campaign supply, reinforcement and difficulty are outside this experiment. No battle rewards, refresh, equipment or free promotions.",
-		"s_growth_text":"当前沿用 A 阶属性与技能，暂无额外晋升增幅"}
+		"s_growth_text":"S 保留 A 阶路线，基础生命提升 15%，双攻提升 12%，伤害与治疗系数提升约 10%。"}
 
 static func save_report(report: Dictionary) -> Error:
 	var error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT))

@@ -95,7 +95,8 @@ func panels() -> bool:
 		preview[encounter.enemy_slots[0]].add_upgrade(StatModifier.create(&"test", &"test", &"max_hp", 999))
 		check(encounter.enemy_characters[0].base_stats.max_hp == source, "Preview cannot mutate authored template")
 		battle.free()
-	check("暂无额外晋升增幅" in INFO.growth_boundary(RunFlowState.STARTER_ROSTER.characters[1], 3), "S states current A boundary")
+	var growth := INFO.growth_boundary(RunFlowState.STARTER_ROSTER.characters[1], 3)
+	check("+15%" in growth and "+12%" in growth and "×1.10" in growth, "S shows actual health, attack and skill scaling")
 	ui.queue_free()
 	await process_frame
 	return true
@@ -231,11 +232,11 @@ func shop_and_route() -> bool:
 	ui.shop_view._close_panel()
 	await click(ui.shop_view.find_child("Buy1", true, false))
 	var gold_before_claim := shop.gold
-	await click(ui.shop_view.find_child("Open_claim", true, false))
-	var page = ui.shop_view.workshop_page
+	ui.shop_view.gear.open_box()
+	await settle()
+	var page = ui.shop_view.gear._guide
 	await click(page.find_child("Pick_C01", true, false))
 	await click(page.find_child("WorkshopConfirm", true, false))
-	await click(page.find_child("WorkshopBack", true, false))
 	check(flow.workshop.supplies == 0 and shop.gold == gold_before_claim, "Workshop spends the opening supply without charging gold")
 	check(shop.owned[first].grade == 1 and shop.owned.has(newcomer) and shop.equipment.instances.size() == 1, "Promotion, recruitment and equipment are available before combat")
 	if shop.equipment.instances.is_empty(): return false
@@ -308,8 +309,8 @@ func layouts_and_mouse() -> bool:
 			var cell: Control = preview.grid.get_child(i)
 			check(cell.name == "Slot%d" % slot and (cell.get_child_count() > 0) == party.has(slot), "Preview uses exact enemy orientation and occupancy")
 			if party.has(slot):
-				check(cell.get_child(0).texture != null and cell.get_child(1).text == party[slot].display_name, "Portrait and matching unit name")
-		check(preview.find_children("*", "RichTextLabel", true, false).is_empty(), "No skill, stat or reward report")
+				check(cell.get_child(0).texture != null and party[slot].display_name in cell.get_child(1).text and cell.has_meta(&"inspection_source"), "Enemy portrait opens public attributes")
+		check(preview.details.is_visible_in_tree() and not preview.details.text.is_empty() and "首轮推演" not in preview.details.text, "Only public modifiers and rules beside the formation")
 		check(root.get_visible_rect().encloses(Rect2(Vector2(map_ui.formation_popup.position), Vector2(map_ui.formation_popup.size))), "Popup fits the viewport")
 		await capture("lineup-%d" % size.x)
 		await click(preview.close_button)
@@ -362,6 +363,7 @@ func layouts_and_mouse() -> bool:
 		before = snapshot(flow)
 		await click(button, MOUSE_BUTTON_RIGHT)
 		check(map_ui.formation_popup.visible and preview.title.text == "不可知" and preview.unknown.visible and not preview.grid.visible and preview.grid.get_child_count() == 0, "Only unknown marker for " + String(kind))
+		check(preview.details.text.is_empty() and preview.marks.get_child_count()==0, "No stale information about the previous enemy")
 		check(target.resolved_type == &"" and snapshot(flow) == before, "Hidden preview does not resolve a room")
 		check(not map_ui.toast.visible, "No stale route toast behind preview")
 		if kind == &"treasure": await capture("unknown")

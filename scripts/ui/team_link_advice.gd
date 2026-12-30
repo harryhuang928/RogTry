@@ -72,7 +72,7 @@ static func recipe(flow: RunFlowState, id: String) -> String:
 			if source >= 0:
 				return "可让%s先减防，再由佩戴者收尾。" % _who(flow,source)
 			if &"cleave_mark" in flow.relic_ids: return "展锋印记可先削弱多个目标，再接攻击。"
-		"R08","E05":
+		"R08","B05":
 			source = _partner(flow,["stun"])
 			if source >= 0:
 				return "%s能眩晕敌人，可给队友配这件。" % _who(flow,source) if id=="R08" else "%s能眩晕敌人，可穿这件争取再动。" % _who(flow,source)
@@ -172,7 +172,7 @@ static func counter(battle, order: Dictionary, entry: String) -> String:
 				if skill.trigger != &"entry": continue
 				if skill.target.mode == &"front":
 					if aligned and int(slot)>3 and battle.placements.has(slot-3) and (int(slot)<=6 or not battle.placements.has(slot-6)):
-						return "保护可能先挡封印，检查首轮推演"
+						return "控制保护可能先抵消封印"
 					return _front_pair(battle.formation,lane,unit.display_name)
 				fallback = name+"能在入场时提供控制保护"
 				continue
@@ -181,7 +181,7 @@ static func counter(battle, order: Dictionary, entry: String) -> String:
 			if source.begins_with("锻印·") or source.begins_with("成装·"):
 				method = source.trim_prefix("锻印·").trim_prefix("成装·")
 			if aligned:
-				return "同路%s可用%s，查看首轮目标" % [name,method]
+				return "同路%s可用%s" % [name,method]
 			return "%s可换到%s，用%s攻将" % [name,preload("res://scripts/run/field_order.gd").lane_name(order.slot),method]
 	if fallback: return fallback
 	if kind == "triage" and &"binding_seal" in battle._room_context.relic_ids:

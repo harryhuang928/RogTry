@@ -131,8 +131,11 @@ func equip_initial(recruit: RunUnit, part := "R12") -> void:
 	var inventory := EquipmentInventory.new()
 	var uid := inventory.acquire(part)
 	check(inventory.move(uid,0,0,{0:recruit},inventory.revision), "Equipment equipped via inventory")
+	if part == "B05":
+		var opener := inventory.acquire("R12")
+		check(inventory.move(opener,0,1,{0:recruit},inventory.revision),"Enter with enough morale to stun")
 	inventory.apply_to(recruit,0)
-	check(recruit.entry_morale_bonus == (25 if part == "C07" else 50), "Snapshot includes opening morale from " + part)
+	check(recruit.entry_morale_bonus == (20 if part == "C07" else 50), "Snapshot includes opening morale from " + part)
 
 
 func natural_chain() -> bool:
@@ -155,8 +158,9 @@ func natural_chain() -> bool:
 	sim.step()
 	sim.step()
 	var weaker := sim.step()
-	check(weaker.actor == &"ally:8" and weaker.actor_morale_before == 125 and not weaker.ultimate and weaker.actor_morale_after == 150,
-		"One cheaper equipment piece delays the ultimate despite the same command")
+	check(weaker.actor == &"ally:8" and weaker.extra_kind == &"imprint" and weaker.actor_morale_before == 120
+		and not weaker.ultimate and weaker.morale_spent == 0 and weaker.actor_morale_after == 145,
+		"C07 grants 20, command grants 50 and the basic attack grants 25, leaving the charged ultimate five short")
 	return true
 
 
@@ -303,7 +307,7 @@ func control_combo() -> bool:
 		act(sim,sim.get_unit(&"ally",5),false)
 		check(events(sim,&"control_applied").size() + events(sim,&"control_blocked").size() == 1, "Stun attempt is limited per battle")
 	var sword := marked(SWORD,"ultimate","震荡")
-	equip_initial(sword,"E05")
+	equip_initial(sword,"B05")
 	var sim := battle({2:marked(GUARD,"basic","裂甲"),5:sword,8:unit(MAGE)}, {2:unit(GUARD),5:unit(MUSIC)})
 	sim.step()
 	sim.step()

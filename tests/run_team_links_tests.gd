@@ -5,7 +5,7 @@ const AID := 13
 const SERIN := 10
 const SPEAR := 11
 const RAIN := 8
-const BUILDS := {"E05":["C07","C07"],"R06":["C03","C14"],"E03":["C14","C14"],"R03":["C03","C03"],
+const BUILDS := {"B05":["C07","C12"],"R06":["C03","C14"],"E03":["C14","C14"],"R03":["C03","C03"],
 	"R15":["C01","C03"],"R16":["C02","C03"],"R12":["C07","C03"]}
 
 func run() -> void:
@@ -70,11 +70,11 @@ func shield_wall() -> bool:
 	return true
 
 func shared_cover() -> bool:
-	var sim := trial_battle({2:unit(GUARD),5:dressed(SERIN,["R06","R06"])},{2:unit(RAIN)})
+	var sim := trial_battle({2:unit(GUARD),5:dressed(SERIN,["R06"])},{2:unit(RAIN)})
 	var rain := sim.get_unit(&"enemy",2)
 	var aoe := act(sim,rain,false)
 	check(aoe.targets.size()==2 and aoe.targets.all(func(h):return h.resolution.outcome==&"IMMUNE"),"Real shared ward protects two targets")
-	check(links(sim,&"cover").size()==1,"Shared ward and duplicate badge expose once")
+	check(links(sim,&"cover").size()==1,"Shared ward and badge expose once")
 	var serin := sim.get_unit(&"ally",5)
 	shields(sim,sim.get_unit(&"ally",2),serin)
 	act(sim,rain,false)
@@ -101,7 +101,7 @@ func no_free_pierce() -> bool:
 	return true
 
 func healing_window() -> bool:
-	var sim := battle({2:dressed(MAGE,["R03","R03"]),5:marked(GUARD,"basic","续战")})
+	var sim := battle({2:dressed(MAGE,["R03"]),5:marked(GUARD,"basic","续战")})
 	var patient := sim.get_unit(&"ally",2)
 	var medic := sim.get_unit(&"ally",5)
 	var foe := sim.get_unit(&"enemy",2)
@@ -117,7 +117,7 @@ func healing_window() -> bool:
 	check(not patient.blocks(&"ultimate"),"Crossing half protects once")
 	effect(sim,foe,patient,"ultimate_seal")
 	sim.effects.links.on_heal(medic,patient,patient.current_hp-1,"")
-	check(patient.blocks(&"ultimate") and links(sim,&"rescue").size()==1,"Duplicate stones cannot cleanse again")
+	check(patient.blocks(&"ultimate") and links(sim,&"rescue").size()==1,"The spent stone cannot cleanse again")
 	return true
 
 func healing_limits() -> bool:
@@ -241,7 +241,7 @@ func order_limits() -> bool:
 	return true
 
 func gear_sources() -> bool:
-	var sim := trial_battle({2:dressed(GUARD,["R06","R06"]),5:unit(MAGE)},{2:unit(GUARD)},[&"counter_bastion"])
+	var sim := trial_battle({2:dressed(GUARD,["R06"]),5:unit(MAGE)},{2:unit(GUARD)},[&"counter_bastion"])
 	var front := sim.get_unit(&"ally",2)
 	var mage := sim.get_unit(&"ally",5)
 	var foe := sim.get_unit(&"enemy",2)
@@ -249,14 +249,14 @@ func gear_sources() -> bool:
 	check(act(sim,foe,false).resolution.outcome==&"IMMUNE" and mage.current_morale==before,"Relic ward is never credited to its recipient")
 	shields(sim,front,front)
 	act(sim,foe,false)
-	check(mage.current_morale==before+20,"Two badges give only one personal ward payout per owner")
-	sim = trial_battle({2:dressed(15,["E05"],{"basic":"震荡"}),5:unit(MAGE)},{2:unit(GUARD)},[&"binding_seal"])
+	check(mage.current_morale==before+20,"A badge gives only one personal ward payout per owner")
+	sim = trial_battle({2:dressed(15,["B05"],{"basic":"震荡"}),5:unit(MAGE)},{2:unit(GUARD)},[&"binding_seal"])
 	var sealer := sim.get_unit(&"ally",2)
 	foe = sim.get_unit(&"enemy",2)
 	var hit := act(sim,sealer,true)
-	check(foe.blocks(&"ultimate") and not foe.is_controlled and not hit.extra_granted,"A seal alone cannot earn a crown action")
+	check(foe.blocks(&"ultimate") and not foe.is_controlled and not hit.extra_granted,"A seal alone cannot earn a boot action")
 	hit = act(sim,sealer,false)
-	check(foe.is_controlled and hit.extra_granted,"Stun still earns the saved crown action")
+	check(foe.is_controlled and hit.extra_granted,"Stun still earns the saved boot action")
 	return true
 
 func capped_recovery() -> bool:
@@ -300,7 +300,7 @@ func protect_chain() -> bool:
 
 func text_checks() -> bool:
 	const ADVICE := preload("res://scripts/ui/team_link_advice.gd")
-	for item in [["E05","封灵不触发"],["R06","替他人挡下攻击"],["R12","补免疫每战一次"],["E03","正后格"],["R03","解控每战一次"],["R15","不覆盖"]]:
+	for item in [["B05","封灵不触发"],["R06","替他人挡下攻击"],["R12","补免疫每战一次"],["E03","正后格"],["R03","解控每战一次"],["R15","不覆盖"]]:
 		var line := SHEET.full(dressed(15,[item[0]]))
 		check(item[1] in line,"Full effect on skill sheet for "+item[0])
 	var flow := RunFlowState.new()

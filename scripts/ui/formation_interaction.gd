@@ -60,14 +60,12 @@ var filter_all: Button
 var filter_bench: Button
 
 
-var forecast_button: Button
-var showing_forecast := false
-var _forecast_chosen := false
-
-func _toggle_forecast() -> void:
-	showing_forecast = not showing_forecast
-	_forecast_chosen = true
-	refresh()
+const THREAT := preload("res://scripts/run/threat_breakdown.gd")
+const STRIP := preload("res://scripts/ui/threat_strip.gd")
+var marks := STRIP.new()
+var enemy_marks := STRIP.new()
+var bench_marks := STRIP.new()
+var mark_tip: Label
 
 func setup(controller: Control) -> void:
 	battle = controller
@@ -140,11 +138,9 @@ func setup(controller: Control) -> void:
 	initiative.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	speeds = Paper.label(column, "", 16, Paper.IVORY)
 	speeds.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	forecast_button = _button(column,"查看首轮推演",_toggle_forecast)
-	forecast_button.name = "FirstRound"
-	forecast_button.custom_minimum_size.y = 34
-	forecast_button.tooltip_text = "按当前站位、装备与本场种子试演首轮，调整阵容后会重新计算"
-	J.action(forecast_button,"jade",16)
+	column.add_child(marks)
+	mark_tip = Paper.label(column,"悬停查看  ·  右键固定详情",14,Color("c5d7ce"))
+	mark_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var effect_bar := HBoxContainer.new()
 	column.add_child(effect_bar)
 	effect_title = Paper.label(effect_bar,"敌方强化",17,Color("ffda91"))
@@ -218,6 +214,12 @@ func setup(controller: Control) -> void:
 	order_hint.clip_text = true
 	order_hint.mouse_filter = Control.MOUSE_FILTER_PASS
 	order_hint.hide()
+	count_label.add_child(bench_marks)
+	bench_marks.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
+	bench_marks.offset_left = -132
+	bench_marks.offset_right = 0
+	bench_marks.offset_top = -15
+	bench_marks.offset_bottom = 15
 	search = LineEdit.new()
 	search.name = "RosterSearch"
 	search.placeholder_text = "搜索角色名 / 职业"
@@ -433,6 +435,7 @@ func _make_enemy_popup() -> void:
 	title.text = "敌阵侦察 · 前排 ← → 后排"
 	title.add_theme_font_size_override("font_size", 22)
 	body.add_child(title)
+	body.add_child(enemy_marks)
 	var content := HBoxContainer.new()
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 18)
@@ -449,7 +452,9 @@ func _make_enemy_popup() -> void:
 	enemy_body = RichTextLabel.new()
 	enemy_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	enemy_body.add_theme_font_size_override("normal_font_size", 17)
-	enemy_body.custom_minimum_size = Vector2(340, 340)
+	enemy_body.add_theme_color_override("default_color",Paper.INK)
+	enemy_body.add_theme_constant_override("line_separation",4)
+	enemy_body.custom_minimum_size = Vector2(340, 310)
 	enemy_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(enemy_body)
 	_button(body, "返回预览 · Esc", enemy_popup.hide)
@@ -477,7 +482,7 @@ func enable_loadout(flow: RunFlowState, changed: Callable) -> void:
 	var hearts := preload("res://scripts/ui/run_hearts.gd").new()
 	header.add_child(hearts)
 	header.move_child(hearts, back_button.get_index() + 1)
-	hearts.sync(flow.hearts)
+	hearts.sync(flow.hearts, flow.difficulty)
 	J.action(shop_button, "jade", 19)
 	gear = preload("res://scripts/ui/gear_controls.gd").new()
 	battle.add_child(gear)
@@ -522,7 +527,7 @@ func refresh() -> void:
 	var editable: bool = preparing and editing
 	if gear != null:
 		shop_button.visible = preparing and not editing
-		shop_button.text = "商店  ·  %d 金币" % gear.flow.shop.gold
+		preload("res://scripts/ui/currency.gd").price(shop_button, gear.flow.shop.gold, "商店")
 		gear_rail.visible = preparing
 		if preparing:
 			gear.reset(gear.flow)
@@ -530,6 +535,7 @@ func refresh() -> void:
 				reserve.remove_child(child)
 				child.queue_free()
 			gear.bag(reserve,42,7)
+			gear.box_tile(battle.get_node("%Roster"))
 	pattern_panel.visible = editable
 	if editable:
 		for pattern in pattern_buttons: pattern_buttons[pattern].set_pressed_no_signal(pattern == battle.formation.display_name)
@@ -544,58 +550,34 @@ func refresh() -> void:
 		var panel: PanelContainer = boards.get_node(side)
 		if not preparing: panel.custom_minimum_size = Vector2.ZERO
 	var order: Dictionary = battle.encounter.order if preparing and battle.encounter != null else {}
+	var guard := 0
+	var scouts := {}
+	if preparing and battle.encounter != null:
+		var lineup := _scouted_units()
+		guard = THREAT.guard_for(battle.encounter,lineup)
+		for fighter in lineup:
+			if fighter.team_id == &"enemy": scouts[int(String(fighter.slot_id))] = fighter
+	bench_marks.present(battle.encounter if editable else null,true)
 	order_hint.visible = editable and not order.is_empty()
-	var aligned := PackedStringArray()
-	var entry := ""
+	order_hint.offset_right = -142 if bench_marks.visible else -4
 	if not order.is_empty():
-		for slot in range(FormationDefinition.row_of(order.slot)+1,10,3):
-			if battle.placements.has(slot):
-				aligned.append(battle.preview_recruit(battle.placements[slot]).display_name)
-		if order.kind == "drum" and not battle.placements.is_empty():
-			for event in battle.simulation.events:
-				if event.type != &"field_order": continue
-				if event.label == "震鼓 · 眩晕":
-					entry = battle.simulation._find_entity(event.entity).display_name+"将被眩晕"
-				elif event.label == "震鼓未生效": entry = "震鼓未生效"
-				elif event.label == "震鼓被挡 · 号令暂停": entry = "已挡住震鼓，压制两回合"
-		order_hint.text = ORDERS.brief(order) if entry.is_empty() else ORDERS.heading(order)+"　"+entry
-		order_hint.tooltip_text = ORDERS.describe(order)
+		order_hint.text = ORDERS.heading(order)
+		order_hint.tooltip_text = "\n".join(THREAT.order_lines(order))
 	summary.visible = preparing and not editing
 	if summary.visible:
 		var sim: BattleSimulation = battle.simulation
 		initiative.text = "等待上阵" if battle.placements.is_empty() else "我方先手" if sim.first_team == &"ally" else "敌方先手"
 		speeds.text = "上阵后计算先手速度" if battle.placements.is_empty() else "我方  %d    ·    速度    ·    %d  敌方" % [sim.team_speeds.get(&"ally", 0), sim.team_speeds.get(&"enemy", 0)]
-		effect_title.text = "敌方强化"
-		effects.text = "本场无额外强化"
-		camp.visible = battle.encounter == null or battle.encounter.battle_buffs.is_empty()
-		if battle.encounter != null and not battle.encounter.battle_buffs.is_empty():
-			effects.text = EncounterBuffCatalog.describe(battle.encounter.battle_buffs).replace("；下方属性已计入", "")
-		if not order.is_empty():
-			camp.hide()
-			var other := "\n\n"+effects.text if not battle.encounter.battle_buffs.is_empty() else ""
-			var lane := "无人，可换位集火" if aligned.is_empty() else "、".join(aligned)
-			effect_title.text = ORDERS.describe(order).get_slice("\n",0)
-			var lines := PackedStringArray([ORDERS.COUNTERS[order.kind], "我方同路 · " + lane])
-			if not entry.is_empty():
-				var tint := "90efd6" if "已挡住" in entry else "ffae87"
-				lines.append("[color=#%s]开局 · %s[/color]" % [tint,entry])
-			var counter := preload("res://scripts/ui/team_link_advice.gd").counter(battle,order,entry)
-			if counter: lines.append("[color=#ffda91]"+counter+"[/color]")
-			else: lines.append("")
-			lines.append(ORDERS.overview(order))
-			lines.append(ORDERS.suppression(order))
-			lines.append("[color=#ffda91]压制时同路打将领伤害翻倍[/color]")
-			lines.append("击倒将领解除号令")
-			effects.text = "\n".join(lines) + other
-		var warning: bool = not order.is_empty() or (battle.encounter != null and not battle.encounter.battle_buffs.is_empty())
-		forecast_button.visible = warning
-		if not _forecast_chosen or not warning: showing_forecast = not warning and not battle.placements.is_empty()
-		forecast_button.disabled = battle.placements.is_empty()
-		forecast_button.text = "查看敌方号令与强化" if showing_forecast else "查看首轮推演"
-		if showing_forecast:
-			camp.hide()
-			effect_title.text = "首轮推演  ·  出手前气势"
-			effects.text = battle.first_round().get("text","请先上阵角色")
+		marks.present(battle.encounter)
+		mark_tip.visible = marks.visible
+		effect_title.text = "敌方强化" if marks.visible else "敌方属性"
+		var text := THREAT.details(battle.encounter,guard)
+		camp.visible = not marks.visible and text.count("\n") < 3
+		var rows := PackedStringArray()
+		for line in text.split("\n"):
+			var tone := "ffae87" if line.begins_with("首领战败") else "ffda91" if "号 · " in line or line.begins_with("难度 ") else "fff5da"
+			rows.append("[color=#%s]%s[/color]" % [tone,line.replace("[","[lb]")])
+		effects.text = "\n".join(rows)
 		effects.scroll_to_line(0)
 	enemy_button.visible = preparing and not editing
 	enemy_button.text = "敌阵详情"
@@ -614,8 +596,8 @@ func refresh() -> void:
 	banner.visible = preparing
 	if preparing:
 		battle._phase_label.text = "" if editable else (battle.encounter.display_name if battle.encounter != null else battle.formation.display_name+" · 双方预览")
-		if battle.encounter != null and not battle.encounter.battle_buffs.is_empty() and not editable:
-			battle._phase_label.text += " · " + EncounterBuffCatalog.names(battle.encounter.battle_buffs)
+		if battle.encounter != null and battle.encounter.difficulty > 0 and not editable:
+			battle._phase_label.text = "难度 %d · " % battle.encounter.difficulty + battle._phase_label.text
 	_fit_pages()
 	var title: Label = battle.get_node("Margin/Layout/Boards/Ally/Content/Heading/Title")
 	var enemy_count: int = battle.encounter.enemy_slots.size() if battle.encounter != null else battle.enemy_placements.size()
@@ -637,6 +619,8 @@ func refresh() -> void:
 				var owner: int = battle.placements[slot]
 				frame_grade = int(battle.promotions.get(owner, {}).get("grade", 0))
 				cell.tooltip_text += "\n%s 级" % RecruitmentShop.GRADES[frame_grade]
+			if team == &"enemy" and battle.encounter != null and slot in battle.encounter.enemy_slots:
+				frame_grade = int(battle.encounter.enemy_grades.get(slot,0))
 			Paper.Quality.apply(cell, frame_grade, Paper.Quality.Kind.FIELD)
 			var records: Array = [{}, {}, {}]
 			if team == &"ally" and battle.flow_mode and battle.placements.has(slot):
@@ -649,7 +633,12 @@ func refresh() -> void:
 			if preparing and not order.is_empty():
 				if team == &"enemy" and slot == order.slot: badge = "将领"
 				if team == &"ally" and battle.formation.is_open(slot) and FormationDefinition.row_of(slot)==FormationDefinition.row_of(order.slot): badge = "同路"
-			cell.mark_order(badge)
+			if preparing and team == &"enemy" and battle.encounter != null:
+				if scouts.has(slot):
+					GUIDE.bind_to(cell,STRIP.enemy_card.bind(scouts[slot],battle.encounter,guard,battle.placements.is_empty()))
+				cell.mark_enemy(THREAT.ranks(battle.encounter,slot,guard))
+			else:
+				cell.mark_order(badge)
 			if gear != null and team == &"ally":
 				gear.bind_portrait(cell,battle.placements.get(slot,-1))
 				for i in 3:
@@ -675,7 +664,9 @@ func refresh() -> void:
 			display_name = recruit.display_name
 		card.present(definition, display_name, grade, slot)
 		if battle.flow_mode and editable and index in battle.available_roster:
-			if gear != null: gear.bind_portrait(card,index)
+			if gear != null:
+				gear.bind_portrait(card,index)
+				gear.imprint_badge(card,index)
 			card.show_equipment(index,gear,battle._room_context.equipment_snapshot,battle._equipment_definitions)
 		var context := "%s  ·  %s" % [grade + " 级" if battle.flow_mode else grade, "%d 号位" % slot if slot > 0 else "备战席"]
 		GUIDE.bind_to(card, _roster_info.bind(index,context))
@@ -812,28 +803,39 @@ func click_slot(slot: int) -> void:
 		battle._status.text = "从右侧拖入角色；或点击角色资料中的「上阵」后选择格位"
 
 
+func _scouted_units() -> Array[BattleUnit]:
+	if not battle.simulation.units.is_empty(): return battle.simulation.units
+	# A cleared formation has no simulation, but the enemy passives and guard stay the same.
+	return THREAT.entry_units(battle._create_party(battle.enemy_placements,&"enemy"),battle.rules.initial_morale)
+
+
 func show_enemy() -> void:
 	if battle.mode != &"formation": return
-	var party: Dictionary = battle._create_party(battle.enemy_placements, &"enemy")
+	var lineup := _scouted_units()
+	var party := {}
+	for fighter in lineup:
+		if fighter.team_id == &"enemy": party[int(String(fighter.slot_id))] = fighter
+	var guard := THREAT.guard_for(battle.encounter,lineup)
+	enemy_marks.present(battle.encounter)
 	enemy_body.text = "敌方技能\n"
 	if battle.encounter != null:
 		enemy_body.text = battle.encounter.display_name + "\n" + battle.encounter.description + "\n\n"
-		if not battle.encounter.order.is_empty(): enemy_body.text = ORDERS.describe(battle.encounter.order) + "\n\n" + enemy_body.text
-		if not battle.encounter.battle_buffs.is_empty(): enemy_body.text += "本场强化\n" + EncounterBuffCatalog.describe(battle.encounter.battle_buffs) + "\n\n"
+		enemy_body.text += THREAT.details(battle.encounter,guard) + "\n\n"
 	for cell: Button in enemy_grid.get_children():
 		var slot := int(String(cell.name).trim_prefix("Slot"))
-		var fighter: BattleUnit = battle.simulation.get_unit(&"enemy", slot)
-		if fighter == null and party.has(slot): fighter = BattleUnit.create_from_run(party[slot], StringName("enemy:%d" % slot), &"enemy", StringName(str(slot)), -1, battle.rules.initial_morale)
+		var fighter: BattleUnit = party.get(slot)
 		cell.present(slot, battle.formation.action_order(slot,&"enemy"), fighter, false, false, false)
 		cell.set_preparing(true)
 		cell.show_opponent()
-		if battle.encounter != null and slot == battle.encounter.order.get("slot",-1): cell.mark_order("将领")
-		Paper.Quality.apply(cell,-1,Paper.Quality.Kind.FIELD)
-		if party.has(slot):
+		if battle.encounter != null and party.has(slot):
+			cell.mark_enemy(THREAT.ranks(battle.encounter,slot,guard))
+			Paper.Quality.apply(cell,int(battle.encounter.enemy_grades.get(slot,0)),Paper.Quality.Kind.FIELD)
+			GUIDE.bind_to(cell, STRIP.enemy_card.bind(fighter,battle.encounter,guard,battle.placements.is_empty()))
+		elif party.has(slot):
 			GUIDE.bind_to(cell, GUIDE.unit_data.bind(party[slot], "敌方  ·  %d 号位" % slot, Paper.battle_role(fighter)))
 	enemy_body.text += "悬停敌人查看技能，右键固定详情。"
 	enemy_body.scroll_to_line(0)
-	_show_popup(enemy_popup, Vector2i(760, 610))
+	_show_popup(enemy_popup, Vector2i(860, 642))
 	enemy_popup.get_child(0).get_child(-1).grab_focus()
 
 

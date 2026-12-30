@@ -10,11 +10,17 @@ var map_title := Label.new()
 var supply_key := HBoxContainer.new()
 var preview_title: Label
 var preview_text: Label
+var reward_icon: TextureRect
+var reward_amount: Label
 var shop_button: Button
 var current_button: Button
 var recenter_button: Button
 var menu_button: Button
 var restart_button: Button
+var lobby_button: Button
+var wallet: Label
+var wallet_icon: TextureRect
+var _menu_home: Button
 var hearts := preload("res://scripts/ui/run_hearts.gd").new()
 var toast: Label
 var _camera_key := ""
@@ -42,6 +48,8 @@ func setup(controller: Control) -> void:
 	chapter.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	PAPER.Journal.heading(adventure.get_node("%ChapterLabel"),21)
 	PAPER.Journal.heading(adventure.get_node("%ProgressLabel"),17,PAPER.MUTED)
+	wallet_icon = preload("res://scripts/ui/currency.gd").coin(header,26)
+	wallet = PAPER.label(header,"",20,PAPER.JADE)
 	header.add_child(hearts)
 	menu_button = _button(header, "旅途菜单", show_menu)
 	var toolbar: HBoxContainer = adventure.get_node("MapLayout/Layout/Toolbar")
@@ -110,7 +118,14 @@ func setup(controller: Control) -> void:
 	preview_text.add_theme_font_size_override("font_size", 14)
 	preview_text.add_theme_color_override("font_color", PAPER.IVORY)
 	preview_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.add_child(preview_text)
+	var rewards := HBoxContainer.new()
+	info.add_child(rewards)
+	reward_icon = preload("res://scripts/ui/currency.gd").coin(rewards, 18)
+	reward_amount = PAPER.label(rewards, "", 16, PAPER.Journal.GOLD)
+	reward_amount.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	preview_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	preview_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	rewards.add_child(preview_text)
 	shop_button = _button(strip, "商店", adventure.open_shop)
 	shop_button.name = "MapShop"
 	shop_button.custom_minimum_size = Vector2(140, 46)
@@ -129,6 +144,7 @@ func setup(controller: Control) -> void:
 	formation_popup = _popup("RouteFormation")
 	formation_popup.add_theme_stylebox_override("panel", PAPER.Journal.skin("folio", 24))
 	formation_popup.add_child(preview)
+	formation_popup.add_child(preload("res://scripts/ui/field_guide.gd").new())
 	preview.setup(formation_popup.hide)
 	room_popup = _popup("MapRoomResult")
 	var room_body := VBoxContainer.new()
@@ -160,6 +176,10 @@ func setup(controller: Control) -> void:
 	restart_button = _button(actions_row, "重新开局", func() -> void: adventure.start_new_run())
 	restart_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	PAPER.Journal.action(restart_button,"ember",19)
+	lobby_button = _button(actions_row, "选择难度", func(): adventure.request_lobby())
+	lobby_button.name = "ReturnToLobby"
+	lobby_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	PAPER.Journal.action(lobby_button,"jade",19)
 	menu_popup = _popup("JourneyMenu")
 	var menu := VBoxContainer.new()
 	menu.add_theme_constant_override("separation", 14)
@@ -176,6 +196,7 @@ func setup(controller: Control) -> void:
 	adventure.get_node("%Diagnostics").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for node_name in ["RepeatSeedButton", "NewRunButton", "DebugButton"]:
 		adventure.get_node("%" + node_name).pressed.connect(menu_popup.hide)
+	_menu_home = _button(menu, "返回难度选择", func(): adventure.request_lobby())
 	_button(menu, "返回地图 · Esc", menu_popup.hide)
 	toast = Label.new()
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -231,12 +252,13 @@ func show_formation(id: StringName) -> void:
 	if node == null: return
 	toast.hide()
 	adventure.select_node(id)
-	_show(formation_popup, preview.present(node))
+	_show(formation_popup, preview.present(node,adventure.flow.first_after_cache,adventure.flow.act.battle_rules))
 	preview.close_button.grab_focus()
 
 
 func show_menu() -> void:
-	_show(menu_popup, Vector2i(500, 470))
+	_menu_home.visible = adventure.progress != null
+	_show(menu_popup, Vector2i(500, 524))
 	menu_popup.get_child(0).get_child(-1).grab_focus()
 
 func show_room() -> void:
@@ -276,43 +298,54 @@ func recenter() -> void:
 
 func refresh() -> void:
 	var flow: RunFlowState = adventure.flow
-	hearts.sync(flow.hearts)
-	restart_button.visible = flow.phase == &"lost"
+	hearts.sync(flow.hearts, flow.difficulty)
+	restart_button.visible = flow.phase in [&"won", &"lost"]
+	restart_button.text = "再战当前难度" if adventure.progress != null else "重新开局"
+	lobby_button.visible = restart_button.visible and adventure.progress != null
+	lobby_button.text = "选择难度  ·  最高 %d 级" % adventure.progress.highest if lobby_button.visible else "选择难度"
 	var node := flow.inspect_node(adventure.selected_id)
 	var available := flow.get_available_nodes()
 	var title: String = RunMapView.NAMES.get(node.map_type, "未知房间") if node != null else ""
 	if node != null and node.opening_gold > 0: title = "补给战"
 	preview_title.text = "选择下一站" if node == null else "幕首" if node.row == 0 else "第 %02d 层 · %s" % [node.row, title]
 	preview_text.text = "点击金色节点前往。"
+	var payout := 0
 	if node != null:
 		var status := "可前往" if node.id in available else "当前位置" if node.id == flow.current_node_id else "已走过" if node.id in flow.completed_nodes else "尚不可达"
 		preview_text.text = status
 		if node.opening_gold > 0 and node.id not in flow.completed_nodes:
-			preview_text.text += "  /  " + node.opening_reward_text()
+			payout = node.opening_gold
+			preview_text.text += "  /  " + node.opening_items_text()
 		elif flow.workshop != null and node.id not in flow.completed_nodes:
 			if node.map_type in RunFlowState.COMBAT_TYPES:
-				preview_text.text += "  /  %d 金币" % flow.battle_gold(node, node.map_type)
+				payout = flow.battle_gold(node, node.map_type)
 				if node.row == 1: preview_text.text += "  ·  锻印 ×1"
 				if node.map_type == &"elite":
 					if flow.workshop.first_elite: preview_text.text += "  ·  随机散件 ×1"
-					if flow.workshop.bounty: preview_text.text += "  ·  悬赏自选 ×1"
+					if flow.workshop.bounty: preview_text.text += "  ·  悬赏装备箱 ×1"
 			elif node.map_type == &"treasure":
-				preview_text.text += "  /  %d 金币  ·  遗物三选一" % flow.act.treasure_gold
+				payout = flow.treasure_gold()
+				preview_text.text += "  /  遗物或成装各三选一，只取一件"
 		if node.id in available:
 			if node.map_type in RunFlowState.COMBAT_TYPES: preview_text.text += "  /  右键或长按预览敌阵"
 			elif node.map_type == &"unknown": preview_text.text += "  /  进入后揭示"
+	if flow.phase in [&"won", &"lost", &"error"]: payout = 0
+	reward_amount.text = "+%d" % payout
+	reward_amount.accessibility_name = "奖励 %d 金币" % payout
+	reward_icon.visible = payout > 0
+	reward_amount.visible = payout > 0
 	adventure._enter.text = "前往 · " + title if node != null and not adventure._enter.disabled else "仅可前往相邻节点"
 	supply_key.visible = flow.workshop != null and flow.act.id == &"first_act"
 	map_title.text = "沿金色路径，选择下一站"
 	if flow.workshop != null:
 		var rewards := flow.workshop
-		map_title.text = "精英首胜 · 随机散件 ×1     第九站 · 遗物三选一" if rewards.first_elite else "本幕精英首胜奖励已领"
+		map_title.text = "精英首胜 · 随机散件 ×1     第九站 · 遗物或成装" if rewards.first_elite else "本幕精英首胜奖励已领"
 		if not available.is_empty() and flow.inspect_node(available[0]).opening_gold > 0:
-			map_title.text = "补给战  ·  " + flow.inspect_node(available[0]).opening_reward_text()
+			map_title.text = "补给战  ·  " + flow.inspect_node(available[0]).opening_items_text()
 		if rewards.bounty:
-			map_title.text = "悬赏中 · 本幕击败精英，额外获得 1 次散件自选" if rewards.can_reach_elite(flow) else "悬赏已错过 · 本条路线没有精英"
+			map_title.text = "悬赏中 · 本幕击败精英，额外获得 1 个散件装备箱" if rewards.can_reach_elite(flow) else "悬赏已错过 · 本条路线没有精英"
 		if rewards.supplies + rewards.stamps > 0:
-			map_title.text += "      工坊 · 自选 %d   锻印 %d" % [rewards.supplies,rewards.stamps]
+			map_title.text += "      备战席 · 装备箱 %d   锻印 %d" % [rewards.supplies,rewards.stamps]
 	shop_button.visible = flow.can_reopen_shop()
 	current_button.visible = adventure._room_panel.visible
 	var camera_key := "%s:%s:%s" % [flow.run_id, flow.act.id if flow.act != null else &"", flow.current_node_id]

@@ -4,6 +4,7 @@ signal moved
 signal selecting
 signal inspected(index: int)
 signal hint(message: String)
+signal claim_box
 const Paper := preload("res://scripts/ui/paper_ui.gd")
 const GUIDE := preload("res://scripts/ui/field_guide.gd")
 const Recipes := preload("res://scripts/ui/recipe_guide.gd")
@@ -108,12 +109,21 @@ func _show_plan(node: Control, plan: Dictionary, clicking: bool) -> void:
 
 func _plan(uid: int, index: int, slot: int, target := -1) -> Dictionary:
 	if flow.run_id != run or flow.visit_id != visit: return {}
-	return flow.shop.equipment.move_plan(uid,index,slot,flow.shop.owned,version,flow.workshop != null,target)
+	var plan := flow.shop.equipment.move_plan(uid,index,slot,flow.shop.owned,version,flow.workshop != null,target)
+	if plan.is_empty():
+		var conflict := flow.shop.equipment.conflict_for_move(uid,index,slot,flow.workshop != null)
+		if conflict != "": hint.emit(conflict)
+	return plan
 
 func open_recipes(uid := -1) -> void:
-	if is_instance_valid(_guide) or flow.workshop == null: return
+	if is_instance_valid(_guide) or flow == null or flow.shop == null: return
 	cancel_selection()
 	_guide = Recipes.open(get_parent(),flow,uid,func(): moved.emit())
+
+func open_box() -> void:
+	if is_instance_valid(_guide) or flow == null or flow.workshop == null: return
+	cancel_selection()
+	_guide = Recipes.open(get_parent(),flow,-1,func(): moved.emit(),"claim")
 
 func cancel_selection() -> void:
 	selected = -1
@@ -179,9 +189,8 @@ func _gear_info(uid: int, owner: int) -> Dictionary:
 	if flow.workshop == null:
 		data.body = def.describe(item).replace(" · ","\n").replace("[","[lb]")
 		data.caption = def.quality + ("  ·  备战栏" if owner < 0 else "  ·  已穿戴")
-	data.loadout = "拖动或点选  ·  长按固定"
-	if owner >= 0: data.loadout += "  ·  右键卸下"
-	elif flow.workshop != null: data.loadout += "  ·  右键查合成"
+	data.loadout = "拖动或点选  ·  右键或长按查配方" if _has_recipe(uid) else "拖动或点选  ·  右键或长按查看详情"
+	if owner >= 0: data.loadout += "  ·  拖回卸下"
 	return data
 
 func _activate(b: Button) -> void:
@@ -191,7 +200,13 @@ func _activate(b: Button) -> void:
 func _inspect_slot(b: Button) -> void:
 	if selected >= 0: hint.emit("已取消装备操作")
 	cancel_selection()
-	if b.has_meta(GUIDE.KEY): GUIDE.pin(b)
+	var uid: int = b.get_meta("gear_uid",-1)
+	if uid >= 0 and _has_recipe(uid): open_recipes(uid)
+	elif b.has_meta(GUIDE.KEY): GUIDE.pin(b)
+
+func _has_recipe(uid: int) -> bool:
+	var id: String = flow.shop.equipment.instances.get(uid,{}).get("definition","")
+	return id in Patterns.PARTS or id in Patterns.GEAR
 
 func connect_slot(b: Button, uid: int, index: int, slot: int) -> void:
 	if b.has_meta("gear_receiver") and (uid != b.get_meta("gear_uid",-1) or index != b.get_meta("gear_owner",-2) or slot != b.get_meta("gear_slot",-2)):
@@ -230,15 +245,15 @@ func _right_click(event: InputEvent, b: Button) -> void:
 		var uid: int = b.get_meta("gear_uid")
 		if uid < 0: return
 		b.accept_event()
-		if b.get_meta("gear_owner") >= 0:
-			_commit.call_deferred(uid,-1,-1,version,run,-1,visit)
-		elif flow.workshop != null: open_recipes.call_deferred(uid)
-		else: GUIDE.pin(b)
+		if _has_recipe(uid): open_recipes.call_deferred(uid)
+		elif b.has_meta(GUIDE.KEY): GUIDE.pin(b)
 
 func _click(uid: int, index: int, slot: int) -> void:
-	if selected >= 0 and selected != uid and not _plan(selected,index,slot,uid).is_empty():
-		_commit(selected,index,slot,version,run,uid,visit)
-		return
+	if selected >= 0 and selected != uid:
+		if not _plan(selected,index,slot,uid).is_empty():
+			_commit(selected,index,slot,version,run,uid,visit)
+			return
+		if flow.shop.equipment.conflict_for_move(selected,index,slot,flow.workshop != null) != "": return
 	selected = -1 if selected == uid else uid
 	if selected >= 0: selecting.emit()
 	_clear_preview()
@@ -247,7 +262,7 @@ func _click(uid: int, index: int, slot: int) -> void:
 		if is_instance_valid(b): b.get_meta("gear_frame").visible = selected >= 0 and b.get_meta("gear_uid") == selected
 	var prompt := "点头像穿戴 · 点装备格替换 · 点备战空格卸下"
 	if flow.workshop != null and flow.shop.equipment.is_part(selected): prompt = "点另一件散件合成 · 同一角色穿第二件自动合成 · Esc 取消"
-	hint.emit(prompt if selected >= 0 else "拖到头像穿戴 · 右键卸下")
+	hint.emit(prompt if selected >= 0 else "拖到头像穿戴 · 拖回装备栏卸下")
 
 func bind_portrait(node: Control, index: int) -> void:
 	node.set_meta("gear_owner",index)
@@ -352,7 +367,88 @@ func bag(parent: Control, pixels: int, minimum: int) -> void:
 		count += 1
 	for i in maxi(1, minimum-count): tile(parent, -1, -1, -1, pixels)
 
+func _box_input(event: InputEvent, button: Button) -> void:
+	var double_tap: bool = (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.double_click and event.pressed) or (event is InputEventScreenTouch and event.double_tap and event.pressed)
+	if double_tap or (event is InputEventKey and event.is_action_pressed("ui_accept")):
+		button.accept_event()
+		if claim_box.get_connections().is_empty(): open_box()
+		else: claim_box.emit()
+
+func box_tile(parent: Control, compact := true) -> void:
+	var stack := parent.get_node_or_null("BenchSupply") as VBoxContainer
+	var amount: int = flow.workshop.supplies if flow != null and flow.workshop != null else 0
+	if amount <= 0:
+		if stack != null: stack.hide()
+		return
+	var help := "散件装备箱 ×%d\n双击打开，自选一件散件。可稍后再选，跨幕保留。" % amount
+	if stack != null:
+		stack.show()
+		var existing := stack.get_node("PartsBox") as Button
+		existing.tooltip_text = help
+		existing.accessibility_name = help
+		(existing.get_node("BoxCount") as Label).text = "×%d" % amount
+		return
+	stack = VBoxContainer.new()
+	stack.name = "BenchSupply"
+	stack.add_theme_constant_override("separation",2)
+	parent.add_child(stack)
+	parent.move_child(stack,0)
+	var box := Button.new()
+	box.name = "PartsBox"
+	stack.add_child(box)
+	box.custom_minimum_size = Vector2(0,78) if compact else Vector2(103,94)
+	box.expand_icon = true
+	box.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.icon = preload("res://art/ui/paper/parts_box.svg")
+	box.add_theme_constant_override("icon_max_width",75)
+	for state in ["normal","hover","pressed","hover_pressed"]:
+		box.add_theme_stylebox_override(state, Paper.Journal.skin("well",5))
+	box.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	box.tooltip_text = help
+	box.accessibility_name = box.tooltip_text
+	box.gui_input.connect(_box_input.bind(box))
+	Paper.Motion.button(box)
+	var count := Paper.label(box,"×%d" % amount,17,Color("fff0b5"))
+	count.name = "BoxCount"
+	count.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	count.offset_left = -54
+	count.offset_top = -27
+	count.offset_right = -6
+	count.add_theme_constant_override("outline_size",5)
+	count.add_theme_color_override("font_outline_color",Color("452818"))
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	count.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var name_tag := Paper.label(stack,"双击开箱",15,Color("ffe097"))
+	name_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+func imprint_badge(parent: Control, index: int) -> void:
+	var badge := parent.get_node_or_null("ImprintCount") as Label
+	if flow == null or flow.workshop == null or index not in flow.shop.owned:
+		if badge != null: badge.hide()
+		return
+	if badge == null:
+		badge = Paper.label(parent,"",13,Color("fff0bc"))
+		badge.name = "ImprintCount"
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		badge.offset_left = -39
+		badge.offset_right = -4
+		badge.offset_top = 3
+		badge.offset_bottom = 22
+		var plate := StyleBoxFlat.new()
+		plate.set_corner_radius_all(5)
+		badge.add_theme_stylebox_override("normal",plate)
+	var quantity: int = flow.shop.owned[index].get("imprints",{}).size()
+	badge.text = "印 %d" % quantity
+	badge.accessibility_name = "已刻锻印 %d 枚，最多两枚" % quantity
+	var background := badge.get_theme_stylebox("normal") as StyleBoxFlat
+	background.bg_color = Color("9f4021") if quantity > 0 else Color("294c46db")
+	badge.show()
+
 func party(parent: Control, pixels: int = 34) -> void:
+	box_tile(parent,false)
 	var ordered: Array = flow.shop.owned.keys()
 	ordered.sort_custom(func(a, b): return flow.player_layout.values().has(a) and not flow.player_layout.values().has(b))
 	for index: int in ordered:
@@ -389,6 +485,7 @@ func party(parent: Control, pixels: int = 34) -> void:
 		b.pressed.connect(func():
 			if not click_portrait(index): inspected.emit(index))
 		if flow.workshop != null:
+			imprint_badge(b,index)
 			var initial := flow.preview_morale(index,unit)
 			var threshold := Patterns.ultimate_threshold(unit)
 			var tag := Paper.label(b,"%d/%d" % [initial,threshold],13,Color("ffe097") if initial >= threshold else Paper.IVORY)

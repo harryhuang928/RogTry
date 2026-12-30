@@ -59,7 +59,7 @@ func click(control: Control) -> void:
 
 func button_in(parent: Node, title: String) -> Button:
 	for node in parent.find_children("*", "Button", true, false):
-		if node.text == title: return node
+		if node.text == title or node.accessibility_name == title: return node
 	return null
 
 func reveal(scroll: ScrollContainer, control: Control) -> void:
@@ -132,7 +132,12 @@ func run() -> void:
 		check(ui.flow.shop.gold == gold - int(quote.price), "Real shop button charges exactly once")
 		check(ui.flow.shop.owned.has(int(quote.index)), "Actual purchase recruits offered character")
 		var guide = ui.get_node("FieldGuide")
-		await hover(ui.shop_view._team.get_child(0).get_child(1))
+		var party_card: Node
+		for card in ui.shop_view._team.get_children():
+			if card.has_meta("party_owner"):
+				party_card = card
+				break
+		await hover(party_card.get_child(1))
 		check(guide.card.visible and guide.icon.texture != null and "普攻" in guide.body.get_parsed_text(), "Owned portrait shows skills on hover")
 		# Fixed stock only makes all existing quality shells observable.
 		ui.flow.shop.equipment_offers.assign(["C01", "R07", "G03"])
@@ -140,7 +145,8 @@ func run() -> void:
 		await settle()
 		# Equipment and recruitment now share the same viewport.
 		await capture("shop-equipment" + suffix)
-		var buy := button_in(ui.shop_view._equipment_cards.get_child(0), "购买 · 12 金币")
+		var buy := button_in(ui.shop_view._equipment_cards.get_child(0), "购买 12 金币")
+		check(buy != null and buy.icon != null,"Equipment price uses the shared coin icon")
 		buy.grab_focus()
 		var item: EquipmentDefinition = ui.flow.shop.equipment.catalog["C01"]
 		await hover(buy)
@@ -156,11 +162,18 @@ func run() -> void:
 		ui.shop_view.sync()
 		await settle()
 		await click(ui.shop_view._bag.get_child(0))
-		var owner = ui.shop_view._team.get_child(0)
+		var owner: Node
+		for card in ui.shop_view._team.get_children():
+			if card.has_meta("party_owner"):
+				owner = card
+				break
 		await click(owner.get_child(0).get_child(0))
 		check(inv.instances[purchased].owner == int(quote.index) and inv.instances[purchased].slot == 0, "Direct purchase to equipment slot")
 		check(ui.flow.visit_id == before_visit and not ui.has_node("Equipment"), "Inline equipment never leaves the room")
-		await hover(ui.shop_view._team.get_child(0).get_child(0).get_child(0))
+		for card in ui.shop_view._team.get_children():
+			if card.get_meta("party_owner",-1) == int(quote.index):
+				await hover(card.get_child(0).get_child(0))
+				break
 		check(guide.heading.text == item.display_name and guide.card.visible, "Equipped item has hover detail")
 		await capture("inline-gear" + suffix)
 		await click(ui.shop_view._relics.get_child(0))

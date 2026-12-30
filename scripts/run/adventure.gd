@@ -8,6 +8,10 @@ const RELIC_VIEW := preload("res://scripts/ui/relic_view.gd")
 const EVENT_VIEW := preload("res://scripts/ui/event_choice_view.gd")
 const SECOND_ACT := preload("res://scripts/run/second_act_content.gd")
 const THIRD_ACT := preload("res://scripts/run/third_act_content.gd")
+const CHALLENGE := preload("res://scripts/run/challenge.gd")
+const PROGRESS := preload("res://scripts/run/adventure_progress.gd")
+const LOBBY := preload("res://scripts/ui/expedition_lobby.gd")
+const CASH := preload("res://scripts/ui/currency.gd")
 const ROOM_TEXT := {
 	&"ancient": "幕首获得 50 金币，先进入角色商店招募队伍，再选择前进路线。",
 	&"shop": "进入角色商店，购买角色或同名同阶牌晋升。未花费的金币与剩余牌库保留到后续商店。",
@@ -19,6 +23,11 @@ const ROOM_TEXT := {
 @export var act: ActDefinition
 @export var campaign_enabled: bool = false
 var _initial_act: ActDefinition
+var lobby: LOBBY
+var progress: PROGRESS
+var selected_difficulty := 0
+var settlement := {}
+var _abandon: ConfirmationDialog
 
 @onready var _map_layout: Control = %MapLayout
 @onready var _map_view: RunMapView = %MapCanvas
@@ -97,10 +106,63 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--rogtry-seed="):
 			opening_seed = arg.trim_prefix("--rogtry-seed=").strip_edges().left(64)
+	# The main scene owns persistent progress. Isolated fixtures never touch the player's save.
+	if get_tree().current_scene == self and campaign_enabled:
+		enable_lobby()
+		if opening_seed.is_empty():
+			show_lobby()
+			return
 	start_new_run(opening_seed)
 
 
+func enable_lobby(path: String = "") -> void:
+	if lobby != null: return
+	progress = PROGRESS.new()
+	if not path.is_empty(): progress.path = path
+	progress.read()
+	lobby = LOBBY.new()
+	add_child(lobby)
+	lobby.departed.connect(func(level: int):
+		selected_difficulty = level
+		start_new_run())
+	_abandon = ConfirmationDialog.new()
+	_abandon.title = "返回出发地"
+	_abandon.dialog_text = "当前冒险尚未结束。返回难度选择会放弃这支队伍和本局进度，已解锁难度不受影响。"
+	_abandon.dialog_autowrap = true
+	_abandon.ok_button_text = "放弃本局"
+	_abandon.cancel_button_text = "继续冒险"
+	_abandon.add_theme_stylebox_override("panel", PAPER.Journal.skin("leaf", 22))
+	_abandon.get_label().add_theme_color_override("font_color", PAPER.INK)
+	PAPER.Journal.action(_abandon.get_ok_button(), "ember", 18)
+	PAPER.Journal.action(_abandon.get_cancel_button(), "jade", 18)
+	_abandon.confirmed.connect(show_lobby)
+	add_child(_abandon)
+
+
+func request_lobby() -> void:
+	if progress == null: enable_lobby()
+	map_ui.close_all()
+	if flow.phase in [&"won", &"lost", &"error"]:
+		show_lobby()
+	else:
+		_abandon.popup_centered(Vector2i(430, 210))
+		_abandon.get_cancel_button().grab_focus()
+
+
+func show_lobby() -> void:
+	map_ui.close_all()
+	_dispose_battle()
+	shop_view.hide()
+	relic_view.hide()
+	event_view.hide()
+	_map_layout.hide()
+	move_child(lobby, -1)
+	lobby.present(progress)
+
+
 func start_new_run(seed_value: String = "") -> void:
+	if lobby != null: lobby.hide()
+	settlement = {}
 	if map_ui != null: map_ui.close_all()
 	if event_view != null: event_view.hide()
 	if relic_view != null: relic_view.hide()
@@ -109,7 +171,7 @@ func start_new_run(seed_value: String = "") -> void:
 	_shown_shop_key = ""
 	if campaign_enabled and _initial_act != null and _initial_act.id == &"first_act":
 		var chapters: Array[ActDefinition] = [_initial_act, SECOND_ACT.create_act(), THIRD_ACT.create_act()]
-		flow.start_campaign(chapters, seed_value)
+		flow.start_campaign(chapters, seed_value, selected_difficulty)
 	else:
 		flow.start_run(_initial_act, seed_value)
 	_seed_input.text = flow.root_seed
@@ -202,6 +264,7 @@ func _equipment_changed() -> void:
 func _open_battle() -> void:
 	battle_view = BATTLE_SCENE.instantiate() as Control
 	battle_view.configure_run(flow.current_encounter(), flow.player_layout, flow.battle_seed(), flow.make_result(&"completed"), flow.hearts)
+	battle_view.defeat_cost = flow.boss_penalty()
 	if act.formation != null:
 		battle_view.formation = flow.active_formation()
 	if act.battle_rules != null:
@@ -303,6 +366,8 @@ func _apply_map_focus() -> void:
 func _sync() -> void:
 	act = flow.act
 	%ChapterLabel.text = act.display_name if act != null else "章节配置缺失"
+	if not flow.campaign_acts.is_empty():
+		%ChapterLabel.text += "   ·   " + CHALLENGE.label(flow.difficulty)
 	if _map_view.act_map != flow.map:
 		_map_view.show_map(flow.map, act.rows if act != null else 15, act.columns if act != null else 7)
 	_relic_button.sync(flow.relic_ids, act != null and act.relics_enabled,flow)
@@ -326,7 +391,9 @@ func _sync() -> void:
 	var titles := {&"in_room": "房间进行中", &"choosing": "选择下一站", &"preparing_battle": "准备战斗",
 		&"battling": "自动战斗", &"awaiting_result": "确认结果", &"won": "冒险通关", &"lost": "本局结束", &"error": "流程诊断", &"shopping": "角色商店", &"choosing_relic": "选择幕首遗物", &"between_acts": "进入下一幕"}
 	%PhaseLabel.text = titles.get(flow.phase, "生成路线")
-	if flow.shop != null: %PhaseLabel.text += " · %d 金币" % flow.shop.gold
+	map_ui.wallet.visible = flow.shop != null
+	map_ui.wallet_icon.visible = flow.shop != null
+	if flow.shop != null: map_ui.wallet.text = str(flow.shop.gold)
 	var depth := 0
 	var row_count := act.rows + 1 if act != null else 16
 	var current := flow.inspect_node(flow.current_node_id)
@@ -342,7 +409,9 @@ func _sync() -> void:
 	_room_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_continue.visible = flow.phase in [&"in_room", &"between_acts"]
 	_continue.disabled = not _continue.visible
-	_continue.text = "领取 %d 金币 · 继续" % flow.room_gold_reward() if flow.room_gold_reward() > 0 else "继续"
+	_continue.icon = null
+	_continue.text = "继续"
+	if flow.room_gold_reward() > 0: CASH.price(_continue,flow.room_gold_reward(),"领取并继续")
 	if flow.phase == &"in_room":
 		var kind := flow.current_room_type()
 		_room_title.text = "当前房间 · " + String(TYPE_NAMES.get(kind, "章首"))
@@ -363,15 +432,30 @@ func _sync() -> void:
 		_room_title.text = act.display_name + " · 已通过"
 		_continue.text = "进入 · " + flow.campaign_acts[flow.act_index + 1].display_name
 		_room_text.text = "首领已击败。剩余爱心、队伍、金币、装备、遗物与牌库带入下一幕。\n\n" + flow.summary_text()
-	elif flow.phase == &"won":
-		_room_title.text = "三幕冒险通关" if not flow.campaign_acts.is_empty() else "本幕通关"
-		_room_text.text = "最终首领已击败，本次冒险结束。\n\n" + flow.summary_text()
-	elif flow.phase == &"lost":
-		_room_title.text = "本局结束"
-		_room_text.text = "三颗心已耗尽，本次冒险失败。\n\n" + flow.summary_text()
+	elif flow.phase in [&"won", &"lost"]:
+		if settlement.is_empty() and progress != null:
+			settlement = progress.settle(flow)
+		var won := flow.phase == &"won"
+		_room_title.text = ("三幕冒险通关" if not flow.campaign_acts.is_empty() else "本幕通关") if won else "本局结束"
+		var conclusion := "最终首领已击败。" if won else "三颗心已耗尽，本次冒险失败。"
+		if not settlement.is_empty():
+			var cap := int(settlement.highest)
+			if won:
+				conclusion += "  难度 %d  ＋  余心 %d" % [flow.difficulty, flow.hearts]
+				conclusion += "\n开放上限  %d  →  %d 级" % [settlement.previous,cap]
+				if cap == 100: conclusion += "  ·  已达上限"
+				elif settlement.previous == cap: conclusion += "  ·  保留已解锁进度"
+			else:
+				conclusion += "\n已开放至 %d 级，挑战进度保留。" % cap
+			if settlement.save_error: conclusion += "\n进度写入未成功，请检查存储空间。"
+		_room_text.text = conclusion + "\n\n" + flow.summary_text()
 	elif flow.phase == &"error":
 		_room_title.text = "流程诊断"
 		_room_text.text = flow.last_error + "\n\n种子：" + flow.root_seed
+	if _room_panel.visible:
+		_room_text.bbcode_enabled = true
+		_room_text.text = CASH.rich(_room_text.text.replace("[","[lb]"))
+		_room_text.scroll_to_line(0)
 	var stats := ""
 	if flow.map != null:
 		stats = "整图随机类型  "
@@ -380,9 +464,9 @@ func _sync() -> void:
 		%Diagnostics.tooltip_text = "\n".join(flow.diagnostics)
 		if act.recruitment_act: stats = "%s  |  每场满状态  |  数值为测试配置" % act.display_name
 	if flow.workshop != null:
-		stats = "悬赏中 · 击败精英额外获得 1 次散件自选" if flow.workshop.bounty else "精英首胜得随机散件  ·  第九站选遗物"
+		stats = "悬赏中 · 击败精英额外获得 1 个散件装备箱" if flow.workshop.bounty else "精英首胜得随机散件  ·  宝藏可选遗物或成装"
 		if flow.workshop.supplies + flow.workshop.stamps > 0:
-			stats += "    工坊  ·  自选 %d   锻印 %d" % [flow.workshop.supplies,flow.workshop.stamps]
+			stats += "    工坊  ·  装备箱 %d   锻印 %d" % [flow.workshop.supplies,flow.workshop.stamps]
 	%Diagnostics.text = stats
 	if flow.phase == &"choosing_relic":
 		if not relic_view.visible: _open_relics()

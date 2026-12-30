@@ -19,11 +19,11 @@ static func create_act() -> ActDefinition:
 	act.encounter_buffs_enabled = true
 	act.formation = load("res://data/battle/block_formation.tres")
 	act.battle_rules = load("res://data/battle/prototype_battle_rules.tres")
-	act.battle_gold_base = 16
-	act.entry_gold = 30
+	act.battle_gold_base = 13
+	act.entry_gold = 25
 	act.battle_gold_per_row = 1
-	act.elite_gold_bonus = 12
-	act.boss_gold_bonus = 30
+	act.elite_gold_bonus = 10
+	act.boss_gold_bonus = 25
 	act.treasure_gold = 30
 	act.enemy_hp_start = 1.14
 	act.enemy_hp_per_row = 0.025

@@ -1,32 +1,46 @@
-extends "res://tests/run_late_acts_tests.gd"
-## Record a full, normally bought party. Replay only the preparation screen
-## with a different specialist in slot 3. Both alternatives use the same seed.
+extends SceneTree
+## Read both late boss rooms using the live map generator. The same encounter is
+## played with two different deployments independently of earlier shop purchases.
 const SCREEN := preload("res://scenes/battle/minimal_battle.tscn")
+const ORDERS := preload("res://scripts/run/field_order.gd")
+const SEED_TEXT := "act-one-19"
 var visual := "--visual" in OS.get_cmdline_user_args()
+var failures := 0
+var checks := 0
+var finished := 0
 
 func _initialize() -> void:
+	create_timer(45.0).timeout.connect(func(): quit(1))
 	call_deferred(&"_run_views")
+
+func _check(ok: bool, label: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error(label)
 
 func _run_views() -> void:
 	root.size = Vector2i(1280,720)
 	root.content_scale_size = root.size
-	policy = "selective"
-	seed_text = "act-one-19"
-	_check(_campaign(seed_text),"Collect a complete route")
-	for row in rows:
-		if row.kind != &"boss": continue
-		if row.act == 2:
-			_check(row.enemy == &"second_oathbreaker" and row.order.kind=="iron","Actual second-act iron boss")
-			await _review(row,"oath")
-		else:
-			_check(row.enemy == &"third_final_nexus" and row.order.kind=="ward","Actual third-act ward boss")
-			_check(row.layout[3]==11 and 12 in row.owned and 12 not in row.layout.values(),"A legal same-slot rotation")
-			var alternative := row.duplicate(true)
-			alternative.layout[3] = 12
-			await _review(alternative,"reserve")
-			await _review(row,"spear")
+	var acts: Array[ActDefinition] = [preload("res://scripts/run/second_act_content.gd").create_act(),preload("res://scripts/run/third_act_content.gd").create_act()]
+	for act in acts:
+		var map := ActMapGenerator.generate(act,SEED_TEXT)
+		_check(map.is_valid(),"Generate the original boss map "+String(act.id))
+		if not map.is_valid(): continue
+		ORDERS.prepare_map(map,act)
+		var boss := map.get_node(map.boss_id)
+		var fight := boss.encounter
+		var chapter := 2 if act.id == &"second_act" else 3
+		fight.configure_challenge(0,chapter,boss.row,boss.map_type,map.seed,boss.id)
+		_check(fight.boss_slot in fight.enemy_slots and fight.order.slot in fight.enemy_slots,"Both command and boss positions belong to the generated enemy")
+		_check(fight.battle_buffs.size()==3,"All three boss effects present")
+		var seed_value := RunRandom.derive_seed(map.seed,act.id,&"battle",boss.id)
+		var spear := await _review(act,fight,seed_value,11)
+		var reserve := await _review(act,fight,seed_value,12)
+		_check(not spear.is_empty() and spear==reserve,"Changing a deployed attacker keeps exactly the same public threats")
+	_check(finished==4,"Both real deployments must play through each boss")
 	print("LEADER_READOUT_TESTS: %d checks, %d failures" % [checks,failures])
-	quit(1 if failures or checks<15 else 0)
+	quit(1 if failures else 0)
 
 func _shot(tag: String) -> void:
 	for i in 4: await process_frame
@@ -37,38 +51,47 @@ func _shot(tag: String) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(file).get_base_dir())
 	_check(root.get_texture().get_image().save_png(file)==OK,"Export "+tag)
 
-func _review(row: Dictionary, tag: String) -> void:
+func _review(act: ActDefinition, fight: EncounterDefinition, seed_value: int, specialist: int) -> String:
 	var room := RoomResult.new()
-	room.player_promotions = row.owned.duplicate(true)
-	room.available_roster.assign(row.owned.keys())
-	room.equipment_snapshot = row.bag.duplicate(true)
-	room.relic_ids.assign(row.relics)
+	room.available_roster.assign([0,1,2,8,11,12])
+	for index: int in room.available_roster:
+		room.player_promotions[index] = {"grade":2,"tier":2,"route":"A"}
 	var b = SCREEN.instantiate()
-	b.formation = acts[row.act-1].formation.with_pattern(row.pattern)
-	b.rules = acts[row.act-1].battle_rules
-	b.configure_run(_fight(row),row.layout,row.battle_seed,room)
+	b.formation = act.formation.with_pattern("燕尾阵")
+	b.rules = act.battle_rules
+	b.configure_run(fight,{1:0,3:specialist,4:1,6:8,8:2},seed_value,room)
 	root.add_child(b)
-	var ui = b.formation_ui
+	var tag := "%s-%d" % [act.id,specialist]
 	await _shot(tag)
+	var ui = b.formation_ui
 	var panel: String = ui.effects.get_parsed_text()
-	if tag=="reserve": _check("备战席疾风枪圣" in panel,"Name reserve that can pierce")
-	if tag=="spear": _check("同路我3 疾风枪圣" in panel,"Recognize deployed spear")
-	_check(not ui.showing_forecast and "同路" in panel,"Order first")
-	ui.forecast_button.pressed.emit()
-	await _shot(tag+"-forecast")
-	var preview: Dictionary = b.first_round()
-	_check(ui.showing_forecast and preview.order_summary in ui.effects.get_parsed_text(),"Order result at the head of forecast")
-	_check(b.simulation.action_number==0,"No turn lost to inspection")
+	var heading := ORDERS.heading(fight.order)
+	_check(heading in panel and "同路" in panel and "增伤" in panel and "减伤" in panel,"Public percentages and lane for "+tag)
+	_check(ui.marks.has_node("Order_"+fight.order.kind) and b._cells.enemy[fight.order.slot]._badge.visible,"Banner is tied to the real leader")
+	for id: StringName in fight.battle_buffs:
+		_check(ui.marks.has_node("Buff_"+String(id)) and EncounterBuffCatalog.DATA[id][0] in panel,"Inspect "+String(id))
+	_check(not b.has_method("first_round") and "已挡住" not in panel and b.simulation.action_number==0,"No early action or projected result")
+	var reference: BattleSimulation = b._new_simulation()
+	_check(reference.phase==&"running","Prepared formation is legal "+tag)
+	if reference.phase != &"running":
+		b.queue_free()
+		return ""
+	var outcome := reference.run_to_end()
+	b.start_battle()
+	_check(b.mode==&"battle" and heading in b.stage.buff_detail,"Real playback names the same order")
+	b.stage.skip()
+	for i in 500:
+		if b.mode == &"result": break
+		await process_frame
 	var actual: BattleSimulation = b.simulation
-	for planned: Dictionary in preview.actions:
-		var step := actual.step()
-		_check(planned.actor==step.actor and planned.get("targets")==step.get("targets"),"Live target and damage replay")
-	var victor := actual.run_to_end()
-	if tag == "reserve":
-		_check("将领免疫" in preview.order_summary and victor==&"enemy","Unchanged lane without counter")
-	else:
-		_check(victor==row.outcome and actual.action_number==row.actions,"Current formation reproduces the recorded battle")
-	if tag=="spear": _check("穿透盾卫" in preview.text and "疾风枪圣压制号令" in preview.order_summary,"Suppression in the predicted and actual opening")
-	print("LEADER ",tag," ",preview.order_summary," ",victor," ",actual.action_number," ",actual.round_number," ",panel.left(100).replace("\n"," "))
+	_check(b.mode==&"result" and actual.phase==&"finished" and actual.action_number>0,"Resolve real combat "+tag)
+	_check(actual.result==outcome and actual.events==reference.events,"Target, control and damage events match the seeded replay "+tag)
+	var history := "\n".join(b.stage.history)
+	_check(heading in history and "第 1 回合" in history,"Battle log includes the order and resolved actions")
+	for event: Dictionary in actual.events:
+		if event.type == &"field_order": _check(event.label in history,"Report the order event "+event.label)
+	if b.mode==&"result" and actual.phase==&"finished": finished += 1
+	print("LEADER ",tag," ",heading," ",actual.result," ",actual.action_number)
 	b.queue_free()
 	await process_frame
+	return panel

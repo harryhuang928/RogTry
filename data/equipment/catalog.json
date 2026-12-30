@@ -88,8 +88,7 @@
       "quality": "普通",
       "type": "static",
       "stats": {
-        "pa": 1800,
-        "crit": 5
+        "crit": 10
       },
       "reward": {},
       "effect": "",
@@ -164,7 +163,7 @@
       "reward": {},
       "effect": "",
       "price": 12,
-      "shop_allowed": false
+      "shop_allowed": true
     },
     {
       "id": "C13",
@@ -254,6 +253,94 @@
       "effect": "",
       "price": 12,
       "shop_allowed": true
+    },
+    {
+      "id": "B01",
+      "name": "掠影战靴",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "pa": 3000,
+        "crit": 5,
+        "evasion": 5
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": false
+    },
+    {
+      "id": "B02",
+      "name": "传烽法履",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "ma": 3000,
+        "hp": 2000,
+        "evasion": 5
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": false
+    },
+    {
+      "id": "B03",
+      "name": "春潮短靴",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "hp": 7000,
+        "evasion": 5
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": false
+    },
+    {
+      "id": "B04",
+      "name": "回锋铁靴",
+      "quality": "稀有",
+      "type": "static",
+      "stats": {
+        "hp": 3750,
+        "block": 14,
+        "pd": 300
+      },
+      "reward": {},
+      "effect": "",
+      "price": 24,
+      "shop_allowed": false
+    },
+    {
+      "id": "B05",
+      "name": "惊雷步履",
+      "quality": "史诗",
+      "type": "static",
+      "stats": {
+        "crit": 10,
+        "evasion": 8,
+        "hp": 2000
+      },
+      "reward": {},
+      "effect": "",
+      "price": 40,
+      "shop_allowed": false
+    },
+    {
+      "id": "B06",
+      "name": "逐风双靴",
+      "quality": "史诗",
+      "type": "static",
+      "stats": {
+        "evasion": 12,
+        "hp": 4250
+      },
+      "reward": {},
+      "effect": "",
+      "price": 40,
+      "shop_allowed": false
     },
     {
       "id": "R01",

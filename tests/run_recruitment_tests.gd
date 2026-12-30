@@ -84,14 +84,15 @@ func purchase_chain() -> bool:
 	check(shop.owned.size() == 1 and shop.owned[2] == {"grade": 1, "tier": 1, "route": "B"}, "C+C is one B on chosen route")
 	shop.gold = 120
 	offer(shop, 2, 1, "A")
-	check(shop.buy(0, shop.revision) and shop.owned[2].grade == 2 and shop.gold == 90, "B+B becomes A for 30")
+	check(shop.buy(0, shop.revision) and shop.owned[2].grade == 2 and shop.gold == 85, "B+B becomes A for 35")
 	check(shop.owned[2].route == "B", "Owned route wins over offer route")
 	var at_a := RecruitmentShop.make_recruit(ROSTER.characters[2], shop.owned[2], &"same_id")
 	offer(shop, 2, 2)
-	check(shop.buy(0, shop.revision) and shop.gold == 30 and shop.owned[2].grade == 3, "A+A becomes S for 60")
+	check(shop.buy(0, shop.revision) and shop.gold == 15 and shop.owned[2].grade == 3, "A+A becomes S for 70")
 	check(shop.owned.size() == 1 and shop.owned[2].tier == 2, "S keeps a single A-stage battle build")
 	var at_s := RecruitmentShop.make_recruit(ROSTER.characters[2], shop.owned[2], &"same_id")
-	check(at_s.describe_build() == at_a.describe_build() and at_s.get_stats().magic_attack == at_a.get_stats().magic_attack, "S deliberately retains A abilities and stats")
+	check(at_s.is_s_grade and at_s.get_stats().magic_attack == roundi(at_a.get_stats().magic_attack * 1.12)
+		and at_s.get_ultimate_skill().multiplier > at_a.get_ultimate_skill().multiplier, "S improves the A route's attack and ultimate")
 	check(not shop.stock.any(func(card: Dictionary) -> bool: return card.index == 2 and card.grade < 2), "Purchasing A clears all lower cards")
 	check(shop.stock.filter(func(card: Dictionary) -> bool: return card.index == 2 and card.grade == 2).size() == 1, "Only the purchased A is physically removed")
 	offer(shop, 2, 2)
@@ -110,9 +111,9 @@ func higher_grade_and_routes() -> bool:
 	check(shop.buy(0, shop.revision) and shop.owned[1].grade == 2 and shop.owned[1].route == "B", "B plus bought A replaces at A and preserves chosen route")
 	check(shop.owned.size() == 1, "Cross-grade replacement never makes a duplicate")
 	var direct := new_shop()
-	direct.gold = 60
+	direct.gold = 70
 	offer(direct, 3, 2, "B")
-	check(direct.buy(0, direct.revision) and direct.gold == 0 and direct.owned[3].tier == 2, "Direct A costs 60 and applies both stages")
+	check(direct.buy(0, direct.revision) and direct.gold == 0 and direct.owned[3].tier == 2, "Direct A costs 70 and applies both stages")
 	check(direct.stock.size() == 97, "Direct A removes one A plus four B/C")
 	return true
 
@@ -236,7 +237,7 @@ func cross_visit_locks() -> bool:
 	shop.open_shop()
 	offer(shop, 2, 2, "B")
 	shop.toggle_lock(0, shop.revision)
-	shop.gold = 60
+	shop.gold = 70
 	check(shop.buy(0, shop.revision) and shop.locked.is_empty(), "Buying retained card clears its lock")
 	shop.close_shop()
 	shop.open_shop()
@@ -320,7 +321,7 @@ func shop_ui() -> bool:
 		await process_frame
 		await process_frame
 		var view: RecruitmentShopView = ui.shop_view
-		check(view.is_visible_in_tree() and view._wallet.text == "50 金币", "Opening UI displays wallet")
+		check(view.is_visible_in_tree() and view._wallet.text == "50" and "金币" in view._wallet.accessibility_name, "Opening wallet shows the amount with an accessible unit")
 		for control: Control in [view._heading, view._wallet, view._cards, view._refresh, view._leave]:
 			check(ui.get_viewport_rect().grow(1).encloses(control.get_global_rect()), "Shop control fits viewport: " + control.name)
 		offer(ui.flow.shop, 2, 0)

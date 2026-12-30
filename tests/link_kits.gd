@@ -26,8 +26,8 @@ static func prepare(build: RefCounted, flow: RunFlowState, team: Array, core: in
 				8: # Rain can apply a breach across multiple targets.
 					recipes = [["R15",core],["R10",helper]]
 					marks = [["裂甲",helper],["蚀魔",core],["续战",-1]]
-				9: # Put the crown on the actual stunner.
-					recipes = [["E05",core],["R08",helper]]
+				9: # Put the boots on the actual stunner.
+					recipes = [["B05",core],["R08",helper]]
 					marks = [["蚀魔",core],["续战",helper],["守望",-1]]
 				10: # Serin already supplies a shared ward.
 					recipes = [["R06",core],["R03",helper]]
@@ -51,7 +51,7 @@ static func prepare(build: RefCounted, flow: RunFlowState, team: Array, core: in
 			recipes = [["R15",core],["R09",helper]]
 			marks = [["裂甲",helper],["蚀魔",core],["震荡",-1]]
 		"bind":
-			recipes = [["R08",core],["E05",helper]]
+			recipes = [["R08",core],["B05",helper]]
 			marks = [["震荡",helper],["蚀魔",core],["裂甲",-1]]
 	for recipe: Array in recipes:
 		if not _craft(build,flow,recipe[0],recipe[1]): break

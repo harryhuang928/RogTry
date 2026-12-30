@@ -67,7 +67,7 @@ func exercise(act: ActDefinition) -> bool:
 	check(flow.shop.stock == before.stock and flow.shop.owned == before.owned and flow.relic_ids == before.relics, "Recruitment and relics untouched")
 	var after := snapshot(flow)
 	check(not flow.choose_event(&"spread", flow.run_id, flow.visit_id) and snapshot(flow) == after, "No duplicate reward")
-	for bad: Array in [["C03"], ["C03", "C03"], ["C03", "G01"], ["C03", "T01"], ["C03", "C12"], ["C03", "absent"]]:
+	for bad: Array in [["C03"], ["C03", "C03"], ["C03", "G01"], ["C03", "T01"], ["C03", "R11"], ["C03", "absent"]]:
 		var inventory := EquipmentInventory.new()
 		check(inventory.acquire_event_bundle(bad).is_empty() and inventory.instances.is_empty() and inventory.revision == 0 and inventory._next_id == 1, "Malformed or restricted list never partially acquires")
 	return true

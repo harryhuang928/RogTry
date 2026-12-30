@@ -64,7 +64,7 @@ func _ready() -> void:
 	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_plate.add_theme_stylebox_override("panel", Paper.style("nameplate", 2))
 	_footer.add_child(_plate)
-	# Match the forecast's 我2 / 敌4 notation without sharing the corners
+	# Keep the 我2 / 敌4 notation separate from the corners
 	# used by entry morale, initiative order and the field command.
 	var name_row := HBoxContainer.new()
 	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -246,6 +246,19 @@ func mark_order(text: String) -> void:
 		_badge.add_theme_stylebox_override("normal",Paper.Journal.skin("ember" if _enemy else "jade",1))
 
 
+func mark_enemy(tags: String) -> void:
+	if tags.is_empty():
+		mark_order("")
+		return
+	var condensed := tags.replace("将领","将").replace("首领","首").replace("护卫","护").replace("复生 ×","复×").replace(" · "," ")
+	mark_order(condensed if " · " in tags else tags)
+	var pixels := _badge.get_theme_font("font").get_string_size(_badge.text,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
+	_badge.offset_left = -maxf(39,pixels+9)
+	# Tall units can also display full opening morale. Keep that number on
+	# the inspection card when multiple status ribbons share the top edge.
+	if _opening != null and pixels > 32: _opening.hide()
+
+
 func show_opponent() -> void:
 	_enemy = true
 	_rack.hide()
@@ -254,12 +267,20 @@ func show_opponent() -> void:
 func fit_card() -> void:
 	if not _paper_mode: return
 	var s := clampf(minf(size.x / 126.0, size.y / 148.0),1.0,1.5)
-	_position_id.add_theme_font_size_override("font_size",roundi(14*s))
-	var name_width := size.x - 14 - _position_id.get_combined_minimum_size().x
-	var pixels := roundi(15*s)
+	# Share the nameplate with the slot number, including the real paper margins.
 	var font := _name_label.get_theme_font("font")
-	while pixels > 12 and font.get_string_size(_name_label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x > name_width:
-		pixels -= 1
+	var space := size.x - 8 - _plate.get_theme_stylebox("panel").get_minimum_size().x - 2
+	var number_size := roundi(14*s)
+	var pixels := roundi(15*s)
+	var number_font := _position_id.get_theme_font("font")
+	while true:
+		var number_width := number_font.get_string_size(_position_id.text,HORIZONTAL_ALIGNMENT_LEFT,-1,number_size).x + 6
+		if font.get_string_size(_name_label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x + number_width + 2 <= space: break
+		if pixels > 12: pixels -= 1
+		elif number_size > 11: number_size -= 1
+		elif pixels > 11: pixels -= 1
+		else: break
+	_position_id.add_theme_font_size_override("font_size",number_size)
 	_name_label.add_theme_font_size_override("font_size",pixels)
 	_stage.offset_top = 15*s
 	_stage.offset_bottom = -52*s

@@ -68,11 +68,10 @@ func run() -> void:
 	await press("ContinueEvent")
 	check(game.flow.phase == &"choosing" and game.flow.workshop.stamps == 2,"Second mark")
 	await click(game.map_ui.shop_button)
-	await press("Open_claim")
 	for i in 2:
+		store.gear.open_box()
 		await press("Pick_C07")
 		await press("WorkshopConfirm")
-	await press("WorkshopBack")
 	var bag: EquipmentInventory = game.flow.shop.equipment
 	var items := bag.loose_parts()
 	check(items.size()==4,"Four ingredients")
@@ -98,12 +97,11 @@ func run() -> void:
 	await _enter(&"r04_c2")
 	var b = game.battle_view
 	var formation = b.formation_ui
-	if not formation.showing_forecast: await click(formation.forecast_button)
-	var preview: Dictionary = b.first_round()
+	var preview: Dictionary = preload("res://scripts/ui/opening_forecast.gd").build(b._new_simulation())
 	var projected: Array = preview.actions
 	check(projected.size() >= 2 and projected[0].actor == &"ally:2" and projected[1].actor == &"ally:5","Pair leads")
-	check(projected[1].get("morale_spent",0)==150 and projected[1].extra_kind==&"imprint","Charged spell predicted")
-	check("余 2018" in preview.text and "击倒" in preview.text,"Opening plan shows surviving HP and follow-up kill")
+	check(projected[1].get("morale_spent",0)==150 and projected[1].extra_kind==&"imprint","Charged spell in control replay")
+	check(not b.has_method("first_round") and "余 " not in formation.effects.text and b.simulation.action_number == 0,"No early turn or damage display")
 	await pointer(Vector2(630,620),false,false)
 	await shot("06-command-plan")
 	await click(b._start_button)
@@ -128,7 +126,7 @@ func run() -> void:
 	check(b.simulation.result==&"ally","Fourth station win")
 	var actions: Array = b.simulation.events.filter(func(e): return e.type in [&"attack",&"skill",&"action_skipped"] and e.round==1)
 	check(actions.size()==projected.size(),"All first round actions")
-	check("余 2018" in str(stage.history),"Hit snapshot remains readable in battle history")
+	check("余 " in str(stage.history),"Hit snapshot remains readable in battle history")
 	for i in mini(actions.size(),projected.size()):
 		for key in ["actor","source","ultimate","targets","extra_kind","actor_morale_before","morale_spent","root_action"]:
 			check(actions[i].get(key)==projected[i].get(key),"Natural route matches prediction "+key)

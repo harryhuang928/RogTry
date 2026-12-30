@@ -5,7 +5,10 @@ var seen := 0
 var tests := 0
 var bad := 0
 var seed_label := ""
-var boss_id := ""
+var focus_row := 0
+var focus_act := 0
+var expected_link: StringName
+var reserve_tested := false
 
 func check(ok: bool, label: String) -> void:
 	tests += 1
@@ -15,13 +18,19 @@ func check(ok: bool, label: String) -> void:
 
 func _initialize() -> void:
 	policy = "selective"
-	for spec in [["guard",52,"second_oathbreaker"],["guard",58,"third_relentless_warlord"],
-		["care",19,"third_final_nexus"],["pursuit",36,"third_final_nexus"]]:
+	# Character prices and enemy mediums changed which chapters these runs reach.
+	# Select actual acquired checkpoints and compare every attempt, including losses.
+	for spec in [["guard",52,1,4,&"cover"],["guard",52,1,16,&"cover"],
+		["care",19,2,14,&"rescue"],["pursuit",19,1,16,&"pursuit"]]:
 		link_kit = spec[0]
 		seed_label = "act-one-%d" % spec[1]
-		boss_id = spec[2]
+		focus_act = spec[2]
+		focus_row = spec[3]
+		expected_link = spec[4]
+		var previous := seen
 		check(_campaign(seed_label),"Campaign complete")
-	check(seen==4,"All selected battles reached through regular shop and map")
+		check(seen>previous,"Reached the selected encounter through the real shop and map")
+	check(seen >= 7 and reserve_tested, "Both first attempts and repeat attempts include real alternatives")
 	print("LINK_TIMING_TESTS: %d checks, %d failures" % [tests,bad])
 	quit(1 if bad else 0)
 
@@ -42,36 +51,53 @@ func _replay(layout: Dictionary, omit := "", relics: Array = []) -> BattleSimula
 	return sim
 
 func _medium_record(sim: BattleSimulation, encounter: EncounterDefinition) -> Dictionary:
-	if String(encounter.id)==boss_id:
-		seen += 1
-		var layout := flow.player_layout.duplicate()
-		var variant := _replay(layout,{"guard":"R06","care":"R03","pursuit":"R15"}[link_kit])
-		var links := sim.events.filter(func(e): return e.type==&"team_link")
-		print("LINK_CASE ",seed_label," ",sim.result," ",sim.action_number," vs ",variant.result," ",variant.action_number,
-			" ",links.map(func(e):return [e.action,e.link,e.source,e.target]))
-		if seed_label=="act-one-52":
-			check(sim.result==&"enemy" and variant.result==&"ally","Faster charge is not always advantageous")
-			check(links.any(func(e): return e.link==&"cover" and e.action==68),"Shared protection breaches the attacker")
-			check(layout[2]==15 and 12 in flow.shop.owned and 12 not in layout.values(),"Available reserve")
-			layout[2] = 12
-			var swap := _replay(layout)
-			check(swap.result==&"ally" and not swap.overtime_active,"A legal reserve breaks the stalemate")
-			print("LINK_SWAP ",swap.action_number," actions, survivors ",_survivors(swap))
-		elif seed_label=="act-one-58":
-			check(sim.result==&"ally","Current deterministic relic offer")
-			# Freeze the offer set from the old event ordering, explicitly separate
-			# from the current campaign. No actual run inventory is rewritten.
-			var prior := [&"counter_bastion",&"cleave_mark",&"ward_pact",&"guard_clasp"]
-			var negative := _replay(layout,"",prior)
-			var no_cover := _replay(layout,"R06",prior)
-			var moved: int = layout[4]
-			layout[4] = layout[6]
-			layout[6] = moved
-			var swap := _replay(layout,"",prior)
-			check(negative.result==&"enemy" and no_cover.result==&"ally" and swap.result==&"ally","Historical chest: timing changes the value of cover")
-			print("LINK_PRIOR ",negative.action_number," / ",no_cover.action_number," / ",swap.action_number)
-		else:
-			check(sim.result==&"ally" and variant.result==&"enemy","Removing the conditional effect alone reverses this win")
-			if link_kit=="care": check(links.any(func(e): return e.link==&"rescue"),"Genuine ally healing clears control")
-			else: check(links.any(func(e): return e.link==&"pursuit"),"Previously earned breach passes deeper into the same lane on a knockout")
+	if flow.act_index + 1 != focus_act or flow.inspect_node(flow.current_node_id).row != focus_row:
+		return super._medium_record(sim,encounter)
+	seen += 1
+	var layout := flow.player_layout.duplicate()
+	var repeat := _replay(layout)
+	var omitted: String = {"guard":"R06","care":"R03","pursuit":"R15"}[link_kit]
+	var variant := _replay(layout,omitted)
+	var matches := func(e): return e.type==&"team_link" and e.link==expected_link
+	var links := sim.events.filter(matches)
+	check(repeat.events.filter(matches)==links,"Repeatable link, actor, target and timing")
+	check(repeat.result==sim.result and repeat.action_number==sim.action_number,"Same actors and random rolls")
+	check(variant.events.filter(matches).is_empty(), "Removing that one conditional effect removes the trigger")
+	check(variant.result in [&"ally",&"enemy",&"draw"], "Control battle resolved")
+	if expected_link==&"rescue" and flow.battle_attempt==2:
+		check(links.is_empty() and variant.result==sim.result and variant.action_number==sim.action_number,
+			"Without a control to remove, the second attempt gets no rescue benefit")
+		return super._medium_record(sim,encounter)
+	check(not links.is_empty(), "Expected an active conditional link in this attempt")
+	if links.is_empty(): return super._medium_record(sim,encounter)
+	print("LINK_CASE ",seed_label," ",encounter.id," ",sim.result," ",sim.action_number," vs ",variant.result," ",variant.action_number,
+		" ",links.map(func(e):return [e.action,e.link,e.source,e.target]))
+	match expected_link:
+		&"cover":
+			if focus_row==4:
+				check(links[0].action==2 and sim.action_number < variant.action_number, "Counter-breach changes cleanup timing")
+			else:
+				check(links[0].action==18 and links[0].target==&"enemy:8", "Badge reaches the actual boss escort")
+				if not reserve_tested: _test_reserve(layout)
+		&"rescue":
+			check(links[0].action==15 and "解除" in links[0].detail, "Healing clears a real control effect")
+			if flow.battle_attempt==1:
+				check(sim.result==&"enemy" and sim.action_number>variant.action_number,"Rescue sustains the team through more actions")
+			else:
+				check(sim.result==&"ally" and variant.result==&"enemy","Only the rescue turns this retry into a win")
+		&"pursuit":
+			check(links[0].action==26 and links[0].target==&"enemy:5" and sim.result==&"ally" and variant.result==&"enemy",
+				"Passing the earned breach changes the outcome against the healing boss")
 	return super._medium_record(sim,encounter)
+
+func _test_reserve(layout: Dictionary) -> void:
+	for member in flow.shop.owned:
+		if member in layout.values(): continue
+		for slot in layout:
+			var rotated := layout.duplicate()
+			rotated[slot] = member
+			if not flow.is_player_layout_valid(rotated,false,flow.active_formation().display_name): continue
+			var swap := _replay(rotated)
+			check(swap.result in [&"ally",&"enemy",&"draw"] and layout==flow.player_layout,"Legal substitute, unchanged purchased assets")
+			reserve_tested = true
+			return

@@ -7,6 +7,7 @@ var result := ""
 const HEARTS := preload("res://scripts/ui/run_hearts.gd")
 var hearts := -1
 var heart_lost := false
+var hearts_spent := 0
 var _reveal := 0.0
 var _result_box: StyleBoxTexture
 var exit_button: Button
@@ -15,6 +16,10 @@ var log_button: Button
 const Paper := preload("res://scripts/ui/paper_ui.gd")
 const Forecast := preload("res://scripts/ui/opening_forecast.gd")
 const GUIDE := preload("res://scripts/ui/field_guide.gd")
+const THREAT_INFO := preload("res://scripts/run/threat_breakdown.gd")
+var marks := preload("res://scripts/ui/threat_strip.gd").new()
+var _encounter: EncounterDefinition
+var _guard_slot := 0
 @onready var relic_strip := preload("res://scripts/ui/relic_strip.gd").new()
 var _pointer := Vector2(-1000, -1000)
 const INK := Color("182e30")
@@ -85,6 +90,7 @@ func _ready() -> void:
 	journal.hide()
 	relic_strip.compact = true
 	add_child(relic_strip)
+	add_child(marks)
 	GUIDE.bind_to(self, _inspect_fighter)
 	resized.connect(_layout)
 	_layout()
@@ -116,7 +122,14 @@ func _layout() -> void:
 	journal.scale = Vector2.ONE*view_scale
 	relic_strip.position = origin + Vector2(30,41)*view_scale
 	relic_strip.scale = Vector2.ONE*view_scale
+	_fit_marks()
 	queue_redraw()
+
+func _fit_marks() -> void:
+	if not marks.visible: return
+	marks.size = marks.get_combined_minimum_size()
+	marks.position = origin + (buff_panel.get_center() - marks.size * 0.5) * view_scale
+	marks.scale = Vector2.ONE * view_scale
 
 func toggle_pause() -> void:
 	if journal.visible or fast_forward or result != "": return
@@ -175,22 +188,30 @@ func capture(sim: BattleSimulation) -> Dictionary:
 		var status := sim.effects.describe(u)
 		if u.is_controlled: status = "受控\n"+status
 		if u.is_healing_blocked: status = "禁疗\n"+status
+		var revives := 0
+		if u.team_id == &"enemy":
+			if &"rebirth" in sim.encounter_buff_runtime.ids and not sim.encounter_buff_runtime.revived.has(u.entity_id): revives += 1
+			if sim.challenge.rebirth_slot == int(String(u.slot_id)): revives += 1
 		var role := String(Paper.battle_role(u))
 		var art := Paper.character(role)
 		snapshot[u.entity_id] = {"team":u.team_id,"name":u.display_name,"id":role,"fighter":u,
-			"slot":int(String(u.slot_id)),"hp":u.current_hp,"max_hp":stats.max_hp,
+			"slot":int(String(u.slot_id)),"hp":u.current_hp,"max_hp":stats.max_hp,"revives":revives,
 			"energy":u.current_morale,"cap":u.morale_capacity,"souls":u.spirit_souls,
 			"threshold":u.spirit_threshold if u.profession == CharacterDefinition.Profession.SPIRIT_MEDIUM else 0,"spirit":u.is_spirit_form,"art":art,
 			"status":status.strip_edges(),"magic":stats.magic_attack > stats.physical_attack}
 	return snapshot
 
-func begin(sim: BattleSimulation, intro: String) -> void:
+func begin(sim: BattleSimulation, intro: String, fight: EncounterDefinition = null) -> void:
+	_encounter = fight
+	_guard_slot = THREAT_INFO.guard_for(fight,sim.units)
 	result = ""
 	_reveal = 0.0
 	_layout()
 	var left := 574 if sim.get_unit(&"ally",1) != null else 379
 	var right := 706 if sim.get_unit(&"enemy",1) != null else 901
 	buff_panel = Rect2(left,84,right-left,30)
+	marks.configure(sim.field_order.order,sim.encounter_buff_runtime.ids,true)
+	_fit_marks()
 	exit_button.hide()
 	for b in [pause_button, rate_button, skip_button]: b.show()
 	after = capture(sim)
@@ -218,11 +239,13 @@ func begin(sim: BattleSimulation, intro: String) -> void:
 		if not sim.encounter_buff_runtime.ids.is_empty(): order_caption += " +%d" % sim.encounter_buff_runtime.ids.size()
 	buff_detail = sim.encounter_buff_runtime.describe()
 	next_detail = buff_detail
+	marks.update_status(buff_detail)
 	var entry_links := PackedStringArray()
 	for e in sim.events:
 		if e.type == &"team_link" and e.action == 0:
 			entry_links.append(Forecast.link_text(sim,e))
 			_note(e.target,e.badge)
+		if e.type == &"difficulty_triggered": entry_links.append(e.message)
 		if e.type == &"field_order": _note(e.entity,e.label)
 		if e.type == &"control_blocked": _note(e.target,"挡住"+KeywordRuntime.control_name(e))
 		if e.type == &"encounter_buff_triggered": _note(e.entity,_buff_text(e))
@@ -232,6 +255,11 @@ func begin(sim: BattleSimulation, intro: String) -> void:
 	history.append(title+"  "+summary)
 	for link in entry_links: history[-1] += "\n  › 入场  "+link
 	if buff_names != "": history.append(buff_detail)
+	if _encounter != null:
+		var rules := THREAT_INFO.challenge(_encounter,_guard_slot)
+		if _encounter.difficulty > 0:
+			rules.append("难度 %d · 敌方生命 +%d%%，双攻 %s" % [_encounter.difficulty,_encounter.difficulty,THREAT_INFO.percent(_encounter.difficulty/250.0)])
+		if not rules.is_empty(): history.append("本场规则\n"+"\n".join(rules))
 	for id in notes: history.append(_name_of(id)+"  "+" / ".join(notes[id]))
 	impact = 0.0
 	length = 1.05
@@ -263,7 +291,7 @@ func finish(sim: BattleSimulation, outcome: String, caption: String, log_text: S
 			if event.type in [&"attack",&"skill"]: counts[event.team] += 1
 	else:
 		history.append(title)
-		if heart_lost: history.append("失去 1 颗心，剩余 %d 颗。" % hearts)
+		if heart_lost: history.append("失去 %d 颗心，剩余 %d 颗。" % [hearts_spent, hearts])
 	for b in [pause_button, rate_button, skip_button]: b.hide()
 	exit_button.text = caption
 	exit_button.disabled = false
@@ -288,6 +316,8 @@ func _reset() -> void:
 	effect = ""
 
 func _buff_text(e: Dictionary) -> String:
+	if not String(e.get("blocked_reason","")).is_empty():
+		return "%s · %s" % [EncounterBuffCatalog.DATA[e.buff_id][0],e.blocked_reason]
 	var stat := "生命" if e.buff_id in [&"rebirth",&"triage"] else "行动" if e.buff_id == &"impatience" else "气势"
 	return "%s · %s +%d" % [EncounterBuffCatalog.DATA[e.buff_id][0],stat,e.amount]
 
@@ -299,6 +329,8 @@ func _note(id: StringName, text: String) -> void:
 	if not notes[id].has(text): notes[id].append(text)
 
 func _process(delta: float) -> void:
+	if visible and marks.visible:
+		marks.update_status(buff_detail if time < impact else next_detail)
 	if visible and result != "" and _reveal < 1.0:
 		_reveal = minf(1.0, _reveal + delta / 0.42)
 		queue_redraw()
@@ -333,7 +365,7 @@ func play(sim: BattleSimulation, action: Dictionary, events: Array) -> void:
 		else: counts[u.team] += 1
 		var extra := ""
 		if action.get("source") == &"extra":
-			extra = {&"spirit":"通灵追击  ",&"imprint":"传令出手  ",&"delayed":"链末再动  "}.get(action.extra_kind,"额外出手  ")
+			extra = {&"spirit":"通灵追击  ",&"imprint":"传令出手  ",&"delayed":"链末再动  ",&"reinforcement":"首领增援  "}.get(action.extra_kind,"额外出手  ")
 		if not skipped:
 			var root_action: int = action.get("root_action",action.action)
 			_chain = _chain + 1 if action.get("source") == &"extra" and _root == root_action else 1
@@ -354,6 +386,9 @@ func play(sim: BattleSimulation, action: Dictionary, events: Array) -> void:
 		var result: String = HIT.get(String(hit.resolution.outcome),"")
 		details.append("%s %s%s" % [_name_of(hit.target),result," -%d" % hit.hp_lost if hit.hp_lost > 0 else ""])
 		if hit.resolution.has("field_order"): details[-1] += " · " + String(hit.resolution.field_order)
+		if hit.resolution.has("encounter_multiplier"):
+			details[-1] += " · 号令与词条合计 ×%s（%d → %d）" % [
+				String.num(hit.resolution.encounter_multiplier,6),hit.resolution.damage_before_encounter_buffs,hit.resolution.damage]
 		highlights.append(details[-1]+(" 阵亡" if after[hit.target].hp == 0 else ""))
 		if hit.hp_lost > 0 and hit.get("hp_after_hit",0) > 0: details[-1] += " · 余 %d" % hit.hp_after_hit
 	for e in events:
@@ -393,6 +428,9 @@ func play(sim: BattleSimulation, action: Dictionary, events: Array) -> void:
 			&"spirit_transformed":
 				transforms[e.entity] = e
 				_note(e.entity,"通灵复生" if e.revived else "通灵变身")
+			&"difficulty_triggered":
+				links.append(e.message)
+				if e.level == 70 and after.has(e.entity): _note(e.entity,"复生 +%d" % e.hp_after)
 			&"field_order":
 				_note(e.entity,e.label)
 			&"encounter_buff_triggered":
@@ -606,14 +644,8 @@ func _draw() -> void:
 	else:
 		_text(line,Vector2(440,678),804,16,MINT)
 	if buff_names != "":
-		_panel(buff_panel,Color("152e30ed"),12)
-		var detail := buff_detail if time < impact else next_detail
-		var label := buff_names if order_caption.is_empty() else order_caption
-		if detail.begins_with("号令已解除"): label = "号令解除" + (" +" + order_caption.get_slice("+",1) if "+" in order_caption else "")
-		elif "号令已暂停" in detail: label = "号令受制"
-		if buff_panel.size.x < 200 and label.length() > 9: label = "敌方强化 · 详情"
-		elif buff_panel.size.x > 200: label = "敌方强化   "+label
-		_text(label,buff_panel.get_center(),buff_panel.size.x-8,15,RED)
+		var frame := Rect2(buff_panel.get_center() - marks.size * 0.5 - Vector2(4,1),marks.size + Vector2(8,2))
+		_panel(frame,Color("152e30ed"),12)
 	if paused and pause_button.text == "继续": _text("已暂停",Vector2(640,144),170,19,GOLD)
 
 func _draw_result() -> void:
@@ -630,8 +662,8 @@ func _draw_result() -> void:
 		draw_colored_polygon(PackedVector2Array([end + Vector2.UP * 5, end + Vector2.RIGHT * 4, end + Vector2.DOWN * 5, end + Vector2.LEFT * 4]), accent)
 	_text(result, center - Vector2(0, 15), 220, 42, accent)
 	if heart_lost:
-		HEARTS.paint(self, center + Vector2(0, 31), hearts, 1.14, _reveal)
-		_text("失去 1 颗心" if hearts > 0 else "最后一颗心已失去", center + Vector2(0, 63), 280, 17, RED)
+		HEARTS.paint(self, center + Vector2(0, 31), hearts, 1.14, _reveal, hearts_spent)
+		_text("失去 %d 颗心" % hearts_spent if hearts > 0 else "失去 %d 颗心  ·  爱心耗尽" % hearts_spent, center + Vector2(0, 63), 280, 17, RED)
 	else:
 		_text("第 %d 回合    ·    共 %d 次出手" % [round_id, counts.ally + counts.enemy], center + Vector2(0, 32), 340, 17, WHITE)
 
@@ -818,6 +850,8 @@ func _inspect_fighter() -> Dictionary:
 	if id == &"": return {}
 	var u := _frame_unit(id)
 	var data := GUIDE.unit_data(u.fighter, "%s  ·  %d 号位" % ["我方" if u.team == &"ally" else "敌方",u.slot],u.id,u)
+	if u.team == &"enemy" and _encounter != null:
+		data.caption = THREAT_INFO.fighter_caption(_encounter,u.slot,_guard_slot,u.revives)
 	data.frame = inspection_frame(id)
 	data.anchor = Rect2(global_position + origin + (_pos(u)-Vector2(76,70))*view_scale, Vector2(152,140)*view_scale)
 	return data

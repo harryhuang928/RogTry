@@ -3,8 +3,8 @@ extends Resource
 ## Immutable catalog template. Progress and ownership live only in EquipmentInventory.
 
 const PATH := "res://data/equipment/catalog.json"
-# The glove branch trades one of three slots for a reliable opening.
-const ENTRY_MORALE := {"C07":25, "R07":25, "R08":25, "R13":25, "R12":50, "E05":50}
+# Activation bonuses apply before the party's opening effects.
+const ENTRY_MORALE := {"C07":20, "R07":25, "R08":25, "R13":25, "R12":50, "E05":50, "B01":25, "B05":20}
 const MAX_ENTRY_BONUS := 50
 const STAT_NAMES := {"hp": "max_hp", "pa": "physical_attack", "ma": "magic_attack", "pd": "physical_defense", "md": "magic_defense", "crit": "critical_rate", "anti": "anti_critical_rate", "break": "break_rate", "block": "block_rate", "hit": "hit_rate", "evasion": "evasion_rate"}
 const LABELS := {"hp": "生命", "pa": "物攻", "ma": "魔攻", "pd": "物防", "md": "魔防", "crit": "暴击", "anti": "抗暴", "break": "破击", "block": "格挡", "hit": "命中", "evasion": "闪避"}

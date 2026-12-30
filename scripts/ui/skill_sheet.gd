@@ -2,6 +2,12 @@ extends RefCounted
 ## Player-facing copy, built from the effective skills and bindings of this unit.
 ## Reports and replays keep their original machine-readable summaries.
 const TERMS := {
+	"max_life": ["最大生命", "入场的生命上限包含敌阵、将领、生命强化、难度和固定入场加成。不满血时，实际回复不会超过缺少的生命。"],
+	"final_damage": ["最终伤害", "号令和词条按乘法叠加。攻击未命中或被免疫时没有伤害，超限扣血单独计算。"],
+	"revive": ["复生", "本次阵亡后立即恢复 30% 最大生命，不回气、不重复入场、不赠送行动。拥有两次时，每次阵亡只消耗一次。"],
+	"resolve_morale": ["气势", "达到当前技能的门槛后可释放大招。增减均受角色的气势容量限制。"],
+	"overtime": ["超限", "超过常规战斗的回合限制后，行动者会直接失去生命。这项扣除不受增伤、减伤或免疫影响。"],
+	"command_lane": ["同路", "阵位在同一横排。上路为 1、4、7 号，中路为 2、5、8 号，下路为 3、6、9 号。"],
 	"ward": ["攻击免疫", "抵消命中自己的攻击，未命中或被穿透时不消耗。技能授予的免疫最多 2 层，持续到下一大回合结束。"],
 	"shared_ward": ["共御", "全队共用免疫层数，优先于个人攻击免疫结算。"],
 	"immunity_pierce": ["免疫穿透", "本次攻击绕过目标的共御和个人攻击免疫，不扣层数。"],

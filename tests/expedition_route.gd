@@ -16,6 +16,23 @@ func transact(flow: RunFlowState, action: String, data: Array) -> bool:
 	if not ok: errors.append("Rejected "+action+str(data))
 	return ok
 
+# Fill the carry first when requested. Otherwise prefer the least equipped
+# eligible teammate. Keep a duplicate in reserve when nobody can wear it.
+static func recipient(bag: EquipmentInventory, uid: int, team: Array, preferred := -1) -> int:
+	var best := -1
+	var least := EquipmentInventory.SLOT_COUNT
+	for member: int in team:
+		var slot := bag.quick_slot(uid, member, false)
+		if slot < 0 or not bag.conflict_for_move(uid, member, slot, true).is_empty(): continue
+		if member == preferred: return member
+		var count := 0
+		for i in EquipmentInventory.SLOT_COUNT:
+			if bag.at(member, i) >= 0: count += 1
+		if count < least:
+			best = member
+			least = count
+	return best
+
 func shop(flow: RunFlowState, investment_order: Array = []) -> void:
 	var store := flow.shop
 	var order := [7,9,10,8,2,3,6,0,12,16,5,1,13,14,15,4,11]
@@ -36,8 +53,8 @@ func shop(flow: RunFlowState, investment_order: Array = []) -> void:
 			if rank > score:
 				best = pos
 				score = rank
-		if best<0 or (store.owned.size()<3 and score<15 and store.refresh_count<2 and store.gold>=17):
-			if store.refresh_cost()<=4 and store.gold>=15+store.refresh_cost() and flow.refresh_shop(store.revision,flow.run_id): continue
+		if best<0 or (store.owned.size()<3 and score<15 and store.refresh_count<2):
+			if store.refresh_cost()<=4 and store.gold>=int(store.rules.prices.C)+store.refresh_cost() and flow.refresh_shop(store.revision,flow.run_id): continue
 			if best<0: break
 		var q := store.quote(best)
 		if not flow.buy_character(best,store.revision,flow.run_id,&"A" if q.needs_route else &""):
@@ -55,21 +72,15 @@ func shop(flow: RunFlowState, investment_order: Array = []) -> void:
 		chosen += 1
 	while bag.loose_parts().size()>=2:
 		if not transact(flow,"combine",bag.loose_parts().slice(0,2)): break
-	var slots := {}
 	for uid in bag.instances:
 		var record: Dictionary = bag.instances[uid]
-		if record.owner!=-1: slots[record.owner] = int(slots.get(record.owner,0))+1
-	for uid in bag.instances:
-		var record: Dictionary = bag.instances[uid]
-		if record.owner!=-1 or uid in bag.loose_parts(): continue
-		var dest := core
-		if slots.get(core,0)>=3:
-			for candidate in team:
-				if slots.get(candidate,0)<slots.get(dest,0): dest = candidate
-		var slot := int(slots.get(dest,0))
-		if slot>=3: break
-		if not flow.move_equipment(uid,dest,slot,bag.revision,flow.run_id): errors.append("wear")
-		slots[dest] = slot+1
+		if record.owner != -1 or bag.is_part(uid): continue
+		var dest := recipient(bag, uid, team, core)
+		if dest < 0: continue
+		var slot := bag.quick_slot(uid, dest, false)
+		if not flow.move_equipment(uid,dest,slot,bag.revision,flow.run_id):
+			errors.append("wear " + record.definition)
+			return
 		equipped.append(uid)
 	for key in ["basic","ultimate"]:
 		for member in team:
@@ -82,7 +93,6 @@ func shop(flow: RunFlowState, investment_order: Array = []) -> void:
 				if not preload("res://scripts/skills/workshop_patterns.gd").compatible(unit,key,mark): continue
 				transact(flow,"forge",[member,key,mark])
 				break
-	print("BUILD act=",flow.act_index+1," row=",flow.inspect_node(flow.current_node_id).row," core=",core," worn=",slots," claims=",chosen)
 
 # Save free choices until the drops are known. Never inspect a future drop,
 # enemy roll, or the probe results. All moves go through the player APIs.
@@ -110,14 +120,15 @@ func _command(flow: RunFlowState, team: Array, core: int) -> bool:
 		if not transact(flow,"forge",[issuer,"ultimate","传令"]): return false
 	for member in [issuer,striker]:
 		if bag.morale_bonus(member) >= 50: continue
-		if flex_kit and member == striker and _scope_ready(bag): continue
-		var available := {"C03":[],"C07":[],"C01":[]}
+		if flex_kit and member == striker and _relay_ready(bag): continue
+		if bag.at(member, 0) >= 0 and bag.at(member, 1) >= 0 and bag.at(member, 2) >= 0: continue
+		var available := {"C03":[],"C07":[],"C01":[],"C12":[]}
 		for uid in bag.loose_parts():
 			var id: String = bag.instances[uid].definition
 			if id in available: available[id].append(uid)
 		var needed := ["C07","C03" if not available.C03.is_empty() else "C07"]
-		if flex_kit and member==striker and not available.C01.is_empty():
-			needed[1] = "C01"
+		if flex_kit and member==striker and (not available.C01.is_empty() or not available.C12.is_empty()):
+			needed = ["C01","C12"]
 		var used := []
 		var missing := []
 		for kind in needed:
@@ -136,11 +147,11 @@ func _command(flow: RunFlowState, team: Array, core: int) -> bool:
 			if not flow.move_equipment(uid,member,destination,bag.revision,flow.run_id):
 				errors.append("Opening item rejected")
 				return false
-	if flow.workshop.stamps > 0 and (bag.morale_bonus(striker) >= 50 or (flex_kit and _scope_ready(bag))) and not flow.shop.owned[striker].get("imprints",{}).has("ultimate"):
+	if flow.workshop.stamps > 0 and (bag.morale_bonus(striker) >= 50 or (flex_kit and _relay_ready(bag))) and not flow.shop.owned[striker].get("imprints",{}).has("ultimate"):
 		if not transact(flow,"forge",[striker,"ultimate","蓄势"]): return false
 	return true
 
-func _scope_ready(bag: EquipmentInventory) -> bool:
+func _relay_ready(bag: EquipmentInventory) -> bool:
 	for item in bag.instances.values():
-		if item.owner == striker and item.definition == "R07": return true
+		if item.owner == striker and item.definition == "B01": return true
 	return false

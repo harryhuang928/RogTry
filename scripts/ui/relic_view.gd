@@ -6,6 +6,8 @@ signal chosen
 const CATALOG := preload("res://scripts/relics/relic_catalog.gd")
 var _title: Label
 var _hint: Label
+var _wallet := Label.new()
+var _offered_count := 3
 var _hearts := preload("res://scripts/ui/run_hearts.gd").new()
 var _items: GridContainer
 var _body: VBoxContainer
@@ -42,7 +44,13 @@ func _ready() -> void:
 	_hearts.offset_right = -28
 	_hearts.offset_top = 24
 	_hearts.offset_bottom = 58
-	_hint = PAPER.label(_body, "", 17, Color("ffe3a9"))
+	var note := HBoxContainer.new()
+	note.alignment = BoxContainer.ALIGNMENT_CENTER
+	_body.add_child(note)
+	_hint = PAPER.label(note, "", 17, Color("ffe3a9"))
+	preload("res://scripts/ui/currency.gd").coin(note)
+	note.add_child(_wallet)
+	PAPER.Journal.heading(_wallet, 20, PAPER.IVORY)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.custom_minimum_size.x = 300
 	_scroll = ScrollContainer.new()
@@ -59,9 +67,9 @@ func _ready() -> void:
 
 func _fit() -> void:
 	if _scroll == null: return
-	_body.custom_minimum_size.x = clampf(size.x - 218, 340, 1240)
+	_body.custom_minimum_size.x = clampf(size.x - 218, 340, minf(1240.0, _offered_count * 378.0 + 35.0))
 	_scroll.custom_minimum_size.y = clampf(size.y - 166, 240, 540)
-	_items.columns = 3 if size.x >= 1040 else 1
+	_items.columns = _offered_count if size.x >= 1040 else 1
 
 func _offer(id: StringName, flow: RunFlowState, replacing: bool, held: bool) -> Button:
 	var panel := PanelContainer.new()
@@ -108,13 +116,21 @@ func _offer(id: StringName, flow: RunFlowState, replacing: bool, held: bool) -> 
 
 func present(flow: RunFlowState) -> void:
 	if flow.phase != &"choosing_relic": return
-	var replacing := flow.act_index > 0
-	_hearts.sync(flow.hearts)
+	var adding := flow.act_index > 0 and flow.difficulty >= 80
+	var replacing := flow.act_index > 0 and not adding
+	_offered_count = maxi(1,flow.opening_relic_choices.size())
+	_hearts.sync(flow.hearts,flow.difficulty)
 	_fit()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.text = "幕首遗物" if replacing else "幕首馈赠"
-	_hint.text = "保留或更换幕首遗物，其他遗物不变    ·    当前 %d 金币" % flow.shop.gold if replacing else "选择一件本局生效的遗物，携带 %d 金币进入商店" % flow.shop.gold
+	_title.text = "额外获得幕首遗物" if adding else "幕首遗物" if replacing else "幕首馈赠"
+	_hint.text = "保留或更换幕首遗物，其他遗物不变" if replacing else "选择一件本局生效的遗物，携带军饷进入商店"
+	if adding:
+		var kept := PackedStringArray()
+		for id in CATALOG.opening_ids():
+			if id in flow.relic_ids: kept.append(CATALOG.name_of(id))
+		_hint.text = "保留 " + "、".join(kept) + "，再取一件"
+	_wallet.text = str(flow.shop.gold)
 	for child in _items.get_children():
 		_items.remove_child(child)
 		child.queue_free()

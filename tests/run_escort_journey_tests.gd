@@ -30,11 +30,10 @@ func run() -> void:
 	check(flow.shop.gold == 59 and flow.shop.refresh_count == 1,"Pay for one refresh")
 	for slot in [1,3]: await press("Buy%d" % slot)
 	check(flow.shop.owned.has(0) and flow.shop.owned.has(7) and flow.shop.gold == 29,"Buy guard and Amy")
-	await press("Open_claim")
 	for i in 2:
+		store.gear.open_box()
 		await press("Pick_C03")
 		await press("WorkshopConfirm")
-	await press("WorkshopBack")
 	parts = bag.loose_parts()
 	check(parts.map(func(uid): return bag.instances[uid].definition) == ["C14","C07","C03","C03"],"Claim two belts")
 	if parts.size() != 4:
@@ -60,11 +59,19 @@ func run() -> void:
 	await click(store._leave)
 	await _enter(&"r05_c2")
 	check(flow.current_event() != null and flow.current_event().id == &"crossroad_supplies","Reach the crossroads")
-	await press("ChooseEvent_stamp")
+	var gold := flow.shop.gold
+	var stamps := flow.workshop.stamps
+	var supplies := flow.workshop.supplies
+	await press("ChooseEvent_supplies")
 	await press("ContinueEvent")
-	check(flow.phase == &"choosing" and flow.workshop.stamps == 2 and flow.shop.gold == 60,"Keep both marks and all remaining gold")
+	check(flow.phase == &"choosing" and flow.workshop.supplies == supplies + 1,"Crossroads grants one unopened equipment box")
+	check(flow.workshop.stamps == stamps and flow.shop.gold == gold,"Supplies do not alter stamps or gold")
 	await _enter(&"r06_c1")
-	check(flow.current_encounter().id == &"content_suppression_elite" and flow.current_encounter().order.get("kind") == "drum","Elite drum encounter")
+	var encounter := flow.current_encounter()
+	check(encounter != null and encounter.id == &"content_suppression_elite" and encounter.order.get("kind") == "drum","Elite drum encounter")
+	if encounter == null or game.battle_view == null:
+		quit(1)
+		return
 	await _verify_entry(game.battle_view)
 	game.queue_free()
 	await settle()
@@ -74,29 +81,23 @@ func run() -> void:
 func _verify_entry(field) -> void:
 	check(field.placements == TEAM,"Keep the deployed squad")
 	var panel = field.formation_ui
-	if not panel.showing_forecast: await click(panel.forecast_button)
 	var text: String = panel.effects.get_parsed_text()
 	var entry := "替队友挡住控制，补 1 层攻击免疫"
-	check(panel.effects.is_visible_in_tree() and text.count(entry) == 1,"Show the actual entry protection once")
-	check("入场时已受制" in text,"Drum suppression is summarized before first action")
-	var first_line := text.get_slice("\n",0)
-	for label in ["入场","我5 护航员","我2 守卫","安魂坠",entry]:
-		check(label in first_line,"Entry link precedes turn one: " + label)
-	check("守护者徽章" in text and "破甲 20%" in text,"Preview the follow-up when the ward is spent")
-	var preview: Array = field.first_round().actions
-	check(field.simulation.action_number == 0 and preview[1].resolution.outcome == &"IMMUNE","The preview predicts the second action without advancing combat")
+	check(panel.effects.is_visible_in_tree() and "震鼓" in text and "同路" in text,"The order states the lane and effect")
+	check(entry not in text and "入场时已受制" not in text and "守护者徽章" not in text,"Save resolved events for the live battle log")
+	check(field.simulation.action_number == 0 and not field.has_method("first_round"),"Inspection cannot advance or predict combat")
 	var cells: Dictionary = field._cells[&"ally"]
 	await click(panel.edit_button)
+	var box: Button = field.get_node("%Roster/BenchSupply/PartsBox")
+	check(box.is_visible_in_tree() and box.get_node("BoxCount").text == "×%d" % game.flow.workshop.supplies,"Unopened box follows the team into preparation")
 	await gesture(center(cells[5]),center(cells[8]))
 	await click(panel.done_button)
-	if not panel.showing_forecast: await click(panel.forecast_button)
-	check(field.placements[8] == ESCORT and entry not in panel.effects.get_parsed_text(),"The escort cannot cover a guard two slots ahead")
+	check(field.placements[8] == ESCORT and text == panel.effects.get_parsed_text(),"Moving the escort does not expose a predicted outcome")
 	check(field.simulation.get_unit(&"ally",2).is_controlled,"The same drum now stuns the guard")
 	await click(panel.edit_button)
 	await gesture(center(cells[8]),center(cells[5]))
 	await click(panel.done_button)
-	if not panel.showing_forecast: await click(panel.forecast_button)
-	check(field.placements == TEAM and panel.effects.get_parsed_text() == text,"Restoring the adjacent escort restores the exact forecast")
+	check(field.placements == TEAM and panel.effects.get_parsed_text() == text,"Restoring the adjacent escort keeps the same public rules")
 	await click(field._start_button)
 	var stage = field.stage
 	var sim: BattleSimulation = field.simulation
@@ -111,7 +112,7 @@ func _verify_entry(field) -> void:
 	var links := sim.events.filter(func(e): return e.type == &"team_link" and e.source == &"ally:5")
 	check(links.map(func(e): return [e.action,e.link,e.target]) == [[0,&"protect",&"ally:2"],[2,&"cover",&"enemy:2"]],"The same escort supplies protection and retaliation")
 	check(sim.events.any(func(e): return e.type == &"immunity_consumed" and e.action == 2 and e.owner == &"ally:5" and e.protected == [&"ally:2"]),"Consume the escort's shield")
-	check(sim.events.any(func(e): return e.type == &"attack" and e.action == 2 and e.targets == preview[1].targets and e.hp_lost == 0),"The projected hit is negated")
+	check(sim.events.any(func(e): return e.type == &"attack" and e.action == 2 and e.target == &"ally:2" and e.hp_lost == 0),"The hit is negated")
 	check(sim.events.any(func(e): return e.type == &"keyword_effect" and e.action == 2 and e.target == &"ally:4" and e.applied and e.amount == 20 and "守护者徽章" in String(e.binding)),"The badge feeds Amy")
 	check("\n".join(stage.history).count(entry) == 1 and "反施破甲 20%" in str(stage.history),"No replay of the intro during combat")
 	print("SUPPLY_71: ",field.placements," rounds=",sim.round_number," actions=",sim.action_number," links=",links)

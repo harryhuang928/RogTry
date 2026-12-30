@@ -47,7 +47,7 @@ func equip(inv: EquipmentInventory, id: String, owner: int = 1, slot: int = 0) -
 
 func catalog_and_stats() -> bool:
 	var inv := EquipmentInventory.new()
-	check(inv.catalog.size() == 48, "All 48 definitions loaded")
+	check(inv.catalog.size() == 54, "All 54 definitions loaded")
 	var counts := {"普通": 0, "稀有": 0, "史诗": 0}
 	var restricted := 0
 	var growth := 0
@@ -78,7 +78,7 @@ func catalog_and_stats() -> bool:
 		check(inv.move(uid, -1, -1, owned(), inv.revision), "Unequip " + id)
 		inv.apply_to(recruit, 1)
 		check(recruit.get_stats().physical_attack == base.physical_attack and recruit.get_stats().max_hp == base.max_hp, "Removed stats without drift " + id)
-	check(counts == {"普通":18,"稀有":18,"史诗":12} and restricted == 4 and growth == 3 and quests == 3, "Catalog composition")
+	check(counts == {"普通":18,"稀有":22,"史诗":14} and restricted == 9 and growth == 3 and quests == 3, "Catalog composition")
 	return true
 
 func shop_transactions() -> bool:
@@ -93,7 +93,7 @@ func shop_transactions() -> bool:
 	check(not shop.buy_equipment(1, shop.revision) and shop.gold == 8, "Unaffordable is atomic")
 	check(not shop.buy_equipment(-1, shop.revision), "Invalid slot")
 	shop.gold = 100
-	shop.equipment_offers[0] = "C12"
+	shop.equipment_offers[0] = "R11"
 	check(not shop.buy_equipment(0, shop.revision), "Restricted dodge is not sold")
 	shop.equipment_offers[0] = "C01"
 	check(shop.buy_equipment(0, shop.revision) and shop.equipment.instances.size() == 2, "Duplicate definitions produce distinct instances")
@@ -153,7 +153,7 @@ func three_slots_and_transfer() -> bool:
 	check(inv.move(d, 2, 2, owned(), inv.revision) and inv.instances[d].layers == 3 and inv.instances[d].progress == 1, "Transfer retains growth")
 	var sword := RunUnit.create(ROSTER.characters[1], &"sword")
 	inv.apply_to(sword, 1)
-	check(sword.get_stats().physical_attack == 16800 and sword.get_stats().physical_defense == 1000, "Old owner retains only remaining gear")
+	check(sword.get_stats().physical_attack == 15000 and sword.get_stats().physical_defense == 1000, "Old owner retains only remaining gear")
 	var mage := RunUnit.create(ROSTER.characters[2], &"mage")
 	inv.apply_to(mage, 2)
 	check(mage.get_stats().physical_attack == 8700, "New owner receives mature portion")
@@ -324,11 +324,11 @@ func ui_and_battle() -> bool:
 		ui.flow.player_promotions = owned()
 		ui.flow.player_layout = {2:1,4:0,5:2}
 		ui.shop_view.sync()
-		ui.shop_view.find_child("Open_claim",true,false).pressed.emit()
-		var page = ui.shop_view.workshop_page
+		ui.shop_view.gear.open_box()
+		var page = ui.shop_view.gear._guide
 		page.find_child("Pick_C01",true,false).pressed.emit()
 		page.find_child("WorkshopConfirm",true,false).pressed.emit()
-		page.find_child("WorkshopBack",true,false).pressed.emit()
+		await process_frame
 		check(ui.flow.shop.gold == 50 and ui.flow.workshop.supplies == 0 and ui.flow.shop.equipment.instances.size() == 1, "Workshop exchanges one earned supply without spending gold")
 		var view = ui.shop_view
 		view._bag.get_child(0).pressed.emit()
@@ -343,7 +343,7 @@ func ui_and_battle() -> bool:
 		check(guide.pinned and "18000" in guide.body.get_parsed_text(), "Equipped attack in inline character info")
 		guide.dismiss()
 		for control: Control in [view,view._team,view._bag]: check(ui.get_viewport_rect().grow(1).encloses(control.get_global_rect()), "Inline loadout fits " + str(dimensions))
-		check(ui.flow.shop.equipment.catalog.size() == 48, "Removing codex preserves all equipment definitions")
+		check(ui.flow.shop.equipment.catalog.size() == 54, "Removing codex preserves all equipment definitions")
 		ui.shop_view.leave_shop()
 		ui.select_node(ui.flow.get_available_nodes()[0])
 		ui.confirm_enter()

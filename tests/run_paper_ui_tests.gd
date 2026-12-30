@@ -56,7 +56,11 @@ func run() -> void:
 	var view = ui.formation_ui
 	check(not view.editing and not view.roster_panel.visible, "Room opens at primary preview")
 	check(ui.get_node("Margin/Layout/Boards/Enemy").visible and ui._start_button.visible, "Preview shows enemies and start")
-	check(ui._phase_label.text.contains("生命强化"), "Battle-only buff is visible before starting")
+	var vitality: Button = view.marks.get_node("Buff_vitality")
+	check(vitality.is_visible_in_tree() and vitality.accessibility_name == "生命强化" and vitality.get_node("Insignia").symbol == "vitality", "The correct encounter badge is visible before battle")
+	var inspect_buff: Callable = vitality.get_meta(&"inspection_source")
+	var buff: Dictionary = inspect_buff.call()
+	check("50%" in buff.preview and "仅本场生效" in buff.caption and "应对" in buff.body,"Badge inspection explains the amount, scope and response")
 	for key in Paper.ART:
 		check(Paper.character(key) != null and Paper.character(key, true) != null, "Art resolves for " + key)
 	for key in ["button_normal", "panel_light", "slot_normal", "equipment_slot"]:
@@ -68,11 +72,14 @@ func run() -> void:
 		view.finish_editing()
 		await settle()
 		await capture("preview-%d" % resolution.x)
-		check(view.summary.visible and view.effects.text.contains("生命强化"), "Preview shows actual encounter effect")
+		check(view.summary.visible and view.effects.text.contains("生命强化") and "50%" in view.effects.text, "Preview shows actual encounter effect")
+		check(view.summary.get_global_rect().encloses(vitality.get_global_rect()) and vitality.size.x >= 40 and vitality.size.y >= 40, "Badge has a readable, fully visible target")
+		check(view.effects.scroll_active and view.effects.get_theme_font_size("normal_font_size") >= 16, "Full enemy effect is readable and scrollable")
 		check(ui.get_node("%AllyGrid").size.x < ui.size.x * 0.30, "Compact preview grid")
 		await click(view.enemy_button)
 		await settle()
 		check(view.enemy_popup.visible and view.enemy_body.size.x > 250, "Enemy detail beside compact formation")
+		check(view.enemy_marks.get_node("Buff_vitality").is_visible_in_tree() and "生命强化" in view.enemy_body.text, "Enemy popup has the same readable badge")
 		await capture("enemy-%d" % resolution.x)
 		view.enemy_popup.hide()
 		await settle()

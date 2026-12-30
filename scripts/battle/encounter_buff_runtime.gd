@@ -58,9 +58,13 @@ func damage_multiplier(attacker: BattleUnit, target: BattleUnit) -> float:
 	return result
 
 func trigger(id: StringName, unit: BattleUnit, amount: int) -> void:
-	battle._record({"type": &"encounter_buff_triggered", "buff_id": id,
+	var event := {"type": &"encounter_buff_triggered", "buff_id": id,
 		"entity": unit.entity_id, "actor_name": unit.display_name, "amount": amount,
-		"ally_actions": ally_actions, "hp_after": unit.current_hp, "morale_after": unit.current_morale})
+		"ally_actions": ally_actions, "hp_after": unit.current_hp, "morale_after": unit.current_morale}
+	if amount == 0:
+		if id == &"triage": event["blocked_reason"] = "禁疗" if unit.is_healing_blocked else "生命已满"
+		elif id in [&"fervor", &"initiative"]: event["blocked_reason"] = "气势已满"
+	battle._record(event)
 
 func describe() -> String:
 	var text := CATALOG.describe(ids)

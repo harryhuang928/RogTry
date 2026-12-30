@@ -26,15 +26,13 @@ static func skill_of(skill: AttackSkillDefinition) -> Dictionary:
 		"deals_damage": skill.deals_damage, "extra_action_target": skill.extra_action_target,
 		"target": target_of(skill.target_keyword), "validation_errors": skill.validation_errors()}
 
-static func recruit(index: int, route: StringName = &"", tier: int = 0) -> RunUnit:
-	var value := RUN.create(ROSTER.characters[index], StringName("audit_%d" % index))
-	for level in range(tier):
-		if not value.promote(route): return null
-	return value
+static func recruit(index: int, route: StringName = &"", grade: int = 0) -> RunUnit:
+	return RecruitmentShop.make_recruit(ROSTER.characters[index],
+		{"route": route, "tier": mini(grade, 2), "grade": grade}, StringName("audit_%d" % index))
 
-static func snapshot(index: int, route: StringName, tier: int) -> Dictionary:
-	var unit := recruit(index, route, tier)
-	if unit == null: return {"error": "Invalid promotion", "index": index, "route": route, "tier": tier}
+static func snapshot(index: int, route: StringName, grade: int) -> Dictionary:
+	var unit := recruit(index, route, grade)
+	if unit == null: return {"error": "Invalid promotion", "index": index, "route": route, "grade": grade}
 	var bindings: Array = []
 	for binding: SkillBinding in unit.get_bindings():
 		bindings.append({"id": binding.binding_id, "trigger": binding.trigger, "skill": binding.skill_filter,
@@ -45,7 +43,7 @@ static func snapshot(index: int, route: StringName, tier: int) -> Dictionary:
 	if unit.profession == CharacterDefinition.Profession.SPIRIT_MEDIUM:
 		forms.spirit = {"basic": skill_of(unit.get_spirit_basic_skill()), "ultimate": skill_of(unit.get_spirit_ultimate_skill())}
 	return {"index": index, "id": unit.definition_id, "name": unit.display_name, "base_name": ROSTER.characters[index].display_name,
-		"route": route, "tier": tier, "grade": ["C", "B", "A"][tier], "stats": stats_of(unit.get_stats()),
+		"route": route, "tier": unit.promotion_tier, "grade": RecruitmentShop.GRADES[grade], "stats": stats_of(unit.get_stats()),
 		"forms": forms, "bindings": bindings, "description": unit.describe_build(),
 		"hero_hp": unit.get_hero_skill().amount if unit.get_hero_skill() != null else 0,
 		"soul": {"mode": unit.get_soul_mode(), "threshold": unit.spirit_threshold,
@@ -69,10 +67,10 @@ static func generate() -> Dictionary:
 		variants.append(snapshot(index, &"", 0))
 		if ROSTER.characters[index].build_path.is_empty(): continue
 		for route: StringName in [&"A", &"B"]:
-			for tier in [1, 2]: variants.append(snapshot(index, route, tier))
-	return {"schema": "character-capabilities-v1", "date": "2026-12-01",
+			for grade in [1, 2, 3]: variants.append(snapshot(index, route, grade))
+	return {"schema": "character-capabilities-v2", "date": "2026-12-30",
 		"config_version": JSON.stringify(sources, "", true).sha256_text(), "source_sha256": sources,
-		"scope": "Read-only resource audit; C/B/A panels exclude equipment and entry effects. Probes are lab fixtures, not shop availability evidence.",
+		"scope": "C/B/A/S panels exclude equipment and entry effects. A and S share tier 2. Probes use fixed lab fixtures.",
 		"rules": {"initial_morale": RULES.initial_morale, "ultimate_threshold": RULES.ultimate_threshold,
 			"ultimate_cost": RULES.ultimate_cost, "basic_morale": RULES.basic_attack_morale,
 			"received_morale": RULES.hit_received_morale, "shared_ward_scope": RULES.shared_ward_scope},
@@ -86,7 +84,7 @@ static func startup_probes() -> Array:
 	var catalog := CATALOG.new()
 	var results: Array = []
 	for strategy: String in teams:
-		for tier in range(3):
+		for grade in range(4):
 			for threat: String in ["damage_1", "heal_1", "ward_1"]:
 				var party := {}
 				var enemy := {}
@@ -95,8 +93,9 @@ static func startup_probes() -> Array:
 					var slot: int = [2, 4, 5, 6, 8][i]
 					var index: int = teams[strategy][i]
 					var route: StringName = &"B" if strategy == "control" else &"A"
-					party[slot] = recruit(index, route if tier > 0 else &"", tier)
-					roster_snapshot.append({"slot": slot, "id": party[slot].definition_id, "tier": tier,
+					party[slot] = recruit(index, route if grade > 0 else &"", grade)
+					roster_snapshot.append({"slot": slot, "id": party[slot].definition_id, "tier": party[slot].promotion_tier,
+						"grade": RecruitmentShop.GRADES[grade],
 						"route": party[slot].promotion_route, "equipment": [], "stats": stats_of(party[slot].get_stats())})
 					var enemy_id: String = ["neutral_guard", "neutral_archer", threat, "neutral_archer", "neutral_guard"][i]
 					enemy[slot] = RUN.create(catalog.character(enemy_id), StringName("lab_%d" % slot))
@@ -121,7 +120,8 @@ static func startup_probes() -> Array:
 						"souls_before_reset": resets[0].souls_before if not resets.is_empty() else fighter.spirit_souls, "alive_end": fighter.is_alive(),
 						"first_ultimate": ultimates[0] if not ultimates.is_empty() else null,
 						"first_spirit": spirits[0] if not spirits.is_empty() else null})
-				results.append({"seed": seed_value, "strategy": strategy, "tier": tier, "node": "isolated_lab_" + threat,
+				results.append({"seed": seed_value, "strategy": strategy, "tier": mini(grade, 2),
+					"grade": RecruitmentShop.GRADES[grade], "node": "isolated_lab_" + threat,
 					"roster": roster_snapshot, "gold": null, "spending": null, "availability": "not measured; hand-authored fixture",
 					"result": sim.result, "phase": sim.phase, "rounds": sim.round_number, "steps": steps,
 					"actual_actions": sim.action_number, "native_seconds": null, "combatants": combatants, "events": sim.events.duplicate(true)})

@@ -26,7 +26,7 @@ func enter_act() -> void:
 	if not _started:
 		_started = true
 		supplies += 1
-		receipt = "开局自选散件 ×1  ·  可留到获得随机散件后再选"
+		receipt = "散件装备箱 ×1  ·  双击备战席箱子可选装备"
 
 func victory(room: StringName, row: int, flow: RefCounted = null) -> void:
 	var notes := PackedStringArray()
@@ -34,7 +34,12 @@ func victory(room: StringName, row: int, flow: RefCounted = null) -> void:
 	if flow != null and (opening or (room == &"elite" and first_elite)):
 		# The drop is tied to this node, independent of purchases, refreshing, and combat rolls.
 		var rng := RunRandom.create_rng(flow.root_seed, flow.act.id, &"part_drop", flow.current_node_id)
-		var part: String = PARTS[rng.randi_range(0, PARTS.size() - 1)]
+		# Keep the five legacy outcomes in their original stream. An independent
+		# 1/6 replacement gives each part (including boots) equal probability.
+		var legacy_count := PARTS.size() - 1
+		var part: String = PARTS[rng.randi_range(0, legacy_count - 1)]
+		if RunRandom.create_rng(flow.root_seed, flow.act.id, &"part_drop_v2", flow.current_node_id).randi_range(0, legacy_count) == 0:
+			part = PARTS.back()
 		var bag: EquipmentInventory = flow.shop.equipment
 		var uid := bag.acquire(part)
 		flow.visit_history[-1][&"part_drop"] = {"definition": part, "instance": uid}
@@ -44,21 +49,21 @@ func victory(room: StringName, row: int, flow: RefCounted = null) -> void:
 		notes.append("锻印 +1")
 	if opening and row == 2:
 		supplies += 1
-		notes.append("散件自选 +1")
+		notes.append("散件装备箱 +1")
 	if room == &"elite":
 		first_elite = false
 		if bounty:
 			bounty = false
 			supplies += 1
-			notes.append("悬赏兑现 · 散件自选 +1")
+			notes.append("悬赏兑现 · 散件装备箱 +1")
 	receipt = "   ".join(notes)
 
 func cache_event(gold: int) -> NeutralEventDefinition:
 	var event := NeutralEventDefinition.new()
 	event.id = &"expedition_cache"
 	event.choice_kind = event.id
-	event.display_name = "第九站  ·  遗物箱"
-	event.description = "三条路的足迹在此交汇。挑一件遗物带走，同时获得 %d 金币。" % gold
+	event.display_name = "旅途宝藏"
+	event.description = "从两组宝物中任选一件。可来回查看，选定后同时获得 %d 金币。" % gold
 	return event
 
 func can_hunt(flow: RefCounted) -> bool:
@@ -81,45 +86,51 @@ func prepare(event: NeutralEventDefinition, flow: RefCounted, rng: RandomNumberG
 	var kind := event.choice_kind
 	if kind in [&"stranded_recruit", &"relic_exchange"]: return false
 	if kind == &"expedition_cache":
-		# Separate themes, with a fresh choice even when the party swaps relics.
-		var groups := [[&"crit_sigil", &"cleave_mark", &"followthrough_badge", &"echo_hourglass"],
-			[&"guard_clasp", &"reserve_ward", &"ward_pact", &"field_medicine"],
-			[&"binding_seal", &"spirit_chime", &"march_drum"]]
-		for group: Array in groups:
-			RunRandom.shuffle(group, rng)
-			for id: StringName in group:
-				if id in flow.relic_ids: continue
-				offers.proposals.append({"id":id, "title":RELICS.display_name_of(id), "description":RELICS.description_of(id),
-					"kind":&"cache", "gain":flow.act.treasure_gold, "new_relic":id})
-				break
+		# Generate both trays once. Switching tabs never consumes a roll.
+		var relics := RELICS.run_ids()
+		for held in flow.relic_ids: relics.erase(held)
+		RunRandom.shuffle(relics, rng)
+		for id: StringName in relics.slice(0, 3):
+			offers.proposals.append({"id":id, "title":RELICS.name_of(id), "description":RELICS.description_of(id),
+				"kind":&"cache", "gain":flow.treasure_gold(), "new_relic":id})
+		const PATTERNS := preload("res://scripts/skills/workshop_patterns.gd")
+		var items := PATTERNS.GEAR.keys()
+		items.sort()
+		RunRandom.shuffle(items, rng)
+		for item: String in items.slice(0, 3):
+			var def: EquipmentDefinition = flow.shop.equipment.catalog[item]
+			offers.proposals.append({"id":StringName("gear_" + item), "title":def.display_name,
+				"description":def.describe().trim_prefix(def.display_name+" · "+def.quality).strip_edges(),
+				"kind":&"cache_gear", "gain":flow.treasure_gold(), "equipment":item})
 		return true
 	match kind:
 		&"crossroad_supplies":
 			event.description = "斥候在路标上钉了一封悬赏。离队去追精英，还是留下来分补给？"
-			_add(offers, &"stamp", "就地整备", "立即获得 1 枚锻印，可留到下一幕。", 0, 1)
+			_add(offers, &"supplies", "收下补给", "获得 1 个散件装备箱，放入备战席。", 1)
 			if can_hunt(flow):
-				_add(offers, &"hunt", "接下悬赏", "本幕下一次击败精英时，额外获得 1 次散件自选。绕过精英将一无所获。")
+				_add(offers, &"hunt", "接下悬赏", "本幕下一次击败精英时，额外获得 1 个散件装备箱。绕过精英将一无所获。")
 			else:
-				event.description = "斥候留下了两份补给。带走锻印，或是领取军饷？"
+				event.description = "斥候留下了两份补给。带走装备箱，或是领取军饷？"
 			offers.add_gold(&"gold", "领取军饷", 20)
 		&"breach_supply":
 			event.description = "破阵队缺一位向导。接下任务要追击精英。留下协防，则能分到一件护具。"
 			if can_hunt(flow):
-				_add(offers, &"hunt", "带路破阵", "获得 1 枚锻印。本幕下一次击败精英时，额外获得 1 次散件自选。",0,1)
+				_add(offers, &"hunt", "带路破阵", "获得轻羽靴。本幕下一次击败精英时，额外获得 1 个散件装备箱。")
+				offers.proposals[-1].part_id = "C12"
 			else:
 				event.description = "守军正在加固城楼。留下协防能分到一件护具，帮忙跑腿则有酬金。"
 			offers.add_equipment(&"buckler", "协防城楼", "C03", 0, flow)
 			offers.add_gold(&"gold","为守军跑腿",26)
 		&"relic_repurposing":
-			event.description = "灵枢能把一件随行遗物的力量刻进两招。原物会消失，幕首遗物不参与。"
+			event.description = "灵枢能把一件随行遗物熔成锻印和散件装备箱。原物会消失，幕首遗物不参与。"
 			var relics: Array = offers.owned_relics(flow,true)
 			if not relics.is_empty():
 				var id: StringName = relics[rng.randi_range(0,relics.size()-1)]
-				offers.proposals.append({"id":&"sacrifice","kind":&"sacrifice","old_relic":id,"stamps":2,
-					"title":"熔解"+RELICS.name_of(id),"description":"失去这件遗物，获得 2 枚锻印。\n原效果  ·  "+RELICS.description_of(id)})
+				offers.proposals.append({"id":&"sacrifice","kind":&"sacrifice","old_relic":id,"stamps":1,"parts":1,
+					"title":"熔解"+RELICS.name_of(id),"description":"失去这件遗物，获得 1 枚锻印和 1 个散件装备箱。\n原效果  ·  "+RELICS.description_of(id)})
 			else:
 				event.description = "目前没有可熔解的随行遗物。可以选一件散件，或收集灵枢碎片换取金币。"
-			_add(offers,&"keep","领取散件" if relics.is_empty() else "保留遗物","获得 1 次散件自选。",1)
+			_add(offers,&"keep","领取装备箱" if relics.is_empty() else "保留遗物","获得 1 个散件装备箱。",1)
 			offers.add_gold(&"gold","收集灵枢碎片",25)
 		&"final_logistics":
 			event.description = "最后一批辎重只够武装一处。前排需要接住下一轮冲锋，后排仍在等攻击配件。"
@@ -139,15 +150,15 @@ func prepare(event: NeutralEventDefinition, flow: RefCounted, rng: RandomNumberG
 			offers.add_equipment(&"guard", "卸下护具", guard, 0, flow)
 			offers.add_gold(&"gold", "收下路费", 20)
 		&"last_forge":
-			event.description = "最后一炉铁水还在沸腾。把钱留给下一次晋升，还是请老师傅连夜赶工？"
-			_add(offers,&"stamp","自己动手","获得 1 枚锻印。",0,1)
-			_add(offers,&"double","连夜赶工","支付 25 金币，获得 2 枚锻印。",0,2)
+			event.description = "最后一炉铁水还在沸腾。拿一双轻羽靴，还是付费赶制装备？"
+			offers.add_equipment(&"boots","取走轻羽靴","C12",0,flow)
+			_add(offers,&"double","连夜赶工","支付 25 金币，获得 1 枚锻印和 1 个散件装备箱。",1,1)
 			offers.proposals[-1].cost = 25
 			offers.add_gold(&"gold","转让炉位",30)
 		&"field_reforge":
 			event.description = "炉火只够敲最后一次。锻师可以替一招刻下印记，也能把炉里的铁水铸成零件。"
 			_add(offers, &"stamp", "为技能留火", "获得 1 枚锻印。在工坊给一名队员的普攻或大招附加效果，晋升后保留。", 0, 1)
-			_add(offers, &"supply", "浇铸散件", "获得 1 次散件自选。", 1)
+			_add(offers, &"supply", "浇铸散件", "获得 1 个散件装备箱。", 1)
 		&"equipment_recovery", &"quartermaster_conversion":
 			event.description = "拆解师只收尚未穿戴的散件。交出它换一枚锻印，或者卖掉它补充招募资金。"
 			var bag: Array = flow.shop.equipment.loose_parts()
@@ -169,6 +180,13 @@ func _add(offers: RefCounted, id: StringName, title: String, note: String, parts
 
 func commit(selected: Dictionary, flow: RefCounted) -> String:
 	var gain := int(selected.get("gain",0))
+	if selected.kind == &"cache_gear":
+		var uid: int = flow.shop.equipment.acquire(selected.equipment)
+		if uid < 0: return ""
+		flow.visit_history[-1][&"finished_reward"] = {"definition":selected.equipment, "instance":uid}
+		flow.shop.gold += gain
+		return "成装已放入装备栏，同时获得 %d 金币。\n到商店或出战准备中可穿戴。" % gain
+	if selected.has("part_id") and flow.shop.equipment.acquire(selected.part_id) < 0: return ""
 	if selected.kind == &"cache":
 		flow.relic_ids.append(selected.new_relic)
 		flow.visit_history[-1][&"relic_reward"] = selected.new_relic

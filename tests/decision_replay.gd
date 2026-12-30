@@ -66,7 +66,7 @@ func _measure_default(identity: Dictionary) -> Dictionary:
 		party[pos] = _recruit(member)
 		pieces += _worn(member)
 		marks += flow.shop.owned[member].get("imprints",{}).size()
-		tiers += mini(2,flow.shop.owned[member].grade)
+		tiers += int(flow.shop.owned[member].grade)
 	var foe := flow.current_encounter().create_party()
 	var form := flow.act.formation.with_pattern("十字阵")
 	var trials := []
@@ -94,7 +94,7 @@ func _battle() -> bool:
 func _defaults(label: String) -> bool:
 	flow = RunFlowState.new()
 	rng.seed = ("default-v1:" + label).hash()
-	if not flow.start_campaign(acts,label): return false
+	if not flow.start_campaign(acts,label,route_difficulty): return false
 	var cursor := 0
 	for visit in 250:
 		match flow.phase:
@@ -117,10 +117,7 @@ func _defaults(label: String) -> bool:
 			&"in_room":
 				var event := flow.current_event()
 				if event and event.choice_kind != &"" and flow.event_result_text.is_empty():
-					var enabled := flow.event_choices().filter(func(x): return x.enabled)
-					if enabled.is_empty(): return false
-					var pick: Dictionary = enabled[rng.randi_range(0,enabled.size()-1)]
-					if not flow.choose_event(pick.id,flow.run_id,flow.visit_id): return false
+					if not _take_event(true): return false
 				if not flow.complete_room(flow.make_result(&"completed")): return false
 			&"preparing_battle":
 				var record := cases[cursor]

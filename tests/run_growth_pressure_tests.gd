@@ -31,7 +31,7 @@ func _formation() -> bool:
 
 func run() -> void:
 	var input := ""
-	var live_seed := "act-one-19"
+	var live_seed := "act-one-5"
 	var output := "res://.godot/growth-live/pressure.json"
 	var only := ""
 	var map_seed := ""
@@ -118,6 +118,9 @@ func run() -> void:
 				failures += 1
 				continue
 			preload("res://scripts/run/field_order.gd").assign(encounter,sample.map_seed,act.id,source_node)
+			# The formal campaign also installs spirit mediums at level zero.
+			var chapter := ["first_act","second_act","third_act"].find(target[0]) + 1
+			encounter.configure_challenge(0, chapter, row, StringName(target[1]), sample.map_seed, source_node.id)
 		var report := simulate(act, encounter, sample)
 		report.order = encounter.order
 		report.pattern = sample.get("pattern",act.formation.display_name)
