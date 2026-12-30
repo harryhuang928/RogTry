@@ -4,6 +4,9 @@ extends Control
 signal completed
 signal confirmed
 var result := ""
+const HEARTS := preload("res://scripts/ui/run_hearts.gd")
+var hearts := -1
+var heart_lost := false
 var _reveal := 0.0
 var _result_box: StyleBoxTexture
 var exit_button: Button
@@ -251,12 +254,16 @@ func finish(sim: BattleSimulation, outcome: String, caption: String, log_text: S
 	round_id = sim.round_number
 	title = "%s    ·    第 %d 回合    ·    共 %d 次出手" % [outcome,round_id,sim.action_number]
 	summary = "打开记录可回看每次出手及其效果"
+	if heart_lost:
+		summary = "可调整布阵、配装或到商店补强，再挑战同一关" if hearts > 0 else "三颗心已耗尽，本次冒险失败"
 	if counts.ally + counts.enemy != sim.action_number:
 		history = PackedStringArray([log_text])
 		counts = {&"ally":0,&"enemy":0}
 		for event in sim.events:
 			if event.type in [&"attack",&"skill"]: counts[event.team] += 1
-	else: history.append(title)
+	else:
+		history.append(title)
+		if heart_lost: history.append("失去 1 颗心，剩余 %d 颗。" % hearts)
 	for b in [pause_button, rate_button, skip_button]: b.hide()
 	exit_button.text = caption
 	exit_button.disabled = false
@@ -524,7 +531,9 @@ func _header() -> void:
 		var color := MINT if left else RED
 		var stacked := left and relic_strip.visible
 		_text("我方" if left else "敌方",Vector2(62 if left else 1218,28 if stacked else 42),80,18 if stacked else 20,color)
-		_text("出手  %d"%counts[team],Vector2(500 if left else 780,43),120,18)
+		var show_hearts := left and hearts >= 0 and not heart_lost
+		_text("出手  %d"%counts[team],Vector2(490 if left else 780,28 if show_hearts else 43),110,18)
+		if show_hearts: HEARTS.paint(self, Vector2(490, 55), hearts, 0.86)
 		var has_medium := false
 		var alive := 0
 		var deployed := 0
@@ -620,7 +629,11 @@ func _draw_result() -> void:
 		draw_line(center + Vector2(side * 62, -14), end, accent, 1.0, true)
 		draw_colored_polygon(PackedVector2Array([end + Vector2.UP * 5, end + Vector2.RIGHT * 4, end + Vector2.DOWN * 5, end + Vector2.LEFT * 4]), accent)
 	_text(result, center - Vector2(0, 15), 220, 42, accent)
-	_text("第 %d 回合    ·    共 %d 次出手" % [round_id, counts.ally + counts.enemy], center + Vector2(0, 32), 340, 17, WHITE)
+	if heart_lost:
+		HEARTS.paint(self, center + Vector2(0, 31), hearts, 1.14, _reveal)
+		_text("失去 1 颗心" if hearts > 0 else "最后一颗心已失去", center + Vector2(0, 63), 280, 17, RED)
+	else:
+		_text("第 %d 回合    ·    共 %d 次出手" % [round_id, counts.ally + counts.enemy], center + Vector2(0, 32), 340, 17, WHITE)
 
 func _frame_unit(id: StringName) -> Dictionary:
 	var elapsed := time-impact

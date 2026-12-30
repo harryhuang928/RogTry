@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RogTry ｜ 换人换位实测</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f4ef;color:#172f32;font:15px/1.65 "Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main,header>div,nav>div{max-width:1240px;margin:auto;padding:0 30px}header{background:#103e39;color:#fff;padding:32px 0 23px;border-bottom:3px solid #cfab68}header p{color:#c5ded6;margin:6px 0}header small{color:#ebcd96;font-weight:700;letter-spacing:2px}h1,h2,h3,p{margin:0}h1{font-size:31px;letter-spacing:1px;margin:4px 0}h2{font-size:22px;letter-spacing:.3px}h3{font-size:17px;margin:20px 0 8px}nav{background:#fff;border-bottom:1px solid #d7e1da;position:sticky;top:0;z-index:3}nav div{display:flex;gap:25px;white-space:nowrap;overflow:auto}nav a{display:block;color:#1f5b53;padding:12px 0;font-size:14px;text-decoration:none;font-weight:bold}nav a:hover{color:#9a4427}main{padding-bottom:55px}section{scroll-margin-top:66px;margin:22px 0;background:#fff;border:1px solid #dbe2db;border-radius:13px;padding:24px}section>p,details>p,.note{color:#526868;font-size:14px;line-height:1.85;margin:8px 0}.sectionTitle,.flex{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}h2 span{display:inline-block;color:#af552f;font-size:15px;margin-right:12px;vertical-align:2px}
+select,button,input{accent-color:#196e61;font:inherit}button,select{cursor:pointer;background:white;border:1px solid #b4c9c1;border-radius:6px;color:#154e47;padding:6px 14px}select{max-width:100%}button[aria-pressed=true]{background:#16685c;border-color:#16685c;color:white}button:hover,select:hover{border-color:#16685c}summary{color:#195c57;cursor:pointer;font-weight:bold}details{border-top:1px solid #e5e8e4;margin-top:16px;padding-top:12px}
+.numbers{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}.numbers>div{padding:12px 15px;border-radius:8px;background:#f0f5f2;min-width:0}.numbers b{display:block;font-size:26px;line-height:1.5;color:#124f46}.numbers span{font-size:14px;color:#466663}.numbers small{display:block;color:#52706c;font-size:13px}.numbers>div:first-child{background:#e3f1e9}.scroll{overflow-x:auto;margin-top:11px}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:14px;text-align:right}td,th{padding:10px 12px;border-bottom:1px solid #e5eae6}td:first-child,th:first-child{position:sticky;left:0;text-align:left;font-weight:bold;background:#fff}th,th:first-child{background:#edf3f0;color:#31574e;font-size:13px}tr:hover td{background:#f7f8f3}td.neg,.neg{color:#ab4424;font-weight:bold}td.pos,.pos{color:#006557;font-weight:bold}.find{border-left:3px solid #488d7c;background:#f2f7f4;padding:12px 16px;margin:16px 0 4px;line-height:1.85}.small{font-size:13px;color:#506766}.tabs{display:flex;gap:5px;flex-wrap:wrap}.mini{height:8px;width:110px;display:inline-block;border-radius:7px;background:#eaeee9;overflow:hidden;margin:0 12px 1px 0}.mini i{display:block;height:100%;background:#348b79}
+.duo{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(250px,1fr);gap:24px;margin-top:12px}.duo>div{min-width:0}.duo h3{margin-top:4px}label{font-size:14px;color:#466361}#cut{width:100%}#ctl{padding:16px 18px;background:#f7f7f2;border-radius:9px}#val{font-size:25px;font-weight:bold;color:#ae4922}svg{display:block;width:100%;height:auto}svg text{fill:#355b55;font:13px "Microsoft YaHei",sans-serif}.key{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:#445e5a;margin-top:5px}.key b:before{content:'';display:inline-block;background:var(--c);width:10px;height:10px;margin-right:6px;border-radius:2px}.key i:before{content:'';display:inline-block;border-top:2px dashed #6875a0;width:19px;margin:0 6px 3px 0}.key i{font-style:normal}.tip{color:#385754;padding:7px 0}.record{padding:16px 18px;background:#f6f8f5;border-radius:9px;line-height:1.95;overflow-wrap:anywhere;margin:12px 0}.record h3{margin-top:0}.record strong{display:inline-block;color:#37645d;min-width:94px}.record .team{display:grid;grid-template-columns:1fr;gap:1px;margin-top:10px}.team div{background:white;padding:4px 12px}footer{font-size:13px;color:#526c68;text-align:center}.muted{color:#58716c}.explain{font-size:14px;color:#536663}#overview .numbers>div:first-child{background:#145f53;color:white}#overview .numbers>div:first-child *{color:white}#overview .numbers>div:first-child small{color:#d6ebe3}
+@media(max-width:850px){main,header>div,nav>div{padding-left:14px;padding-right:14px}.numbers{grid-template-columns:1fr 1fr}.duo{grid-template-columns:1fr;gap:12px}section{padding:16px;margin:15px 0}nav div{gap:17px}h1{font-size:25px}h2{font-size:19px}td,th{padding:8px 10px}.numbers b{font-size:22px}.numbers>div{padding:9px}.key{gap:10px}.numbers small{font-size:12px}header{padding:20px 0 15px}.sectionTitle{align-items:flex-start}#chart{min-width:435px}.graph{overflow-x:auto}button,select{padding:6px 10px}}
+</style>
+<header><div><small>ROGTRY　/　三幕冒险　　2026.12.30</small><h1 id="headline"></h1><p id="sub"></p></div></header>
+<nav><div><a href="#overview">谁能通关</a><a href="#map">在哪一站输</a><a href="#scores">队伍有多强</a><a href="#boss">首领难在哪</a><a href="#tune">试算目标</a><a href="#changes">换人和换位</a><a href="#review">查看单局</a><a href="#explain">怎么算的</a></div></nav>
+<main>
+<section id="overview">
+<h2><span>01</span>三颗心，能走多远？</h2>
+<p>自动队伍会根据敌情换人、换位。同一关重打时，<span id="replan"></span>每局有 3 颗心，三幕共用。每输一场或打平扣 1 颗，还有心就能重打，第三次失利才出局。下表每一行都从进入该幕的局数算起。</p>
+<div class="numbers" id="summary"></div><div id="campaign"></div><div class="find" id="verdict"></div>
+<details><summary>重打挽回了多少局？</summary><div id="retry"></div><p id="retryNote"></p></details>
+</section>
+<section id="map"><div class="sectionTitle"><h2><span>02</span>哪一站消耗的心最多？</h2><div class="tabs" id="act"></div></div>
+<p>每支队伍在同一站只算一次。下图按整幕 16 站排列，非战斗路线不计。每根柱子表示有多少局在这站第一次没打赢，颜色表示后来有没有过关。</p>
+<div class="key"><b style="--c:#488d7c">重打后过关</b><b style="--c:#bf5730">在这里出局</b></div>
+<div class="graph"><div id="route"></div></div><div id="mapNote" class="find"></div><div id="types"></div><h3>每走一段路，多少局掉过心？</h3><div id="segments"></div><p>一局在同一段路多次掉心，只在“掉过心的局数”中算一次。这里也计入走事件或绕过战斗的开局。</p>
+<div class="sectionTitle" style="margin-top:18px"><h3>查看这幕的战斗</h3><div class="tabs" id="mapby"></div></div>
+<div id="places"></div><p id="placeNote"></p>
+</section>
+<section id="scores"><div class="sectionTitle"><h2><span>03</span>队伍有多强？能用一条线判断胜负吗？</h2><select aria-label="选择强度测量时机" id="stage"></select></div>
+<p>队伍按当前敌情排好后，另打 6 组固定敌人，每组打两次。比较双方还剩几成血，折成 0 至 100 分。两边平均剩血比例相同记 50 分。我方比敌方多剩 40 个百分点就得 70 分。得分不等于胜率。</p>
+<div id="quant" class="numbers"></div>
+<div class="duo"><div><div class="key"><b style="--c:#388675">首次打赢</b><b style="--c:#c17731">首次没赢</b><i>相同平均分和分散程度的钟形曲线</i></div><div class="graph"><div id="chart"></div></div><div class="small" id="curveNote"></div></div>
+<div id="ctl"><div class="flex"><b>试着画一条及格线</b><button id="reset">回到初始值</button></div><div class="flex"><label for="cut">假设低于这个分数就会输</label><output id="val"></output></div><input type="range" id="cut" min="0" max="100" step="0.1"><div id="cross"></div></div></div>
+<h3>得分越高，打赢的机会越大吗？</h3><div id="bands"></div><p id="scoreNote"></p><div id="contrast"></div>
+<details><summary>得分稳定吗？六个对手各自打成什么样？</summary><p id="reliable"></p><div id="bench"></div></details>
+</section>
+<section id="boss"><div class="sectionTitle"><h2><span>04</span>哪些首领最难？</h2><select id="who" aria-label="选择首领或整幕"></select></div>
+<p>首领的队伍、号令和 3 个增益会一起影响战果。先看实际过关数，再用同一批队伍做对照。</p>
+<div id="bossList"></div>
+<div id="current" style="margin-top:20px"></div><div id="bossNum" class="numbers"></div><div id="bossHealth"></div>
+<h3>如果只改一项，胜负会怎样变？</h3>
+<p>每支队伍按原条件打 3 场，再用相同的 3 组随机数试改动后的效果。前两行只改敌方生命，之后每行去掉一种增益。每行只比较原本有这项增益的队伍。</p>
+<div id="paired"></div><div id="buffNote" class="find"></div><p>“多赢”是从输变赢的场次减去从赢变输的场次，再除以这行的对照场次。区间跨过 0 时，换一批开局后，变化方向可能不同。各行不能相加。</p>
+<details><summary>按号令、剩余爱心查看结果</summary><div id="orders"></div><div id="life"></div><p>同一种号令遇到的队伍可能不同。剩余 1 颗心的队伍也可能本来就比较弱，这两张表仅描述本次遭遇。</p></details>
+</section>
+<section id="tune"><div class="sectionTitle"><h2>如果想调整整局难度，首领应该放过多少队伍？</h2><button id="original">恢复实测值</button></div>
+<p>假设沿途仍有相同比例的队伍抵达首领，拖动各幕的目标通过率，看看首领至少要让多少队伍过关。每幕的分母是进入该幕的局数，重打后通过也算过关。</p>
+<div class="numbers" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))" id="sliders"></div>
+<div id="joint" class="find"></div><div id="budgetTable"></div>
+<p>举例说，100 局进入这幕，90 局到达首领。若希望 80 局过幕，首领就要让 80 / 90，也就是 88.9% 的到达者过关。若想让 95 局过幕，沿途就要先多放过 5 局。改动会影响后面队伍的配置和剩余爱心，实际效果需重新测量。</p></section>
+<section id="changes"><h2><span>05</span>这次换人或换位，改写了几场胜负？</h2>
+<p>只看每关第一次挑战。只有上一场和本场都出战五人，且确实做了对应调整时才计入。战前资源、敌人及随机数不变，分别撤销一项调整。测试结果不影响正式路线。</p><div id="changeTable"></div><div id="changeNote" class="find"></div>
+<details><summary>比较时具体保留了什么？</summary><p>只还原站位时，本场人员不变。新上场的队员站到被替下者原来的格子，阵型也换回上一场。只还原人员时，保留当前阵型和位置，让上一场被替下的队员回来，使用他当前实际拥有的装备和锻印。两种对照可能来自同一场，不能合计。若同时有两名队员重新入场，按角色库顺序一一对应。</p></details>
+<div id="rescue"><h3>最后一颗心能靠一次调整保住吗？</h3>
+<p id="lastSummary"></p><div id="lastTable"></div><p>先在出局的那场战斗里试遍合法调整。每类只取按格子和角色编号排序后第一个能赢的方案，再让它和原队各打同样的五场新对局。新对局的胜场只比较找到方案的队伍。五场只能提供线索，保住这颗心也不代表最终能通关。</p>
+<div class="sectionTitle"><h3>查看出局当时的选择</h3><select id="loss" aria-label="查看出局战例"></select></div><div id="lostDetail"></div>
+</div>
+</section>
+<section id="review"><div class="sectionTitle"><h2><span>06</span>挑一局看首领战</h2><select id="pick" aria-label="筛选首领战例"></select></div>
+<div class="flex" style="margin-top:15px"><select id="case" aria-label="开局编号和遭遇"></select><button id="next">下一例</button></div><div id="example"></div>
+<p>战例用“开局编号 + 首领”定位。原战和 7 场额外试打用于评估同一队伍在不同战斗随机数下的表现。额外试打不消耗心。</p></section>
+<section id="explain"><h2><span>07</span>这些数字怎么算，能信到什么程度？</h2>
+<p id="scope"></p><p>自动招募优先选通灵师，优先走问号，主要培养最早招到的五人。遇盾卫会考虑枪兵，遇震鼓会考虑护航员，遇镜阵或回春会考虑咒术师。手里有对应替补时，优先替换投入较少的非通灵队员，再按敌情布阵。允许换人换位，不要求每战必换。</p>
+<h3>预测下一局首领战，哪些信息有用？</h3><p>把开局分成 5 份，每次用 4 份找规律，再预测没见过的那份。下表比较预测胜率与实际首战结果相差多远，数字越小越准。每一行保留上面用过的信息。预测时，同一局三个章节的数据都放在同一份里。</p>
+<div id="compare"></div><div id="compareNote" class="find"></div>
+<details><summary>样本、误差和使用限制</summary>
+<p>每个开局在第一幕首站、每幕第六站起遇到的第一场普通战、第一场精英和首领战测量强度。没有走到的关卡不补数据。普通战、精英和首领的全程统计则使用每一次实际遭遇。增益对照只移除该增益，保留原先已生成的号令和将领属性，不代表重新抽一组增益后的结果。首领战按具体敌人拆分时，与该幕合计是同一批记录。</p>
+<p>首战胜率只看第一次打。最终过关率还包括重打后通过的队伍，分母都是到达该关的队伍。单次机会试打包括原战，另换 7 组随机数打首领，其他测量点另换 3 组。游戏实际重打有自己的随机数。对照中的重放不增加开局数。</p>
+<p>胜率旁的范围是 95% 估计区间。即使这批队伍全胜，也不能推断以后一定全胜。改动对照按开局整组反复抽取 2,000 次，保留居中的 95% 结果。所有差值都一样时不报范围。少于 30 局的分组只作线索。遇到不同的号令或首领时，自动队伍会重新选择站位，因此得分也会随对手变化。</p>
+<p>误差计算举例。预测有 80% 机会赢，实际赢了就记 0.04，输了记 0.64。每场这样算后取平均。模型只用于评估已有数据，不能证明每一项差异都是对应机制引起的。想判断哪一处更好玩，还要看玩家能否预判危险、说明自己的调整，并在重打后看出区别。</p>
+</details></section><footer>RogTry　换人换位实测　｜　全部计算在本页本地完成，拖动标尺不会修改游戏。</footer></main>
+<script>
+const D=/*DATA*/;
+const $=id=>document.getElementById(id),put=(id,html)=>$(id).innerHTML=html,pc=x=>x==null?'—':(100*x).toFixed(1)+'%',rate=(a,b)=>b?pc(a/b):'—',one=x=>x==null?'—':x.toFixed(1),pp=x=>(x>0?'+':'')+(x*100).toFixed(1),lbl=['第一幕','第二幕','第三幕'],chap=i=>lbl[i-1]+'首领',range=c=>c?pc(c[0])+' 至 '+pc(c[1]):'—';
+const tab=(h,rows)=>'<div class="scroll"><table><thead><tr>'+h.map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(t=>'<td>'+(t??'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+const cards=rs=>rs.map(([k,v,z])=>'<div><span>'+k+'</span><b>'+v+'</b><small>'+z+'</small></div>').join('');
+const select=(id,items,val)=>{$(id).replaceChildren(...items.map(x=>new Option(x,x)));if(val)$(id).value=val};
+function toggles(id,items,fn,n=0){$(id).replaceChildren(...items.map((t,i)=>{let b=document.createElement('button');b.textContent=t;b.setAttribute('aria-pressed',i===n);b.onclick=()=>{for(const v of $(id).children)v.setAttribute('aria-pressed',v===b);fn(i)};return b}))}
+const badge=(x,c='neg')=>x?'<span class="'+c+'">'+x+'</span>':'0',meter=x=>'<span class="mini"><i style="width:'+pc(x)+'"></i></span>'+pc(x);
+put('headline',D.n+' 次开局，'+D.wins+' 次通关');put('sub','同一套换人换位策略，三幕共用 3 颗心。共遇到 '+D.rooms.toLocaleString()+' 次战斗，另有 '+(D.battles-D.rooms)+' 场重打。');
+put('replan',D.retryChanges?'有 '+D.retryChanges+' 场调整过配置。':'这批队伍都沿用了原配置，战斗随机结果重新计算。');
+put('summary',cards([['整局通关率',rate(D.wins,D.n),'估计范围 '+range(D.ci)],['没丢过心就通关',D.hearts[3]+' 局','占所有开局的 '+rate(D.hearts[3],D.n)],['丢过心后通关',D.wins-D.hearts[3]+' 局','剩两颗心 '+D.hearts[2]+' 局，剩一颗 '+D.hearts[1]+' 局'],['三颗心耗尽',D.hearts[0]+' 局','占所有开局的 '+rate(D.hearts[0],D.n)]]));
+put('campaign',tab(['章节','进入本幕','沿途出局','抵达首领','首领一次过','重打首领后过','首领处出局','通过本幕','本幕通过率'],D.acts.map(a=>{let b=D.boss[chap(a.a)];return [lbl[a.a-1],a.enter,badge(a.enter-a.reached),a.reached,b.first,badge(b.saved,'pos'),badge(b.lost),a.won,meter(a.won/a.enter)]})));
+let worst=[...D.acts].sort((a,b)=>b.lost-a.lost)[0], primary=D.boss[chap(worst.a)];
+put('verdict',lbl[worst.a-1]+'出局最多。进入这幕的 '+worst.enter+' 局中，'+(worst.enter-worst.reached)+' 局在沿途耗尽爱心，'+primary.lost+' 局在首领战耗尽爱心。全部 '+D.hearts[0]+' 局出局记录中，有 '+D.lossPattern[0]+' 局是满心到达同一关后连输三次，另有 '+(D.lossPattern[1]+D.lossPattern[2])+' 局在不同关卡丢了心。');
+put('retry',tab(['同一关第几次打','打了多少场','本次获胜','本次没赢','本次胜率'],D.retries.map(x=>[x.attempt,x.n,x.won,x.n-x.won,rate(x.won,x.n)])));
+put('retryNote','共 '+D.overall.saved+' 关在重打后通过，分布在不同开局。最终有 '+(D.wins-D.hearts[3])+' 局依靠重打走完了三幕。重打前，人员、站位、品级、装备、锻印或遗物发生变化的有 '+D.retryChanges+' 场。重打的队伍已经输过，不能把表中三行当作三组相同难度的战斗。');
+let act=worst.a-1,by=0;
+function tableRows(h,arr){return tab([h,'遇到次数','第一次没赢','重打后过','出局','共掉几颗心','首次失利占比','首战出手数中位数'],arr.map(([k,r])=>[k,r.n,r.n-r.first,badge(r.saved,'pos'),badge(r.lost),r.spent,rate(r.n-r.first,r.n),one(r.steps)]))}
+function drawRoute(){
+ const a=D.acts[act],z=a.stations,max=Math.max(1,...z.map(v=>v.n-v.first)),s=920/16;
+ let svg='<svg role="img" aria-label="十六站首次失利与重打结果" viewBox="0 0 960 182">';
+ z.forEach((v,i)=>{let x=24+s*(i+.5),u=105/max,miss=v.n-v.first;
+ svg+='<g><title>第 '+v.d+' 站　共 '+v.n+' 次战斗关，重打后过 '+v.saved+'，出局 '+v.lost+'</title><rect x="'+(x-17)+'" y="15" width="34" height="117" fill="#f1f5f2"/><rect x="'+(x-17)+'" y="'+(132-u*v.lost)+'" width="34" height="'+u*v.lost+'" fill="#bf5730"/><rect x="'+(x-17)+'" y="'+(132-u*miss)+'" width="34" height="'+u*v.saved+'" fill="#488d7c"/><text text-anchor="middle" x="'+x+'" y="'+(125-u*miss)+'">'+(v.n?miss:'—')+'</text><text text-anchor="middle" x="'+x+'" y="156">'+(i===15?'首领':v.d)+'</text></g>'});
+ put('route',svg+'</svg>');let peak=[...z].sort((a,b)=>b.spent-a.spent)[0];
+ put('mapNote',a.spent?lbl[act]+'一共掉了 '+a.spent+' 颗心。第 '+peak.d+' 站掉了 '+peak.spent+' 颗，'+peak.n+' 次遭遇里有 '+(peak.n-peak.first)+' 次首次没赢，最终 '+peak.lost+' 局在这站出局。':'本幕没有掉心。');
+ put('segments',tab(['本幕位置','进入这段','掉过心的局数','掉心局数占比','共掉几颗心','本段出局','走过这段'],a.segments.map(v=>[v.label,v.entry,v.touch,rate(v.touch,v.entry),v.spent,badge(v.lost),v.entry-v.lost])));
+ put('types',tableRows('战斗类型',a.parts.map(r=>[r.kind,r])));
+ let src=[a.enemies,z,a.orders][by];put('places',tableRows(['敌人','站次','非首领号令'][by],src.map(v=>[by===1?'第 '+v.d+' 站':v.name,v])));
+ put('placeNote',['同一局可能多次遇见相同敌人。按出局数和掉心总数排序。','横线表示这批开局在这站没有遇到战斗。','只看沿途战斗，首领号令单独统计。'][by]+'　首次失利占比按第一次没赢的次数除以遭遇次数计算。出手数包含敌我双方。')
+}
+toggles('act',lbl,i=>{act=i;drawRoute()},act);toggles('mapby',['按敌人','按站次','按号令'],i=>{by=i;drawRoute()});drawRoute();
+const names=Object.keys(D.boss),all={...D.other,...D.boss};
+const stageNames=['第一幕首站',...lbl.flatMap(x=>[x+'普通',x+'精英',x+'首领']),...names.filter(x=>!x.endsWith('首领'))].filter(k=>all[k]);
+select('stage',stageNames,chap(3));
+function plot(){
+ const g=all[$('stage').value],v=+$('cut').value;
+ const left=g.points.filter(r=>r[0]<v),under=left.filter(p=>p[1]).length,over=g.n-g.first-left.length+under;
+ put('val',one(v)+' 分');put('cross','<div class="tip">得分至少 '+one(v)+' 的有 <b>'+rate(g.n-left.length,g.n)+'</b>。<br>线下 '+left.length+' 支队伍，实际有 <b class="pos">'+under+' 支打赢</b>。<br>线上及压线 '+(g.n-left.length)+' 支，仍有 <b class="neg">'+over+' 支没赢</b>。</div><div class="find">用这条线猜首战胜负，会猜错 <b>'+(under+over)+' / '+g.n+'</b>。<br>如果全猜赢，会猜错 '+(g.n-g.first)+' 次。</div><p class="note">初始位置按首战没赢的比例划线。比如 10% 没赢，就把得分最低的约 10% 放在线下。划线只用于比较，游戏里没有这条线。</p>');
+ const bins=Array.from({length:20},()=>[0,0]);g.points.forEach(([x,w])=>bins[Math.min(19,Math.floor(x/5))][w]++);
+ const bell=x=>g.sd>0?g.n*5/(g.sd*Math.sqrt(2*Math.PI))*Math.exp(-.5*((x-g.avg)/g.sd)**2):0;
+ const h=Math.max(4,Math.ceil(Math.max(bell(g.avg),...bins.map(t=>t[0]+t[1]))/4)*4);
+ const X=x=>40+x*5.8,Y=y=>251-y*222/h;
+ let svg='<svg role="img" aria-label="得分分布及首战结果" viewBox="0 0 640 309">';
+ for(let i=0;i<=4;i++)svg+='<path d="M40 '+Y(i*h/4)+' H620" stroke="#dbe6e0"/><text x="31" text-anchor="end" y="'+(Y(i*h/4)+4)+'">'+i*h/4+'</text>';
+ for(let i=0;i<=10;i++)svg+='<text x="'+X(i*10)+'" text-anchor="middle" y="272">'+i*10+'</text>';
+ bins.forEach(([lost,won],i)=>{let x=X(5*i)+1;
+ svg+='<g><title>'+i*5+' 至 '+(i+1)*5+' 分　首战胜 '+won+'，没赢 '+lost+'</title><rect fill="#388675" x="'+x+'" y="'+Y(won)+'" width="26" height="'+(251-Y(won))+'"/><rect fill="#c17731" x="'+x+'" y="'+Y(won+lost)+'" width="26" height="'+(251-Y(lost))+'"/></g>'});
+ svg+='<polyline fill="none" stroke="#6875a0" stroke-width="2" stroke-dasharray="5,4" points="'+Array.from({length:201},(_,i)=>X(i/2)+','+Y(bell(i/2))).join(' ')+'"/>';
+ svg+='<path d="M'+X(v)+' 23 V251" stroke="#913b20" stroke-width="2.5"/><text style="fill:#913b20;font-weight:bold" text-anchor="middle" x="'+Math.max(76,Math.min(575,X(v)))+'" y="17">试划 '+one(v)+'</text><text x="6" y="15">队数</text><text text-anchor="middle" x="331" y="299">队伍得分</text></svg>';
+ put('chart',svg)
+}
+function initialCut(){let g=all[$('stage').value],sorted=g.points.map(x=>x[0]).sort((a,b)=>a-b),n=g.n-g.first;$('cut').value=n===0?0:n===g.n?100:(sorted[n]+sorted[n-1])/2;plot()}
+function measure(){
+ const g=all[$('stage').value],boss=D.boss[$('stage').value],repeat=boss?8:4;
+ put('quant',cards([['到达这里',g.n+' 队','每局取第一次挑战'],['排在中间的队伍',one(g.q[2])+' 分','平均 '+one(g.avg)+' 分'],['中间八成的范围',one(g.q[0])+'–'+one(g.q[4]),'去掉最高和最低各一成'],['首战胜率',rate(g.first,g.n),g.first+' 胜，'+(g.n-g.first)+' 场没赢']]));
+ put('curveNote','每根柱子代表 5 分，越高代表队伍越多。'+(g.gap===null?'队伍得分完全相同，无法画出钟形曲线。':'从低到高累计，实测比例与钟形曲线最多相差 '+one(g.gap*100)+' 个百分点。'));
+ put('bands',tab(['按得分分组','实际分数范围','队伍数','首战获胜','首战胜率','试打平均胜率','含重打后过关'],g.bands.map((b,i)=>[['较低','中下','中上','较高'][i],one(b.low)+'–'+one(b.high),b.n,b.first,rate(b.first,b.n),pc(b.rate),b.passed+' / '+b.n])));
+ put('scoreNote','对当前敌人，每支队伍共打 '+repeat+' 场，包含首次挑战和额外试打，不含冒险中的重打。'+g.always+' 队全胜，'+g.none+' 队全输，'+g.mixed+' 队有胜有负。四组按得分从低到高排列，人数尽量相等。'+(boss?'':'普通战取本幕第 6 站起首次遇到的一场，精英取本幕首次遇到的一场。'));
+ const selected=$('stage').value;
+ const examples=D.cases.filter(r=>selected===r.name||selected===chap(r.a));
+ let contrast='',gap=0;
+ for(const high of examples.filter(x=>x.rolls===0)){
+  const low=examples.filter(x=>x.name===high.name&&x.rolls===8).sort((a,b)=>a.score-b.score)[0];
+  if(!low||high.score-low.score<=gap)continue;
+  gap=high.score-low.score;
+  contrast='<div class="find"><b>同样遇到'+high.name+'，也有低分赢、高分输的情况。</b><br>开局 '+low.seed+' 的队伍得 '+one(low.score)+' 分，面对'+low.order+'号令，8 场全胜。开局 '+high.seed+' 的队伍得 '+one(high.score)+' 分，面对'+high.order+'号令，8 场全败。两队的人员、装备或敌方增益也有差异，不能只用号令解释胜负。</div>';
+ }
+ put('contrast',contrast);
+ put('reliable','把六组对手的第一次和第二次试打分开算，两次得分相差的中位数是 '+one(g.repeat)+' 分。下表是各个对手的平均得分。每组权重相同，50 分意味着双方平均剩血比例相同。');
+ put('bench',tab(D.bank,[g.benchmark.map(x=>one(x)+' 分')]));initialCut()
+}
+$('stage').onchange=measure;$('cut').oninput=plot;$('reset').onclick=initialCut;measure();
+select('who',names,chap(3));
+function fights(list){return tab(['分组','到达','首战获胜','首战胜率','重打后过','出局','最终过关率'],list.map(([k,r])=>[k,r.n,r.first,rate(r.first,r.n),badge(r.saved,'pos'),badge(r.lost),rate(r.passed,r.n)]))}
+put('bossList',fights(names.filter(k=>!k.endsWith('首领')).map(k=>[lbl[D.cases.find(c=>c.name===k).a-1]+'　'+k,D.boss[k]])));
+function matchup(){
+ let k=$('who').value,g=D.boss[k];
+ put('current','<h3>当前查看　'+k+'　'+g.n+' 局</h3>');
+ put('bossNum',cards([['第一次打赢',g.first+' 局','首战胜率 '+rate(g.first,g.n)],['重打后才过',g.saved+' 局','最后出局 '+g.lost+' 局'],['最终过关率',rate(g.passed,g.n),'估计范围 '+range(g.clearCI)],['同一队伍试打 8 场',pc(g.rate),'平均胜率，'+g.mixed+' 队有胜有负']]));
+ let e=g.effects;
+ put('paired',tab(['改动','涉及队伍','对照场次','原来赢','改后赢','输变赢','赢变输','多赢（百分点）','95% 范围'],e.map((r,i)=>[(i>1?'去掉':'')+r.name,r.n,r.n*3,r.base,r.alt,badge(r.gain,'pos'),badge(r.harm),pp(r.delta),r.ci?r.ci.map(pp).join(' 至 '):'—'])));
+ let top=e.slice(2).sort((a,b)=>b.delta-a.delta)[0];
+ put('buffNote',top.delta>0?'在抽到「'+top.name+'」的 '+top.n+' 支队伍里，单独去掉它，'+top.n*3+' 场对照共多赢 '+(top.gain-top.harm)+' 场。'+(top.n<30?'这个分组不足 30 局，暂时只作为线索。':'同一队伍打了三次，结果按队伍估算范围。'):'在这批对阵中，没有一种增益被单独去掉后带来净胜场增长。');
+ put('orders',fights(g.byOrder.map(r=>[r.order,r])));put('life',fights(g.byHeart.map(r=>['战前剩 '+r.heart+' 颗心',r])))
+}
+$('who').onchange=matchup;matchup();
+const targets=()=>Array.from(document.querySelectorAll('.target'));
+function budget() {
+ let prod=1;
+ const rows=D.acts.map((a,i)=>{
+   let target=Number(targets()[i].value)/100;prod*=target;
+   let b=D.boss[chap(i+1)], reach=a.reached/a.enter,required=target/reach;
+   put('t'+i,pc(target));
+   let room=Math.floor(a.reached-a.enter*target+1e-8);
+   return [lbl[i],a.enter,a.reached,pc(reach),pc(target),pc(b.passed/b.n),required>1.00000001?'<span class="neg">沿途至少再过 '+(-room)+' 局</span>':pc(Math.min(1,required)),room<0?'—':room+' 局']
+ });
+ put('joint','按三个目标相乘，整局通关率为 '+pc(prod));
+ put('budgetTable',tab(['章节','进入本幕','打到首领','抵达比例','目标通过率','实际首领过关率','至少要有多少能过首领','首领最多淘汰'],rows));
+}
+function resetTarget(){
+ put('sliders',D.acts.map((a,i)=>'<div><div class="flex"><label for="target'+i+'">'+lbl[i]+'目标通过率</label><b id="t'+i+'"></b></div><input class="target" id="target'+i+'" type="range" min="0" max="100" step="any" value="'+(100*a.won/a.enter)+'" style="width:100%"></div>').join(''));
+ targets().forEach(v=>v.oninput=budget);budget()
+}
+$('original').onclick=resetTarget;resetTarget();
+let changes=[];
+for(const a of D.acts)for(const [i,k] of ['pos','swap'].entries()){
+ let [n,up,down]=a[k];changes.push([lbl[a.a-1]+(i?'换人':'换位'),n,badge(up,'pos'),badge(down),n-up-down,up-down,rate(up,n)])
+}
+put('changeTable',tab(['调整','实际调整场次','调整后才赢','调整后反输','胜负不变','净多赢场次','调整后才赢的占比'],changes));
+put('changeNote',D.n+' 局全部采用同一策略。'+D.anySwap+' 局有过可对比的换人，'+D.anyPos+' 局有过可对比的换位。这些数字只说明某一场有没有被救回来，不能直接当作整局通关率的提升。');
+const R=D.review;
+if(R.rows.length){
+ const kinds=[['交换两个位置','position'],['换上一名替补','reserve']];
+ const improved=R.rows.filter(r=>kinds.some(([,k])=>r[k].fresh&&r[k].fresh.reduce((a,x)=>a+x,0)>r.base.reduce((a,x)=>a+x,0))).length;
+ put('lastSummary','共 '+R.rows.length+' 局耗尽爱心。其中 '+R.either+' 局能用一次调整赢下原战，含 '+R.both+' 局两种办法都行。其余 '+(R.rows.length-R.either)+' 局中，单次调换两人的位置或替换一人都没能改写原战结果。用五场新对局再验证，有 '+improved+' 局至少一种调整比原队赢得更多。两种办法可能在同一局有效，不能相加。');
+ put('lastTable',tab(['调整方式','可尝试的局数','原战可翻盘','新对局赢得更多','胜场一样','赢得更少','原队总胜场','调整后总胜场'],kinds.map(([t,k])=>{let s=R[k];return [t,s.eligible,s.won,badge(s.better,'pos'),s.same,s.worse,s.base+' / '+5*s.won,s.alt+' / '+5*s.won]})));
+ select('loss',R.rows.map(r=>'开局 '+r.seed+'　'+lbl[r.a-1]+'第 '+r.d+' 站　'+r.name));
+ const showLoss=()=>{
+  let r=R.rows[$('loss').selectedIndex],score=v=>v?v.reduce((s,x)=>s+x,0)+' / 5':'—',seq=v=>v?v.map(x=>x?'胜':'未胜').join(' · '):'—';
+  put('lostDetail','<p>本关第 '+r.attempt+' 次挑战　'+[r.order,...r.buffs].join(' · ')+'</p>'+tab(['本场阵容','可选动作','原战能赢','选用动作','新对局胜场','这五场的结果'],[['原队','—','—','保持不变',score(r.base),seq(r.base)],...kinds.map(([t,k])=>{let s=r[k];return [t,s.tries,s.wins,s.action||(s.tries?'未找到能赢的调整':'无可选动作'),score(s.fresh),seq(s.fresh)]})])+'<p>'+r.build+'</p>');
+ };
+ $('loss').onchange=showLoss;showLoss()
+}else $('rescue').hidden=true;
+const categories=['高分却输掉首战','低分仍一次过','重打后过关','三颗心耗尽','换位后才赢','换人后才赢','所有首领战'];
+select('pick',categories,categories[0]);let cases=[];
+function fill(){
+ let i=categories.indexOf($('pick').value);
+ cases=D.cases.filter(r=>[!r.results[0],r.results[0],r.results.length>1&&r.results.at(-1),!r.results.at(-1),r.pos===0&&r.results[0],r.swap===0&&r.results[0],true][i]);
+ if(i===0||i===1)cases.sort((a,b)=>i===0?b.score-a.score:a.score-b.score);
+ select('case',cases.map(r=>'开局 '+r.seed+'　'+r.name+'　'+one(r.score)+' 分'));showCase()
+}
+function showCase(){
+ let r=cases[$('case').selectedIndex];if(!r){put('example','本组没有战例');return}
+ let html='<h3>act-one-'+r.seed+'　'+lbl[r.a-1]+'　'+r.name+'</h3><strong>实际经过</strong>战前 '+r.hearts+' 颗心，'+r.results.map((v,j)=>(j?'重打 '+j+' 次':'首战')+(v?'胜':'未胜')).join('，')+'。'+(r.results.at(-1)?'通过本幕。':'爱心耗尽。');
+ html+='<br><strong>敌方配置</strong>'+r.order+'　'+r.buffs.join('、')+'<br><strong>试打结果</strong>同一局面 8 场赢 '+r.rolls+' 场。'+(r.pos!=null?'沿用上一场站位则'+(r.pos?'赢':'未胜')+'。':'')+(r.swap!=null?'换回上一场人选则'+(r.swap?'赢':'未胜')+'。':'');
+ html+='<br><strong>首战胜率预测</strong>只看章节和得分为 '+pc(r.pred[1])+'，再看首领、号令、增益和通灵师为 '+pc(r.pred[2])+'，加上队伍细节为 '+pc(r.pred[3])+'。预测时没有使用本局结果。';
+ html+='<br><strong>出战阵型</strong>'+r.pattern+'　'+one(r.score)+' 分<br><strong>遗物</strong>'+r.relics+'<div class="team">'+r.crew.split(/，(?=[1-9]格)/).map(x=>'<div>'+x+'</div>').join('')+'</div>';put('example','<div class="record">'+html+'</div>')
+}
+$('pick').onchange=fill;$('case').onchange=showCase;$('next').onclick=()=>{if(cases.length){$('case').selectedIndex=($('case').selectedIndex+1)%cases.length;showCase()}};fill();
+put('scope','开局编号 act-one-'+D.start+' 至 act-one-'+D.last+'，共 '+D.n+' 个不同开局。冒险中实际打了 '+D.battles.toLocaleString()+' 场，平局 '+D.draws+' 场。另在 '+D.states.toLocaleString()+' 个战前局面上打了 '+D.probeCount.toLocaleString()+' 场测试，外加 '+D.controls.toLocaleString()+' 场只还原人员或站位的对照。测试不增加通关数。');
+put('compare',tab(['用于预测的信息','首战平均误差','第一幕','第二幕','第三幕','含重复试打的误差'],D.tests.map(r=>[r.label,...[r.error,...r.byAct,r.repeat].map(v=>v.toFixed(4))])));
+let best=[...D.tests].sort((a,b)=>a.error-b.error)[0];
+put('compareNote','这次有 '+D.bossCount+' 场不同的首领战。首战误差最小的一行是「'+best.label+'」。'+(best.ci[1]<0?'与只知道章节和得分相比，换一批开局重算时，多数情况下仍更准。':'这批数据还不足以说明它稳定优于只看章节和得分。')+' 这些结果只代表这套自动打法。');
+</script></html>

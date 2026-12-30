@@ -24,6 +24,7 @@ var _pending: Dictionary = {}
 var _pending_run: String = ""
 var _buttons: Array[Button] = []
 var _relics := preload("res://scripts/ui/relic_strip.gd").new()
+var _hearts := preload("res://scripts/ui/run_hearts.gd").new()
 
 
 var gear := preload("res://scripts/ui/gear_controls.gd").new()
@@ -69,6 +70,7 @@ func _ready() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.add_child(spacer)
+	header.add_child(_hearts)
 	_heading.clip_text = true
 	_heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_wallet = PAPER.label(header,"",21,GOLD)
@@ -290,6 +292,7 @@ func sync() -> void:
 	if flow.shop_reason == &"map": _leave.text = "返回地图"
 	if flow.shop_reason == &"preparation": _leave.text = "返回出战准备"
 	_wallet.text = "%d 金币" % shop.gold
+	_hearts.sync(flow.hearts)
 	_relics.sync(flow.relic_ids, flow.act.relics_enabled,flow)
 	gear.reset(flow)
 	_clear(_team)

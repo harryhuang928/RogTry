@@ -43,6 +43,9 @@ extends Resource
 @export var enemy_hp_per_row: float = 0.0
 @export var enemy_attack_start: float = 1.0
 @export var enemy_attack_per_row: float = 0.0
+## Only encounters after the fixed cache receive this additional chapter pressure.
+@export var post_treasure_hp_multiplier: float = 1.0
+@export var post_treasure_attack_multiplier: float = 1.0
 @export var elite_stat_multiplier: float = 1.0
 @export var boss_stat_multiplier: float = 1.0
 @export_group("教学普通战")
@@ -71,7 +74,10 @@ func scaled_encounter(source: EncounterDefinition, row: int, kind: StringName, s
 	var rank := elite_stat_multiplier if kind == &"elite" else boss_stat_multiplier if kind == &"boss" else 1.0
 	result.hp_multiplier = (enemy_hp_start + maxi(0, row - 1) * enemy_hp_per_row) * rank
 	result.attack_multiplier = (enemy_attack_start + maxi(0, row - 1) * enemy_attack_per_row) * rank
-	preload("res://scripts/run/enemy_lineup.gd").apply(result,id,row,kind,supply_battle)
+	if row > treasure_row:
+		result.hp_multiplier *= post_treasure_hp_multiplier
+		result.attack_multiplier *= post_treasure_attack_multiplier
+	preload("res://scripts/run/enemy_lineup.gd").apply(result,id,row,kind,supply_battle,treasure_row)
 	result.description = "%s敌阵。生命 ×%.2f，双攻 ×%.2f；每场满状态开战。" % [display_name, result.hp_multiplier, result.attack_multiplier]
 	if String(source.id).begins_with("exam_"): result.description += "\n" + source.description
 	if source.has_meta(&"content_threat"): result.description += "\n" + String(source.get_meta(&"content_threat"))
@@ -122,7 +128,8 @@ func validation_errors() -> Array[String]:
 		errors.append("Teaching healing HP multiplier must be finite and between 1 and 3")
 	if entry_gold < 0 or treasure_gold < 0 or battle_gold_base < 0 or battle_gold_per_row < 0 or elite_gold_bonus < 0 or boss_gold_bonus < 0:
 		errors.append("Act rewards must be nonnegative")
-	for value: float in [enemy_hp_start, enemy_attack_start, elite_stat_multiplier, boss_stat_multiplier]:
+	for value: float in [enemy_hp_start, enemy_attack_start, elite_stat_multiplier, boss_stat_multiplier,
+			post_treasure_hp_multiplier, post_treasure_attack_multiplier]:
 		if not is_finite(value) or value <= 0: errors.append("Act enemy multipliers must be finite and positive")
 	for value: float in [enemy_hp_per_row, enemy_attack_per_row]:
 		if not is_finite(value) or value < 0: errors.append("Act enemy growth must be finite and nonnegative")

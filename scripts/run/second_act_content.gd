@@ -25,12 +25,14 @@ static func create_act() -> ActDefinition:
 	act.elite_gold_bonus = 12
 	act.boss_gold_bonus = 30
 	act.treasure_gold = 30
-	act.enemy_hp_start = 1.0
+	act.enemy_hp_start = 1.14
 	act.enemy_hp_per_row = 0.025
-	act.enemy_attack_start = 1.0
+	act.enemy_attack_start = 1.07
 	act.enemy_attack_per_row = 0.02
-	act.elite_stat_multiplier = 1.08
-	act.boss_stat_multiplier = 1.12
+	act.post_treasure_hp_multiplier = 1.05
+	act.post_treasure_attack_multiplier = 1.03
+	act.elite_stat_multiplier = 1.05
+	act.boss_stat_multiplier = 1.14
 	act.regular_encounters = ordinary_pool()
 	# A convergence can forbid all direct-parent IDs; four options keep it legal.
 	act.weak_encounters.assign(act.regular_encounters)

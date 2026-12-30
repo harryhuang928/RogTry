@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RogTry 强度与难度</title>
+<style>
+:root{--paper:#f7f6f0;--ink:#183a33;--accent:#126952;--warm:#b64c27;--muted:#536c65;--hair:#d8ded6;--blue:#526290}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:"Microsoft YaHei UI","PingFang SC",sans-serif;font-size:15px;font-variant-numeric:tabular-nums}
+header{background:#123e35;color:#fffefa;border-bottom:4px solid #d8ae6b}main,header>div{width:min(1300px,94vw);margin:auto}
+header>div{padding:25px 0 24px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1,h2,h3,p{margin:0}h1{font:600 29px/1.3 "Microsoft YaHei",sans-serif;letter-spacing:1px}h2{font-size:20px}h3{font-size:16px}
+p,li{line-height:1.75}header p{color:#d5e6dc;font-size:13px;text-align:right}.brand{font:bold 24px Georgia;color:#f2ca85;margin-right:18px}
+main{padding:22px 0 52px}.control{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-bottom:15px;align-items:center}
+button,select{font:inherit;cursor:pointer;border:1px solid #b2c3b9;background:#fffefa;color:var(--ink);border-radius:6px;padding:9px 16px}
+button[aria-pressed=true]{background:#12624c;color:white;border-color:#12624c}select{min-width:178px}label{font-size:14px;color:var(--muted)}
+fieldset{margin:0;padding:0;border:none;display:flex;gap:6px;flex-wrap:wrap}button:hover{border-color:#14674c}input{accent-color:var(--warm);width:100%;cursor:pointer}input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid #deac4d;outline-offset:2px}
+.layout{display:grid;grid-template-columns:2.06fr 1fr;gap:16px}.layout>*{min-width:0}
+article{padding:20px 24px;background:#fffefa;border:1px solid var(--hair);border-radius:10px}article+article{margin-top:16px}.layout article{margin-top:0}.t{margin:0 0 8px;display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.num{font-size:30px;line-height:1.4;font-weight:700}.legend{display:flex;align-items:center;gap:15px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:12px 0 3px}.legend span:before{content:'';display:inline-block;height:10px;width:14px;background:#3e8976;margin-right:6px;border-radius:1px}.legend span+span:before{background:#d7895d}.legend span+span+span:before{height:0;border-top:2px dashed #53668c;vertical-align:middle;background:none}.legend span:last-child:before{height:12px;width:2px;background:#344236;border:0}
+.small,small{font-size:13px;color:var(--muted);line-height:1.7}.warm{color:var(--warm)}.chart{display:block;width:100%;height:auto;margin:4px 0 9px}.row{display:flex;gap:16px;justify-content:space-between;align-items:center;line-height:1.8}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stats b{display:block;font-size:22px;line-height:1.6}.stats small{display:block}
+.sep{padding-top:14px;margin-top:14px;border-top:1px solid var(--hair)}.hint{background:#edf4ee;padding:12px 15px;border-radius:6px;font-size:14px;line-height:1.7;margin-top:10px}
+body .warn{background:#fcf2e4;color:#86492a}table{width:100%;border-collapse:collapse;text-align:right;font-size:14px;white-space:nowrap}
+td,th{padding:11px 12px;border-bottom:1px solid #e1e7df}th{background:#f0f4ee;color:#31594b;font-size:13px}td:first-child,th:first-child{text-align:left}td:first-child{font-weight:bold}tr.active{background:#e9f5ee}tr:last-child td{border-bottom:none}
+.scroll{overflow:auto;margin:12px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0}.two>*{min-width:0;margin:0}h2 span{font-size:13px;font-weight:400;color:var(--muted)}
+details{margin-top:16px}summary{cursor:pointer;font-weight:bold}details p{margin-top:12px}.range{margin:10px 0}.sect{margin:16px 0}.mini{font-size:12px;padding:5px 9px}
+.bar{height:5px;border-radius:3px;background:#dfebe2;margin:6px 0 0}.bar i{height:100%;display:block;background:#31806a;border-radius:inherit}
+@media(max-width:950px){.layout,.two{grid-template-columns:1fr}header>div{align-items:flex-start;flex-direction:column}header p{text-align:left}h1{font-size:24px}.brand{font-size:22px}article{padding:16px}button{font-size:14px;padding:9px 11px}.stats b{font-size:19px}}
+@media(max-width:500px){.brand{display:block;margin-bottom:5px}main{padding-top:14px}.legend{gap:8px}.small,small{font-size:12px}.num{font-size:25px}.stats b{font-size:16px}h2{font-size:18px}.chart{min-width:560px}.plot{overflow-x:auto}}
+@media print{body{background:white}article{break-inside:avoid}.control{break-after:avoid}button:not([aria-pressed=true]),input{display:none}}
+</style></head><body>
+<header><div><h1><span class="brand">RogTry</span>队伍强度与敌人难度</h1><p id="meta"></p></div></header>
+<main>
+<div class="control"><fieldset id="policies" aria-label="策略"></fieldset><label>战前采样点　<select id="stage"></select></label></div>
+<div class="layout">
+<article><div class="t"><h2 id="title"></h2><small id="count"></small></div>
+<div class="legend"><span>队伍强度分布</span><span>假设门槛左侧</span><span>同均值、同标准差的正态参考</span><span>等效难度</span></div>
+<div class="plot"><svg class="chart" id="chart" viewBox="0 0 760 300" role="img" aria-label="强度直方图及等效难度标尺"></svg></div>
+<div class="stats" id="stats"></div><p class="small sep" id="interpret"></p>
+</article>
+<article><div class="t"><h2>移动难度标尺</h2><button id="reset" class="mini">复位</button></div>
+<p class="small">按当前样本试算，低于门槛即淘汰。</p>
+<div class="row range"><label for="slider">假设门槛</label><b class="num warm" id="tick"></b></div>
+<input id="slider" type="range" min="0" max="100" step="0.1" value="50"><div class="row small"><span>0　更宽松</span><span>更严苛　100</span></div>
+<div id="experiment" class="sep"></div><p class="hint" id="remind"></p><p class="small sep" id="miss"></p>
+</article></div>
+<article class="sect"><div class="t"><h2>同一支队伍，换一个条件</h2><small>只重打一场，后续路线保持原样</small></div>
+<div class="scroll" id="paired"></div><p class="small" id="pairnote"></p></article>
+<article><div class="t"><h2>每一幕有多少队伍走到终点</h2><small>原始路线只结算一次，三种策略使用相同的冒险种子</small></div><div class="scroll" id="funnel"></div>
+<p class="hint" id="gain"></p><p class="small" style="margin-top:10px">固定十字阵优先招募通灵师，守卫尽量站前排。五人换位保留最先招募的五人，根据敌阵调整位置。换人换位还会购买替补并针对当前敌人换人。三者都优先走问号，沿用项目自动配装规则。</p></article>
+<article class="sect"><div class="t"><h2>从整局目标反推首领难度</h2><small id="budgetLabel"></small></div>
+<p class="small">下面是可修改的设计假设。把每幕通过人数除以进入该幕的人数，得到该幕条件通过率。先保持到达首领前的流失不变，再反推首领应放过多少队伍。</p>
+<div class="stats sep" id="targets"></div>
+<div class="scroll" id="budget"></div>
+<p class="hint" id="budgetHint"></p></article>
+<div class="two"><article><h2>沿途损失 <span id="local"></span></h2><div class="scroll" id="loss"></div><p class="small">统计该策略实际打过的全部战斗，含补给战。每次未胜计一次损失，重战也计入场次。没有到达的场次不会进入分母。</p></article>
+<article><h2>首领之间的差别 <span>合并三种策略</span></h2><div class="scroll" id="boss"></div><p class="small">按实际遇敌分组，同一冒险种子最多出现三支队伍。重复战败率取每支队伍原战和三次重掷的平均值。不同首领的到达者、号令与增益组合也会不同。</p></article></div>
+<article><div class="t"><h2>强度分数能预测多少胜负</h2><small>五折交叉验证，整组冒险种子留出</small></div><div class="scroll" id="valid"></div><p class="small" id="cvnote"></p>
+<details><summary>查看强度基准、标尺口径和样本限制</summary><div class="scroll" id="bank"></div>
+<p>保持当时出战的队员、阵型、装备、锻印和遗物不变。每组基准敌人使用两次固定战斗随机数。单场余量为我方剩余生命占本方上限的比例，减去敌方的同一比例。强度得分为 50 加上 50 乘以十二场的平均余量。50 分代表双方平均余量相抵。每场战斗重新满状态开战。</p>
+<p>每幕普通战取第 6 站起首次遇到的一场，精英取实际路线首次遭遇，首领取第 16 站，开局另取第一幕第 1 站。各组只收录到达该场的队伍，三个采样点的前后顺序并不固定。同一关只在首战采样。耗尽爱心后才会止步。合并视图按抵达队伍计数。</p>
+<p>等效难度把本场重掷后的平均未胜比例换成同分布上的分位点，便于观察压力落在哪里。出现全胜或全败时只说明标尺落在样本边界，无法定位。对照区间按冒险种子整组重抽 1,500 次，只反映本次种子范围内的不确定性。全胜时重抽也只会得到全胜。</p>
+<p>橙色线是假设的硬门槛，不会改变任何游戏文件。敌方生命值对照按当前比例独立重跑，不能把标尺移动 10 分换算成敌人增减 10% 生命。平局记作未胜。正式数据、建模假设和真人试玩结论须分开解释。</p></details>
+</article></main>
+<script>
+const D=/*DATA*/;
+const $=id=>document.getElementById(id),pct=x=>x==null?'—':(100*x).toFixed(1)+'%',num=x=>x==null?'—':x.toFixed(1),pp=x=>(x>0?'+':'')+(x*100).toFixed(1)+' 个百分点',ci=v=>pct(v[0])+' 至 '+pct(v[1]);
+const table=(heads,rows,active=-1)=>'<table><thead><tr>'+heads.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr class="'+(i==active?'active':'')+'">'+r.map(d=>'<td>'+d+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+const modes={...D.methods,all:'策略合并'},o={iron:'铁甲',mirror:'镜阵',drum:'震鼓',ward:'盾卫',triage:'回春'};
+let policy='selective',g;
+$('meta').innerHTML='2026 年 12 月 30 日　'+(D.max_hearts>1?'三心规则':'单次失败基线 e00d361')+'<br>'+D.seeds+' 组种子　'+D.runs+' 条路线　'+D.fights.toLocaleString()+' 场实战模拟';
+$('policies').innerHTML=Object.entries(modes).map(([k,m])=>'<button data-mode="'+k+'">'+m+'</button>').join('');
+$('stage').innerHTML=D.sections.map(n=>'<option>'+n+'</option>').join('');$('stage').value='第三幕首领';
+$('policies').onclick=e=>{if(e.target.dataset.mode){policy=e.target.dataset.mode;update()}};
+$('stage').onchange=update;$('slider').oninput=draw;$('reset').onclick=reset;
+function reset(){$('slider').value=g?.tick??(g?.risk===1?100:0);draw()}
+function draw(){
+ if(!g){$('chart').innerHTML='';$('tick').textContent='—';$('experiment').textContent='无样本';$('remind').textContent='请选择其他采样点。';$('miss').textContent='';return}
+ let x=Number($('slider').value);$('tick').textContent=x.toFixed(1);
+ const bins=Array(20).fill(0),low=Array(20).fill(0);let less=0;
+ for(const [s] of g.points){let j=Math.min(19,Math.max(0,Math.floor(s/5)));bins[j]++;if(s<x){low[j]++;less++}}
+ const base=253,L=48,W=692,X=v=>L+v*W/100,density=v=>5*Math.exp(-0.5*((v-g.mean)/g.sd)**2)/(g.sd*Math.sqrt(2*Math.PI)), peak=Math.max(...bins.map(n=>n/g.n),g.sd>.1?Math.min(1,density(g.mean)):0);
+ const ymax=Math.max(.1,Math.ceil(peak*10)/10),Y=p=>base-207*p/ymax;
+ const line=(x,y,X,Y,c,ex='')=>'<line x1="'+x+'" y1="'+y+'" x2="'+X+'" y2="'+Y+'" stroke="'+c+'" '+ex+'/>',label=(x,y,msg,c='#54726b',anchor='middle')=>'<text x="'+x+'" y="'+y+'" fill="'+c+'" font-size="12" text-anchor="'+anchor+'">'+msg+'</text>';
+ let svg=label(5,18,'队伍占比','#52675f','start');
+ for(let j=0;j<=4;j++){let a=ymax*j/4;svg+=line(L,Y(a),L+W,Y(a),'#dce5dc')+label(40,Y(a)+4,(a*100).toFixed(1)+'%','#527064','end')}
+ for(let i=0;i<20;i++){let w=W/20-3,xx=X(i*5)+1.5;
+ if(bins[i])svg+='<g><title>'+i*5+' 至 '+(i+1)*5+' 分，共 '+bins[i]+' 支队伍</title><rect x="'+xx+'" y="'+Y(bins[i]/g.n)+'" width="'+w+'" height="'+(base-Y(bins[i]/g.n))+'" rx="2" fill="#3e8976"/><rect x="'+xx+'" y="'+Y(low[i]/g.n)+'" width="'+w+'" height="'+(base-Y(low[i]/g.n))+'" rx="2" fill="#d7895d"/></g>'}
+ for(let i=0;i<=100;i+=10)svg+=label(X(i),273,i);
+ svg+=label(X(50),295,'队伍强度（分）');
+ if(g.sd>.1)svg+='<path d="'+Array.from({length:301},(_,i)=>(i?'L':'M')+X(i/3)+' '+Y(Math.min(1,density(i/3)))).join(' ')+'" fill="none" stroke="#53668c" stroke-width="2.2" stroke-dasharray="6 4"/>';
+ if(g.tick!=null){svg+=line(X(g.tick),36,X(g.tick),base,'#193e35','stroke-width="3"')+label(Math.max(110,Math.min(689,X(g.tick))),24,'等效难度 '+num(g.tick),'#173d36')}
+ svg+=line(X(x),38,X(x),base,'#bb4a24','stroke-width="2" stroke-dasharray="5 3"');
+ $('chart').innerHTML=svg;
+ $('experiment').innerHTML='<div class="row"><span>门槛下方</span><b>'+less+' / '+g.n+'</b></div><div class="row"><span>硬门槛淘汰比例</span><b class="warm">'+pct(less/g.n)+'</b></div><div class="row"><span>重掷后平均未胜</span><b>'+pct(g.risk)+'</b></div>';
+ $('remind').textContent=g.tick==null?'本组重放结果都相同，无法从样本中定位分界。':('按未胜比例折算，标尺约在第 '+num(g.risk*100)+' 百分位。它描述整体压力，不能判定某支队伍一定会输。');
+ const lowWins=g.points.filter(p=>p[0]<x&&p[5]).length,highLoss=g.points.filter(p=>p[0]>=x&&!p[5]).length;
+ $('miss').textContent='对照原战，门槛以下仍有 '+lowWins+' 支队伍获胜，达到门槛仍有 '+highLoss+' 支未胜。只按这条线判断会错判 '+pct((lowWins+highLoss)/g.n)+' 的队伍。';
+}
+function update(){
+ for(const button of $('policies').children)button.setAttribute('aria-pressed',button.dataset.mode==policy);
+ const name=$('stage').value;g=D.groups[policy][name];
+ $('slider').disabled=$('reset').disabled=!g;
+ $('title').textContent=name+'的战前强度';$('local').textContent=modes[policy];
+ $('count').textContent=g?g.n+' 支队伍，来自 '+g.roots+' 组种子':'未到达';
+ $('stats').innerHTML=g?['较弱队伍 P10','中位数 P50','较强队伍 P90'].map((k,i)=>'<div><small>'+k+'</small><b>'+num(g.quantiles[i*2])+' 分</b></div>').join(''):'';
+ $('interpret').innerHTML=g?('平均 '+num(g.mean)+' 分，标准差 '+num(g.sd)+' 分。'+(g.normal_gap==null?'分数没有变化。':'经验分布与正态参考的累计比例最大相差 '+num(100*g.normal_gap)+' 个百分点。')+(g.roots<30?' <b class="warm">独立种子不足 30 组，只看方向。</b>':'')+' 正态曲线只供比较，柱子按实测数据绘制。'):'无对应样本。';
+ if(g){
+  const original=g.win/g.n;
+  $('paired').innerHTML=table(['原战胜率','敌方生命 −10%','敌方生命 +10%','仅改随机数有翻转','可换位对照','换位救回','换位反失'],[[pct(original),pct(g.lo),pct(g.hi),pct(g.flip),g.old,g.old?g.save:'—',g.old?g.harm:'—']]);
+  $('pairnote').textContent='每队打原战和三次独立重掷。'+(g.risk>0&&g.risk<1?'平均未胜比例的 95% 重抽区间为 '+ci(g.ci[0])+'。':'没有观测到胜负差异，样本以外仍可能有例外。')+'换位只对比同一队员沿用上次位置与本场新位置。敌方生命测试锁定原战随机种子，实际出手顺序仍可能改变。';
+ }else{$('paired').innerHTML='样本不足';$('pairnote').textContent=''}
+ $('loss').innerHTML=table(['关卡','实战场次','未胜','未胜率','行动数 P90'],D.natural[policy].map(([a,k,n,f,p])=>[a+' 幕'+k,n,f,n?pct(f/n):'—',num(p)]));
+ $('funnel').innerHTML=table(['购买与布阵','通过第一幕','通过第二幕','通关三幕','第二幕条件通过','第三幕条件通过'],Object.entries(D.methods).map(([k,m])=>{let a=D.cleared[k];return [m,...a.map(n=>n+' / '+D.seeds+'　'+pct(n/D.seeds)+'<div class="bar"><i style="width:'+100*n/D.seeds+'%"></i></div>'),a[0]?pct(a[1]/a[0]):'—',a[1]?pct(a[2]/a[1]):'—']}),Object.keys(D.methods).indexOf(policy));
+ reset();budget()
+}
+let a=D.pairs['fixed-five'][2],b=D.pairs['five-selective'][2];
+$('gain').textContent='同种子配对。固定十字阵改为五人换位后，有 '+a.gain+' 局从未通关变为通关，另有 '+a.cost+' 局反向变化。再允许购买替补并换人，有 '+b.gain+' 局新通关、'+b.cost+' 局反向变化。后一个比较包含招募支出和阵容变化。';
+$('boss').innerHTML=table(['首领','种子','原战未胜','重掷未胜率','换位救回'],D.boss.map(o=>[o.act+' 幕　'+o.name,o.roots,(o.n-o.win)+' / '+o.n,pct(o.risk),o.old?o.save+' / '+o.old:'—']));
+$('valid').innerHTML=table(['预测依据','所有采样点','仅首领战','仅原战'],[['stage','仅关卡阶段'],['power','阶段和队伍强度'],['context','再加入敌组、号令、增益、通灵师与策略']].map(([k,v])=>[v,...['brier','boss','actual'].map(i=>D.cv[k][i].toFixed(4))]));
+$('cvnote').textContent='表内为预测胜率与实际胜负的均方误差（Brier 分数），越低越好。前两列计入重掷，末列只评原战。每个采样点权重相同。两组独立基准战斗随机数算出的队伍分数相关系数为 '+D.roll_corr.toFixed(2)+'，其中也包括跨幕成长差异。';
+$('bank').innerHTML=table(['基准对手','幕','站','号令','敌方增益'],D.bank.map(b=>[b.name,b.act,b.row,o[b.order.kind],b.buffs.map(k=>D.buff_names[k]).join('、')||'无']));
+const target=[90,80,65];
+$('targets').innerHTML=target.map((v,i)=>'<div><label for="act'+i+'">第'+('一二三'[i])+'幕目标　<b id="label'+i+'"></b></label><input aria-label="第'+(i+1)+'幕条件通过率" type="range" id="act'+i+'" min="20" max="100" step="1" value="'+v+'"></div>').join('');
+$('targets').oninput=budget;
+function budget(){
+ const rates=target.map((_,i)=>Number($('act'+i).value)/100);
+ const goal=rates.reduce((p,x)=>p*x,1);
+ $('budgetLabel').textContent=modes[policy]+'　目标通关率 '+pct(goal);
+ const total=policy=='all'?D.runs:D.seeds,clear=policy=='all'?[0,1,2].map(i=>Object.values(D.cleared).reduce((s,a)=>s+a[i],0)):D.cleared[policy];
+ const rows=rates.map((v,i)=>{
+  $('label'+i).textContent=pct(v);
+  const n=i?clear[i-1]:total,s=D.groups[policy]['第'+'一二三'[i]+'幕首领'],arr=s?.n||0;
+  if(!n||!arr)return [(i+1)+' 幕',n,arr,'—','—','—','无到达样本'];
+  const fraction=arr/n,k=v/fraction,rank=Math.max(0,1-k),vals=s.points.map(x=>x[0]).sort((a,b)=>a-b),j=(arr-1)*rank,l=Math.floor(j),f=j-l;
+  const score=(1-f)*vals[l]+f*vals[Math.ceil(j)];
+  return [(i+1)+' 幕',n,arr,pct(fraction),pct(clear[i]/arr),k>1?'超过 100%':pct(k),k>1?'须先减少沿途流失':rank===0?'需全部通过':'P'+num(rank*100)+'，约 '+num(score)+' 分'+(s.roots<30?'（小样本）':'')]
+ });
+ $('budget').innerHTML=table(['章节','进入该幕','抵达首领','抵达率','当前首领通过率','所需首领胜率','目标等效难度'],rows);
+ $('budgetHint').textContent='目标三幕通关率 '+pct(goal)+'，该策略当前为 '+pct(clear[2]/total)+'。首领通过率计入重战。目标百分位表示允许被首领淘汰的队伍比例。改变前一幕难度也会改变后续到达者，改动后须重新跑完整路线。'
+}
+update()
+</script></body></html>

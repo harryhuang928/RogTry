@@ -300,11 +300,39 @@ func test_terminal_results() -> bool:
 			"Battle outcome maps to the proper room result: %s" % outcome)
 		if outcome == &"error":
 			check(result.diagnostic == "Integration fixture diagnostic", "Internal error keeps its diagnostic")
-		battle.return_to_formation()
-		check(ui.flow.phase == (&"error" if outcome == &"error" else &"lost"),
-			"Confirmation reaches the proper terminal state: %s" % outcome)
-		check(ui.flow.get_available_nodes().is_empty(), "Terminal state has no available route")
-		check(not ui.flow.complete_room(result), "Terminal result cannot be submitted twice")
+		var encounter: EncounterDefinition = ui.flow.current_encounter()
+		var gold: int = ui.flow.shop.gold
+		var offers: Array = ui.flow.shop.offers.duplicate(true)
+		check(ui.flow.hearts == 3 and battle.stage.hearts == (3 if outcome == &"error" else 2), "Card previews the pending cost without spending it")
+		battle.stage.exit_button.pressed.emit()
+		check(ui.flow.phase == (&"error" if outcome == &"error" else &"preparing_battle"), "First failure permits retry, diagnostic does not")
+		check(ui.flow.get_available_nodes().is_empty() and not ui.flow.complete_room(result), "Cannot skip or confirm twice")
+		if outcome != &"error":
+			check(ui.flow.hearts == 2 and ui.battle_view != battle and ui.flow.current_encounter() == encounter, "Return to same encounter with two hearts")
+			ui._on_battle_started(result.run_id, result.visit_id)
+			ui._on_battle_finished(result)
+			ui._on_battle_confirmed(result)
+			check(ui.flow.phase == &"preparing_battle" and ui.flow.hearts == 2, "Ignore callbacks from previous attempt")
+			ui.open_shop()
+			check(ui.flow.phase == &"shopping" and ui.shop_view._hearts.count == 2 and ui.flow.shop.offers == offers, "Retry can resume the same shop")
+			ui.shop_view.leave_shop()
+			for remaining in [1, 0]:
+				battle = ui.battle_view
+				check(battle.mode == &"formation" and battle.placements == ui.flow.player_layout, "Retry retains formation")
+				battle.start_battle()
+				for unit: BattleUnit in battle.simulation.units:
+					check(unit.current_hp == unit.get_stats().max_hp, "Fresh combat entities start at full HP")
+					if unit.team_id == &"ally": unit.apply_damage(unit.current_hp)
+				battle._advance_battle()
+				check(battle.stage.exit_button.text == ("重整再战" if remaining > 0 else "结束本局"), "Button describes the confirmed result")
+				battle.stage.exit_button.pressed.emit()
+				check(ui.flow.hearts == remaining and ui.flow.shop.gold == gold, "One heart spent, no income")
+			check(ui.flow.phase == &"lost" and ui.battle_view == null and ui.map_ui.hearts.count == 0, "Third failure shows run summary")
+			check(ui.map_ui.restart_button.visible and "三颗心已耗尽" in ui._room_text.text, "Terminal page explains loss and offers restart")
+			ui.map_ui.restart_button.pressed.emit()
+			check(ui.flow.hearts == 3 and ui.flow.phase == &"shopping", "New run from terminal button replenishes hearts")
+		else:
+			check(ui.flow.hearts == 3, "Diagnostic costs nothing")
 		ui.start_new_run("terminal_%s" % outcome)
 		await process_frame
 		check(ui.flow.phase == &"shopping" and ui.flow.visit_history.size() == 1,

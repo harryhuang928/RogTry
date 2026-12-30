@@ -15,6 +15,10 @@ var equipment_metrics: Dictionary = {}
 var relic_ids: Array[StringName] = []
 
 
+func costs_heart() -> bool:
+	return outcome in [&"defeat", &"draw"]
+
+
 func copy() -> RoomResult:
 	var result := RoomResult.new()
 	result.run_id = run_id

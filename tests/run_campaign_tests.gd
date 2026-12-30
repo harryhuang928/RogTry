@@ -93,6 +93,16 @@ func boss_fixture(flow: RunFlowState) -> RoomResult:
 	check(boss != null and boss.encounter != null, "Generated map has an authored boss")
 	if boss == null or boss.encounter == null: return null
 	check(flow._open_node(boss), "Open explicitly isolated generated boss fixture")
+	if flow.act_index < 2:
+		var enemy := flow.current_encounter()
+		var buffs := enemy.battle_buffs.duplicate()
+		var order := enemy.order.duplicate(true)
+		var wallet := flow.shop.gold
+		var before := persistent_state(flow)
+		check(flow.begin_battle() and flow.await_result(flow.make_result(&"defeat")), "Lose once in each of the first two chapters")
+		check(flow.complete_room(flow.get_pending_result()) and flow.phase == &"preparing_battle", "Boss must be fought again")
+		check(flow.current_encounter() == enemy and enemy.battle_buffs == buffs and enemy.order == order, "Keep boss, buffs and order")
+		check(flow.cleared_act_ids.size() == flow.act_index and flow.shop.gold == wallet and before == persistent_state(flow), "No boss reward or chapter progress on loss")
 	check(flow.begin_battle(), "Fixture enters battle phase")
 	var result := flow.make_result(&"victory")
 	check(flow.await_result(result), "Freeze injected boss victory")
@@ -113,6 +123,7 @@ func campaign_transactions() -> bool:
 	var inventory_identity := flow.shop.equipment.get_instance_id()
 	var old_result: RoomResult
 	for index in range(3):
+		check(flow.hearts == 3 - index, "Hearts carry into every chapter")
 		check(flow.act_index == index and flow.act.id == campaign[index].id, "Current chapter matches sequence")
 		check(flow.shop.max_offer_grade == index, "Direct supply advances C/B/A with chapter")
 		check(flow.map.is_valid() and flow.map.nodes.size() > 0, "Factory chapter generates a valid map")
@@ -123,6 +134,7 @@ func campaign_transactions() -> bool:
 		var expected_reward := flow.act.battle_gold_base + flow.act.battle_gold_per_row * flow.map.get_node(flow.map.boss_id).row + flow.act.boss_gold_bonus
 		old_result = boss_fixture(flow)
 		if old_result == null: return false
+		check(flow.hearts == maxi(1, 2 - index), "Winning a chapter grants no extra hearts")
 		check(flow.shop.gold == gold_before + expected_reward, "Boss reward paid exactly once")
 		check(flow.visit_id > before_visit and persistent_state(flow) == asset_state, "Boss fixture preserves persistent assets")
 		var gold_after := flow.shop.gold
@@ -172,6 +184,7 @@ func campaign_transactions() -> bool:
 		check(int(flow.visit_history[-1].get(&"gold_reward", 0)) == flow.act.entry_gold, "Closing later entry shop preserves its already-paid gold history")
 		check(flow.phase == &"choosing" and flow.completed_nodes.size() == 1, "New map starts from its own entry")
 	check(flow.cleared_act_ids.size() == 3, "All three chapters recorded as cleared")
+	check(flow.restart_run("campaign-transactions") and flow.hearts == 3 and flow.battle_attempt == 1, "Same-seed restart restores three hearts")
 	return true
 
 func restart_and_stale_callbacks() -> bool:

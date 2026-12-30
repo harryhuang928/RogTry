@@ -1,0 +1,135 @@
+<div id="rt-duels" class="tabular-nums">
+<style>
+#rt-duels{--d1:var(--viz-series-1);--d2:var(--viz-series-3);--d3:var(--viz-series-2);color:var(--foreground);min-width:0;container-type:inline-size}
+#rt-duels .hd{display:flex;align-items:baseline;gap:5px 12px;flex-wrap:wrap;margin-inline-end:70px}
+#rt-duels .reading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 12px;margin-top:12px}
+#rt-duels .keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-block:11px 3px}
+#rt-duels .k{display:flex;flex-wrap:wrap;gap:3px 8px;align-items:baseline}
+#rt-duels .k strong{font-size:1.18em;font-weight:500}
+#rt-duels .k span{display:inline-flex;gap:6px;align-items:center}
+#rt-duels .k span:before{content:"";width:18px;border-top:3px solid var(--d1)}
+#rt-duels .k:nth-child(2) span:before{border-top:3px dashed var(--d2)}
+#rt-duels .k:nth-child(3) span:before{border-color:var(--d3)}
+#rt-duels .chart{display:block;width:100%}
+#rt-duels .cross{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between;margin-block:8px 12px}
+#rt-duels .ctrl{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 10px}
+#rt-duels .buttons{display:flex;align-items:center;gap:5px}
+#rt-duels .path{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;color:var(--muted-foreground);margin:1px 7px 12px;gap:6px}
+#rt-duels .path span{padding-top:4px;border-top:2px solid var(--border)}
+#rt-duels .path [data-current]{border-color:var(--foreground);color:var(--foreground);font-weight:500}
+#rt-duels .vs{display:flex;gap:5px 16px;flex-wrap:wrap;justify-content:space-between;align-items:baseline}
+#rt-duels .saves{color:color-mix(in srgb,var(--green) 72%,var(--foreground))}
+#rt-duels .loss{color:color-mix(in srgb,var(--red) 72%,var(--foreground))}
+@container(max-width:485px){
+#rt-duels .k{flex-direction:column;gap:0}
+#rt-duels .k span{font-size:12px;gap:3px}
+#rt-duels .k span:before{width:12px}
+#rt-duels .cross{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+}
+</style>
+<div class="hd"><h2>三种打法的逐关胜率</h2><span class="text-small text-muted">240 个开局 · 同敌阵配对</span></div>
+<div class="reading"><strong id="du-station"></strong><span class="text-small text-muted" id="du-sample"></span></div>
+<div class="keys">
+<div class="k"><span>默认养成</span><strong id="du-base"></strong></div>
+<div class="k"><span>策略构筑</span><strong id="du-built"></strong></div>
+<div class="k"><span>构筑＋调阵</span><strong id="du-real"></strong></div>
+</div>
+<svg id="du-chart" class="chart" role="img" aria-label="三幕玩家胜率走势"></svg>
+<div class="vs"><span class="text-small" id="du-compare">默认养成 → 构筑＋调阵</span><span id="du-change" class="text-small"></span></div>
+<div id="du-flips" class="cross text-small">
+<span>两组都赢　<b id="du-both"></b></span><span class="saves">转败为胜　<b id="du-up"></b></span>
+<span class="loss">转胜为败　<b id="du-down"></b></span><span>两组都输　<b id="du-neither"></b></span>
+</div>
+<div class="ctrl">
+<label class="form-label" for="du-step" id="du-label"></label>
+<div class="buttons">
+<button type="button" class="btn" id="du-back">上一站</button>
+<button type="button" class="btn btn-primary" id="du-play">播放</button>
+<button type="button" class="btn" id="du-next">下一站</button>
+</div>
+</div>
+<input class="form-range" type="range" id="du-step" min="1" max="48" step="1" value="16">
+<div class="path text-small"><span>第一幕</span><span>第二幕</span><span>第三幕</span></div>
+<span id="du-status" class="sr-only" aria-live="polite"></span>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('rt-duels'),el=k=>root.querySelector('#du-'+k),D=/*FRAMES*/;
+const svg=el('chart'),range=el('step'),button=el('play'),series=['base','built','real'];
+const title=d=>'第'+'一二三'[d.act-1]+'幕 · 第 '+d.step+' 站'+(d.step===16?'　首领':!d.n?'　宝箱':'');
+const pct=x=>x.toFixed(1)+'%',c=j=>'var(--d'+(j+1)+')',number=x=>x.toLocaleString('zh-CN');
+let idx=15,timer=null;
+function draw(){
+ const W=Math.max(220,Math.floor(svg.getBoundingClientRect().width)),H=W<510?212:244;
+ const small=W<510,start=small?Math.floor(idx/16)*16:0,end=small?start+16:48;
+ const L=40,R=W-13,T=16,B=H-32,x=i=>L+(R-L)*(i-start)/(end-start-1),y=p=>B-(B-T)*p/100;
+ const text=(a,b,s,anchor='middle',fill='var(--muted-foreground)')=>'<text x="'+a+'" y="'+b+'" fill="'+fill+'" text-anchor="'+anchor+'" font-size="11.5">'+s+'</text>';
+ const line=(a,b,u,v,col,dash='',w=1)=>'<line x1="'+a+'" y1="'+b+'" x2="'+u+'" y2="'+v+'" stroke="'+col+'" stroke-width="'+w+'" stroke-dasharray="'+dash+'"/>';
+ svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.setAttribute('height',H);
+ let g='';
+ for(const v of [0,25,50,75,100]){
+  g+=line(L,y(v),R,y(v),v===50?'var(--muted-foreground)':'var(--border)',v===50?'4 4':'');
+  g+=text(L-7,y(v)+4,v+'%','end',v===50?'var(--foreground)':'var(--muted-foreground)');
+ }
+ for(let i=start;i<end;i+=16){
+  if(i>start)g+=line(x(i-.5),T-2,x(i-.5),B+5,'var(--border)','3 3');
+  if(!small)g+=text(x(i+7.5),H-9,'第'+'一二三'[i/16]+'幕');
+  else for(const j of [1,4,8,12,16])g+=text(x(i+j-1),H-9,j===16?'首领':j+'站',j===16?'end':'middle');
+ }
+ g+=line(x(idx),T-7,x(idx),B+4,'var(--foreground)','',1.15);
+ for(const j of [0,1,2]){
+  let path='';
+  for(let i=start;i<end;i++){
+   if(!D[i].n)continue;
+   const a=x(i),b=y(D[i].rate[j]);
+   path+=(i%16===0||!D[i-1].n?'M':'L')+a+','+b+' ';
+  }
+  g+='<path d="'+path+'" fill="none" stroke="'+c(j)+'" stroke-linejoin="round" stroke-linecap="round" stroke-width="'+(j===1?2.2:2.5)+'" stroke-dasharray="'+(j===1?'5 4':'')+'"/>';
+ }
+ if(D[idx].n)for(const j of [0,1,2]){
+  const p=y(D[idx].rate[j]);
+  g+='<circle cx="'+x(idx)+'" cy="'+p+'" r="'+(5.7-1.2*j)+'" fill="'+c(j)+'"/>';
+ }
+ svg.innerHTML=g;
+}
+function render(){
+ const d=D[idx],ttl=title(d);
+ range.value=idx+1;range.setAttribute('aria-valuetext',ttl);
+ el('station').textContent=ttl;el('label').textContent='进度　'+(idx+1)+' / 48 站';
+ el('sample').textContent=d.n?d.cases+' 队 × 4 次配对':'本站无战斗';
+ series.forEach((s,j)=>el(s).textContent=d.n?pct(d.rate[j]):'—');
+ const diff=d.n?100*(d.wins[2]-d.wins[0])/d.n:0;
+ el('compare').textContent=d.n?'默认养成 → 构筑＋调阵':'宝箱站不计胜负';
+ el('change').textContent=d.n?'净变化 '+(diff>0?'+':'')+diff.toFixed(1)+' 个百分点':'';
+ for(const s of ['both','up','down','neither'])el(s).textContent=d.n?number(d[s]):'—';
+ el('back').disabled=idx===0;el('next').disabled=idx===47;
+ button.textContent=timer!==null?'暂停':idx===47?'重播':'播放';
+ svg.setAttribute('aria-label',ttl+(d.n?'，默认养成、策略构筑及再调阵的胜率为'+d.rate.map(pct).join('、'):'，无战斗'));
+ root.querySelectorAll('.path span').forEach((s,j)=>s.toggleAttribute('data-current',j===d.act-1));
+ draw();
+}
+function save(){
+ const d=D[idx];el('status').textContent=svg.getAttribute('aria-label');
+ if(window.openai?.setWidgetState)window.openai.setWidgetState({modelContent:{act:d.act,station:d.step},privateContent:{index:idx}}).catch(()=>{});
+}
+function select(i,persist=true){
+ clearInterval(timer);timer=null;idx=Math.min(47,Math.max(0,i));render();if(persist)save();
+}
+function restore(state){
+ const i=state?.privateContent?.index;
+ if(Number.isInteger(i)&&i>=0&&i<48){select(i,false);return true}
+ return false;
+}
+range.oninput=()=>select(Number(range.value)-1,false);range.onchange=save;
+el('back').onclick=()=>select(idx-1);el('next').onclick=()=>select(idx+1);
+button.onclick=()=>{
+ if(timer!==null){select(idx);return}
+ if(idx===47)idx=0;
+ timer=setInterval(()=>{if(idx===46){select(47);return}idx++;render()},1000);
+ render();
+};
+window.addEventListener('openai:set_globals',e=>restore(e.detail?.globals?.widgetState));
+if(!restore(window.openai?.widgetState))render();
+new ResizeObserver(draw).observe(root);
+})();
+</script>

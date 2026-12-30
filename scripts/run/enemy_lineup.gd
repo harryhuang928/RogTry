@@ -15,7 +15,8 @@ const WINGS := {
 }
 const CORNERS := [[1,9,3,7],[3,7,1,9],[7,9,1,3],[9,1,7,3]]
 
-static func apply(fight: EncounterDefinition, chapter: StringName, row: int, kind: StringName, supply_battle := false) -> void:
+static func apply(fight: EncounterDefinition, chapter: StringName, row: int, kind: StringName,
+		supply_battle := false, treasure_row := 9) -> void:
 	if chapter not in [&"first_act",&"second_act",&"third_act"]: return
 	var variant := int(String(fight.id).hash()) + row
 	var slots := [2,4,6,5,8] if variant%2 == 0 else [2,6,4,8,5]
@@ -23,9 +24,21 @@ static func apply(fight: EncounterDefinition, chapter: StringName, row: int, kin
 	if chapter == &"first_act":
 		if kind not in [&"elite",&"boss"]:
 			target = 3 if row <= 2 else 4 if row <= 4 else 5
-			var pressure := clampf((row-3)*0.055,0,0.40)
+			# Supplies stay untouched. Build pressure from station 6, then let
+			# chapter growth carry the late rows instead of compounding two ramps.
+			var pressure := clampf((row - 3) * 0.055, 0.0, 0.11)
+			pressure += clampf((row - 5) * 0.12, 0.0, 0.36)
+			if row > treasure_row:
+				# The original patrols already stack guards or a high-damage
+				# back line. Save the extra durability for the skill encounters.
+				if not String(fight.id).begins_with("regular_"):
+					pressure += 0.11
 			fight.hp_multiplier *= 1.0+pressure
 			fight.attack_multiplier *= 1.0+pressure*0.8
+		elif kind == &"elite" and row > treasure_row:
+			# Pre-cache elites remain optional early challenges.
+			fight.hp_multiplier *= 1.29
+			fight.attack_multiplier *= 1.20
 		if fight.id == &"weak_pair": fight.display_name = "交叉巡逻"
 	else:
 		slots = CORNERS[variant%4]
@@ -46,8 +59,16 @@ static func apply(fight: EncounterDefinition, chapter: StringName, row: int, kin
 			fight.attack_multiplier *= 0.88
 			fight.hp_multiplier *= 0.93
 		if chapter == &"third_act" and kind == &"boss":
-			fight.attack_multiplier *= 0.88
-			fight.hp_multiplier *= 0.92
+			# The nexus can seal and heal while its two wings are attacking.
+			var nexus := fight.id == &"third_final_nexus"
+			fight.attack_multiplier *= 0.81 if nexus else 0.91
+			fight.hp_multiplier *= 0.85 if nexus else 0.96
+		elif chapter == &"second_act" and kind == &"boss":
+			# The exposed commander starts with drain. Give the slower oathbreaker
+			# enough time to use its banner and protection before losing a wing.
+			var commander := fight.id == &"second_interdict_commander"
+			fight.hp_multiplier *= 0.95 if commander else 1.10
+			fight.attack_multiplier *= 0.96 if commander else 1.07
 	var used := {}
 	for unit in fight.enemy_characters: used[unit.definition_id] = true
 	for slot: int in slots:

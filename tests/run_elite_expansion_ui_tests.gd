@@ -67,6 +67,7 @@ func fixture(id: StringName) -> bool:
 	var enemy := target.encounter
 	check(enemy.id == id and enemy.battle_buffs.size() == 1, "Generated encounter retains one random buff")
 	var expected_hp := (act.enemy_hp_start + (target.row - 1) * act.enemy_hp_per_row) * act.elite_stat_multiplier
+	if target.row > act.treasure_row: expected_hp *= act.post_treasure_hp_multiplier
 	expected_hp *= 1.0 - 0.057 * (enemy.enemy_slots.size() - 5)
 	if act.id == &"second_act": expected_hp *= 0.93
 	check(is_equal_approx(enemy.hp_multiplier, expected_hp), "Chapter, elite and lineup modifiers applied once")

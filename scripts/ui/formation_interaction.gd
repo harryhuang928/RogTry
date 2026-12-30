@@ -474,6 +474,10 @@ func enable_loadout(flow: RunFlowState, changed: Callable) -> void:
 	shop_button = _button(header, "商店", func(): shop_requested.emit())
 	shop_button.name = "PreparationShop"
 	header.move_child(shop_button, 0)
+	var hearts := preload("res://scripts/ui/run_hearts.gd").new()
+	header.add_child(hearts)
+	header.move_child(hearts, back_button.get_index() + 1)
+	hearts.sync(flow.hearts)
 	J.action(shop_button, "jade", 19)
 	gear = preload("res://scripts/ui/gear_controls.gd").new()
 	battle.add_child(gear)
@@ -605,6 +609,8 @@ func refresh() -> void:
 	battle.get_node("%BattleLog").visible = not preparing
 	battle.get_node("%SpeedLabel").visible = not preparing
 	banner.text = "调整布阵" if editable else "出战准备" if preparing else "战斗"
+	if preparing and not editable and gear != null and gear.flow.battle_attempt > 1:
+		banner.text = "再战准备"
 	banner.visible = preparing
 	if preparing:
 		battle._phase_label.text = "" if editable else (battle.encounter.display_name if battle.encounter != null else battle.formation.display_name+" · 双方预览")

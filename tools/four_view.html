@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RogTry · 240 局战前判断</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#1f3043;background:#f2f3ef;font:15px/1.65 "Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}header{background:#142e39;color:#fff;border-top:5px solid #d4a460}
+.wrap{max-width:1210px;padding:0 34px;margin:auto}header .wrap{display:flex;align-items:center;justify-content:space-between;gap:32px;padding-block:28px}
+h1,h2,h3,p{margin:0}h1{font-size:31px;letter-spacing:1px;margin:6px 0}h2{font-size:22px}h3{font-size:17px;margin:26px 0 8px}p{color:#526473;margin:8px 0 14px}
+header small{letter-spacing:2px;color:#f4ca8f;font-weight:bold}header p{color:#ccdee4;margin:0}header strong{font-size:29px;display:block}header aside{display:flex;gap:28px;font-size:13px;white-space:nowrap;color:#cddde0}header strong{color:white}
+nav{background:white;border-bottom:1px solid #dadfdc}nav .wrap{display:flex;overflow:auto;gap:28px}
+button,select,input{font:inherit;color:inherit;background:white;border:1px solid #abbdbb;border-radius:7px;padding:6px 12px;max-width:100%}button,select{cursor:pointer}
+button:hover,select:hover{background:#ecf4f2}nav button{white-space:nowrap;border:none;border-radius:0;padding:15px 0 12px;border-bottom:3px solid transparent;color:#61727e;font-weight:bold}
+nav button.active{color:#006e61;border-color:#008271}section{background:white;margin:24px 0;padding:26px;border:1px solid #dce3df;border-radius:16px}
+.flex{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}.tabs{display:flex;flex-wrap:wrap;gap:6px}.tabs button.active{background:#125e58;color:white;border-color:#125e58}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.stat{border-radius:10px;background:#f0f4f2;color:#466064;padding:14px 16px;min-width:0}.stat b{font-size:26px;line-height:1.42;color:#163b3b;display:block}.stat small{color:#4f696d;font-size:13px}
+.stat:first-child{background:#e1f2ec}.callout{background:#f8f4ea;border-left:4px solid #c99142;padding:12px 16px;margin:16px 0;border-radius:3px 8px 8px 3px;color:#504431}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.grid>div{min-width:0}
+.scroll{overflow-x:auto;border:1px solid #e0e7e4;border-radius:9px;margin:10px 0}
+table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}td,th{text-align:right;padding:10px 13px;border-bottom:1px solid #e4ebe7}
+th{background:#f1f4f3;font-size:13px;color:#405a63}td:first-child,th:first-child{text-align:left}tr:last-child td{border:0}tr.pick td{background:#e8f6ef;color:#006c55;font-weight:bold}tbody tr:hover td{background:#f8f6ec}
+small,.small,details{font-size:13px;color:#5c6d79}.yes{color:#057667;font-weight:bold}.no{color:#af4727;font-weight:bold}
+summary{color:#125e58;cursor:pointer;font-weight:bold}details{margin:15px 0}details p:last-child{margin-bottom:0}
+.rail{display:inline-block;width:103px;height:8px;background:#e6ebe8;border-radius:8px;vertical-align:middle;margin-left:10px;overflow:hidden}.rail i{display:block;background:#268e7a;height:100%}.rail i.amber{background:#ce7946}
+.entries{display:flex;flex-wrap:wrap;gap:7px;align-items:center}.entries select{min-width:0}.card{padding:17px 19px;border:1px solid #dbe4e1;border-radius:9px;margin:12px 0}
+.card p{margin:4px 0}.card h3{margin:0 0 7px}.stamp{display:inline-block;padding:2px 8px;margin-right:6px;border-radius:5px;background:#edf1ef;font-size:13px}
+footer{color:#647580;font-size:13px;padding:0 2px 28px}input{width:143px}strong{font-weight:700}td button{font-size:13px;padding:1px 8px}
+@media(max-width:850px){.wrap{padding:0 14px}header .wrap{display:block;padding-block:18px}header aside{margin-top:15px;gap:20px}h1{font-size:clamp(17px,5.1vw,23px);letter-spacing:0}h2{font-size:20px}header strong{font-size:21px}.stats{grid-template-columns:1fr 1fr;gap:8px}.stat{padding:11px}.stat b{font-size:22px}section{padding:15px;margin:16px 0}.grid{display:block}nav .wrap{gap:0 8px;display:grid;grid-template-columns:repeat(3,1fr)}nav button{padding:8px 0;font-size:13px}body{font-size:14px}td,th{padding:8px 10px}}
+</style></head><body>
+<header><div class="wrap"><div><small>ROGTRY　/　三幕冒险　·　2026.12.30</small><h1>出战前，能看出哪一场容易输吗？</h1><p>同一批换人换位记录，每局三颗心。所有预测都用未参与训练的开局检验。</p></div><aside id="size"></aside></div></header>
+<nav><div class="wrap" id="tabs"></div></nav>
+<main class="wrap"><section><div id="heading" class="flex"></div><div id="body"></div></section>
+<footer>开局编号 5000–5239　·　首战指首次挑战当前关卡。重打、复盘和模拟都不增加开局数。未改动正式游戏数值。</footer></main>
+<script>
+'use strict';
+const D=/*DATA*/;
+const $=id=>document.getElementById(id), set=(id,t)=>$(id).innerHTML=t, n=x=>x.toLocaleString('zh-CN'), pct=x=>x==null?'—':(100*x).toFixed(1)+'%', num=(x,d=1)=>x==null?'—':x.toFixed(d), pp=x=>(x>0?'+':'')+num(100*x), cap=a=>'第'+'一二三'[a-1]+'幕';
+const strong=(x,win)=>'<span class="'+(win?'yes':'no')+'">'+x+'</span>';
+const table=(cols,rows,hot=-1)=>'<div class="scroll"><table><thead><tr>'+cols.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr class="'+(i===hot?'pick':'')+'">'+r.map(v=>'<td>'+(v??'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+const stats=rows=>'<div class="stats">'+rows.map(([h,v,t])=>'<div class="stat">'+h+'<b>'+v+'</b><small>'+t+'</small></div>').join('')+'</div>', note=s=>'<div class="callout">'+s+'</div>',detail=(t,s)=>'<details><summary>'+t+'</summary>'+s+'</details>';
+const bars=(x,amber=false)=>pct(x)+'<span class="rail"><i class="'+(amber?'amber':'')+'" style="width:'+100*x+'%"></i></span>';
+const opts=(a,i)=>a.map((v,j)=>'<option value="'+j+'" '+(i===j?'selected':'')+'>'+v+'</option>').join('');
+const names=['预测验证','① 队伍能力','② 敌人难度','③ 对阵与站位','④ 成长收益','查看单局'];
+let page=0,act=2,scope=3,chosen=0,category=0;
+set('size',[[D.n,'次开局'],[D.total,'场首战'],[D.bosses,'场首领首战']].map(([v,t])=>'<div><strong>'+n(v)+'</strong>'+t+'</div>').join(''));
+const actButtons=()=>'<div class="tabs">'+D.acts.map((a,i)=>'<button data-act="'+i+'" class="'+(i===act?'active':'')+'">'+cap(i+1)+'</button>').join('')+'</div>';
+const rowTab=()=>'<select id="scope" aria-label="选择验证范围">'+opts(D.validation.map(x=>x.label),scope)+'</select>';
+function go(i){
+ page=i;
+ set('tabs',names.map((t,j)=>'<button data-page="'+j+'" class="'+(i===j?'active':'')+'">'+t+'</button>').join(''));
+ const title=['把预测和首战结果逐场对照','队伍能打、能扛，还是能控场？','相同队伍打不同敌人，谁更难？','同样的人换个位置，会怎样？','保留同一场战斗，单独撤去一种成长','逐场查看首领战'][i];
+ set('heading','<h2>'+title+'</h2>'+(i===0?rowTab():i<5?actButtons():''));
+ set('body',[validation,players,enemies,match,growth,examples][i](D.acts[act]));
+ if(!i)$('scope').onchange=()=>{scope=+$('scope').value;go(0)};
+ if(i===5)bindExamples()
+}
+document.addEventListener('click',e=>{
+ let d=e.target.dataset;
+ if(d.page!=null)go(+d.page);
+ if(d.act!=null){act=+d.act;go(page)}
+ if(d.sample!=null){chosen=+d.sample;category=0;go(5);window.scrollTo(0,0)}
+});
+function validation(){
+ const s=D.validation[scope],models=s.stats,t=models[D.labels[5]],c=models[D.labels[4]],b=models[s.base];
+ const old=!!models['旧版完整预测'],total=t.n,interval=s.ci[D.labels[5]],loss=t.lost;
+ const quality=loss?'预警命中 '+t.found+' 场':'没有失利，无法检验预警';
+ const verdict=(title,model,ref)=>title+'的平均误差为 '+num(model.error,4)+'，'+(model.error<ref.error?'低于':model.error>ref.error?'高于':'等于')+'对照的 '+num(ref.error,4)+'。';
+ const rows=Object.entries(models).map(([label,v])=>[label,v.found,v.miss,v.alarm,v.wrong,num(v.error,4),pct(v.auc),num(v.hit,1)]);
+ return '<p>下方四个数字使用加入独立试打后的模型。预测胜率低于 50% 时，记作一次失利预警。只看实际首战，胜负预测和概率估计分开检查。</p>'+
+ stats([['实际首战失利',loss+' / '+n(total),quality],['把胜负判反了',t.wrong+' 场','漏报 '+t.miss+' 场，误报 '+t.alarm+' 场'],['平均预测胜率',pct(t.pred),'实际获胜 '+pct(t.actual)],['风险排序正确率',pct(t.auc),'抽一胜一负，排对顺序的比例']])+
+ note((loss?verdict('只读战前配置的四部分模型',c,b)+verdict('加入独立试打后',t,b)+'这里的对照是「'+s.base+'」。单独用试打胜率的误差为 '+num(models['只看独立试打胜率'].error,4)+'。':'本组首战全部获胜。即使每场都预测胜利也不会判错，无法据此认定模型会识别危险。'))+
+ '<h3>哪些信息有助于判断？</h3><p>从「只看幕和关卡类型」起逐行增加信息。绿色行使用同一局面重新试打，普通与精英各 3 次、首领 16 次。最末行只按这些试打的胜场比例预测。</p>'+
+ table(['预测方法','预警命中','漏报','误报','判错合计','平均误差 ↓','风险排序 ↑','前一成覆盖的失利'],rows,rows.length-2)+
+ '<p class="small">漏报是预测能赢却输了，误报是发出预警却赢了。按风险从高到低先检查 '+t.top+' 场，最后一列表示能覆盖多少次失利。边界有并列时按比例分摊，所以可能有小数。</p>'+
+ detail('平均误差与排序怎么读？','<p>预测胜率 80%，如果赢，误差为 0.04。如果输，误差为 0.64。把每场的误差取平均，越小越准。风险排序比较所有一胜一负的组合，越可能输的一场排在前面得 1 分，同分得半分。只有胜场时用横线表示。</p><p>按开局整组有放回抽取 2,000 次。加入试打后的平均误差减去对照误差，差值中间 95% 为 '+interval.map(v=>num(v,5)).join(' 至 ')+'。整个区间低于 0 才有较明确的下降证据。这个范围不包含换版本和重新训练的波动。</p>')+
+ (old?'<h3>换一批战斗随机数，判断还可靠吗？</h3><p>再用原始记录中每场首领战的另外七次试打检查预测，共 '+n(7*total)+' 场。这些结果未参与对应开局的训练，也没有用于独立试打。它们来自同一批队伍，不能当成新开局。</p>'+table(['方法','首次挑战平均误差','另七次试打平均误差'],[s.base,...D.labels.slice(-2),'只看独立试打胜率'].map(k=>[k,num(models[k].error,4),num(models[k].extra,4)]),2):'')+
+ '<h3>预测七成能赢，实际赢了多少？</h3>'+table(['预测胜率范围','首战数','实际胜场','平均预测胜率','实际胜率'],s.bins.map(v=>[v.label,v.n,v.win,pct(v.pred),bars(v.win/v.n)]))+
+ '<p>区间含左端，不含右端，最后一组包含 100%。只显示有记录的区间。数量少于 30 场时，单组结果只作线索。</p>'+
+ detail('这批开局怎样用于训练与验证？','<p>按开局编号除以 5 的余数分组。每轮用四组训练，剩余一组验证。训练中，原档有额外试打的关卡按该局面平均胜率学习，其余使用首战结果。每一关权重相同。没有把本场击杀、回合、出手次数或重打结果拿来预测首战。</p><p>独立试打只从战前状态开始，使用与原战不同的随机数。原战随机数只用于核对还原是否准确。'+(old?'旧版两行使用原来 650 场首领战的分组和算法。':'旧版只对首领生成胜率，本组用章节与关卡类型作比较。')+'这批数据来自同一套自动打法，无法代替真人试玩。</p>')
+}
+function players(a){
+ const g=a.boss.p;
+ return '<p>这里看出战队员在开打以前的面板和技能。每局在每段路上只取最后一次战斗，抵达首领的队伍独立列出。所有列都是各自排在中间的数值。</p>'+
+ stats([['首领战队伍',a.boss.n+' 支',cap(a.act)+'到达首领'],['全队生命',n(g.hp),'含装备，不含战斗中触发的效果'],['具备控制技能',g.control+' 人','眩晕、封印或扣气势'],['治疗或保护',g.support+' 人','治疗、净化或护盾']])+
+ '<h3>走过这一幕，队伍变了多少？</h3>'+table(['最后一次出战','队伍数','全队生命','攻击合计','速度合计','气势达百人数','有控制','有治疗或保护'],a.trend.map(x=>[x.label,x.n,n(x.p.hp),n(x.p.atk),n(x.p.speed),x.p.morale,x.p.control,x.p.support]))+
+ '<p>攻击合计取每名队员物攻、魔攻中较高的一项相加。气势统计基础值加装备的入场加成，未计队友、遗物及敌方效果。角色无论携带几个同类技能，每类只计一次。</p>'+
+ '<h3>三幕首领战前的队伍</h3>'+table(['章节','参战队伍','生命合计','攻击合计','物防合计','魔防合计','魔攻角色贡献的攻击占比'],D.acts.map(x=>[cap(x.act),x.boss.n,n(x.boss.p.hp),n(x.boss.p.atk),n(x.boss.p.def),n(x.boss.p.res),bars(x.boss.p.magic)]),act)+
+ note('同一支队伍可能兼有高攻击和低保护。这里分别展示能力，避免把每一场的强弱压成一个分数。后面章节只包含走到这里的开局。')
+}
+function enemies(a){
+ const names=Object.keys(a.enemy);
+ const line=v=>bars(1-v.reference.reduce((s,x)=>s+x,0)/(6*v.n),true);
+ return '<p>每幕固定三支参照队，保留各自的站位、装备和遗物，分别挑战本幕每一个实际出现的首领配置两次。参照队输得越多，该类敌人对它们越难。</p>'+
+ table(['首领','遭遇数','参照队失利率','队一失利率','队二失利率','队三失利率','原队首战失利率'],names.map(k=>{let v=a.enemy[k];return [k,v.n,line(v),...v.reference.map(x=>pct(1-x/(2*v.n))),pct(1-v.wins/v.n)]}))+
+ detail('参照队怎样选？', '<p>按开局编号取最先抵达本幕首领的三支队伍。选取时只用是否抵达，不按胜负挑选。每幕队伍不同，适合在同一幕内比较。参照队的结果单独展示，不进入胜率预测。</p>'+a.reference.map((v,i)=>'<p><b>队'+(i+1)+' · 开局 '+v.seed+'　'+v.pattern+'</b><br>'+v.crew+'<br>'+v.relics+'</p>').join(''))+
+ '<h3>首领抽到不同号令时</h3>'+table(['首领','号令','实际遭遇','敌方生命中位数','原队首战失利','参照队失利率'],names.flatMap(k=>a.enemy[k].orders.map(v=>[k,v.name,v.n,n(v.hp),v.n-v.win,line({...v,reference:[v.reference]})])))+
+ '<p class="small">不同号令组还存在增益和将领位置差异，不能把失利率之差全部归因于号令。</p>'+
+ '<h3>沿途敌人</h3>'+table(['敌阵','实际遭遇','生命合计中位数','攻击合计中位数','首战失利','预测失利率','实际失利率'],a.road.map(r=>[r.name,r.n,n(r.e.hp),n(r.e.atk),r.n-r.wins,pct(1-r.pred),pct(1-r.wins/r.n)]))+
+ '<p>沿途按真实遭遇统计。同一局可能多次遇到相同敌阵，实际失利同时受队伍、站位和所在站点影响。</p>'
+}
+
+function jump(r){return '<button data-sample="'+D.cases.indexOf(r)+'">开局 '+r.key.slice(0,4)+'</button>'}
+function match(a){
+ const group=D.cases.filter(r=>r.a===a.act),both=[['换位和阵型',a.pos],['更换队员',a.swap]];
+ const risk=[...group].sort((a,b)=>a.p[5]-b.p[5]).slice(0,8);
+ const errors=group.filter(r=>Number(r.p[5]>=.5)!==r.results[0]).sort((a,b)=>Math.abs(b.p[5]-b.results[0])-Math.abs(a.p[5]-a.results[0]));
+ const show=list=>table(['战例','首领','号令','战前配置预测','独立试打胜场','加入试打后','实际首战'],list.map(r=>[jump(r),r.name,r.order,pct(r.p[4]),r.w+' / 16',bars(r.p[5]),strong(r.results[0]?'胜':'败',r.results[0])]));
+ return '<p>只用前后两场都上满五人、且做过对应调整的首战。保留本场敌人、资源和原战随机数，每次只撤销一项调整。两种对照可能来自同一场。</p>'+
+ table(['改变了什么','实际调整场次','调整后才赢','调整后反输','胜负不变','净多赢'],both.map(([k,[t,g,h]])=>[k,t,strong(g,true),strong(h,false),t-g-h,g-h]))+
+ '<p>换位时固定本场队员，恢复上场阵型和对应位置。换人时保留本场阵型，让被替下者拿着他现在的装备回到对应位置。上述结果用于事后核验，未作为模型输入。</p>'+
+ '<h3>最值得复看的首领战</h3><p>按模型估计的失利风险从高到低排列。点击编号可看完整配置和实测结果。</p>'+show(risk)+
+ '<h3>本幕有哪些战斗判反了？</h3>'+(errors.length?show(errors):note('这批首领战没有判错胜负，仍应检查是否存在足够的败局。'))+
+ detail('模型如何判断克制和站位？','<p>检查将领所在路、我方攻击最高者是否正面遇敌、各路承伤压力、双方速度和攻击类型，再加入铁甲与物攻、镜阵与魔攻、回春与禁疗等组合。某个技能在阵中，不代表一定能及时生效，独立试打用来核对真实战斗顺序和触发效果。</p>')
+}
+function growth(a){
+ return '<p>取本幕全部 '+a.boss.n+' 场首领遭遇。固定敌阵、号令、增益和双方位置，每次只撤掉一类成长，按同样的四组随机数各打四场。最后一行另看整支队伍跨幕的变化。</p>'+
+ table(['比较时的队伍','对照场数','当前胜场','对照胜场','当前才赢','当前反输','当前多赢的百分点','95% 范围'],a.changes.map(r=>[r.label==='晋升'?'全员回到 C 级':r.label==='上一幕队伍'?'沿用上一幕首领战队伍':'移除全部'+r.label,r.n*4,r.original,r.modified,r.gain,r.harm,strong(pp(r.delta),r.delta>=0),r.ci?r.ci.map(pp).join(' 至 '):'—']))+
+ note('每一行都和完整配置单独比较，收益不能相加。整队回到 C 级的影响，不能当作单个角色升一级的收益。'+(a.act===1?'第一幕没有上一幕可比较。':'沿用上一幕队伍时，人员、站位、装备和遗物均恢复到当时的状态，面对的仍是本幕首领。'))+
+ '<h3>这一幕的队伍实际获得了什么？</h3>'+table(['每局取本段最后一场','队伍数','上阵人数','晋升阶数合计','穿戴装备','锻印','遗物'],a.trend.map(r=>[r.label,r.n,...['people','tiers','gear','marks','relics'].map(k=>num(r.growth[k],2))]))+
+ '<p>表中为每支上阵队伍的平均数量。晋升按 C 级 0 阶、B 级 1 阶、A 和 S 级 2 阶计。上阵人选会变化，数量也可能下降。招募后实际换上替补的收益见「对阵与站位」。</p>'+
+ detail('怎样看这组对照？','<p>完整配置沿用独立试打的前四场。置信范围按开局重新抽样 2,000 次，差值全相同时留空。没有为原本未出现的装备、路线或未购买的角色虚构收益。同场使用相同的初始随机数，触发顺序变化后，后续随机事件也可能不同。</p>')
+}
+function examples(){
+ return '<p>选一场查看战前预测、真实经过和单项成长对照。开局编号与幕数共同确定一场首领战。</p>'+
+ '<div class="entries"><select id="cat" aria-label="按实际结果筛选">'+opts(['全部首领战','判为胜利却输了','发出预警却赢了','首战失败后过关','在首领出局'],category)+'</select><input id="search" type="search" aria-label="开局编号" placeholder="搜索开局编号"><select id="sample" aria-label="选择具体战斗"></select><button id="next">下一场</button></div><div id="record"></div>'
+}
+function bindExamples(){
+ let available=[];
+ function show(){
+  let r=D.cases[chosen];
+  if(!r||!available.includes(r)){set('record',note('没有匹配的首领战，请换个编号或筛选条件。'));return}
+  const w=r.results[0];
+  let html='<div class="card"><h3>开局 '+r.key.slice(0,4)+'　'+cap(r.a)+' · '+r.name+'</h3><p>'+[r.order+'号令','将领在 '+r.leader+' 格',...r.buffs].map(t=>'<span class="stamp">'+t+'</span>').join('')+'</p>';
+  html+='<p><b>'+r.pattern+'</b>　'+r.crew+'</p><p>遗物　'+r.relics+'</p></div>';
+  html+=stats([['旧版完整模型',pct(r.old),'原队伍得分 '+num(r.points)],['只读战前配置',pct(r.p[4]),'不使用同场试打结果'],['加入独立试打后',pct(r.p[5]),'试打 16 场赢 '+r.w+' 场'],['实际首战',strong(w?'胜利':'失利',w),r.results.length>1?'重打 '+(r.results.length-1)+' 次，'+(r.results.at(-1)?'最终过关':'耗尽爱心'):'一次通过']]);
+  html+='<h3>双方阵容的战前能力</h3>'+table(['队伍','生命合计','攻击合计','速度合计','可控场人数','可治疗或保护人数','魔攻贡献占比'],[r.ally,r.foe].map((v,i)=>[i?'敌方':'我方',n(v.hp),n(v.atk),n(v.speed),v.control,v.support,pct(v.magic)]));
+  html+='<div class="grid"><div><h3>每一步用到了什么信息？</h3>'+table(['预测方法','预测首战胜率'],D.labels.map((k,j)=>[k,bars(r.p[j])]),5)+'</div><div><h3>撤掉成长后，四场能赢几场？</h3>'+table(['出战条件','胜场'],[['当前队伍',r.base+' / 4'],...Object.entries(r.edits).map(([k,v])=>[k==='上一幕队伍'?k:k==='晋升'?'全员回到 C 级':'无'+k,v+' / 4'])],0)+'</div></div>';
+  const prior=v=>v==null?'无对应调整':v?'胜':'败';
+  html+='<p>原战只还原站位与阵型时为「'+prior(r.position)+'」，只换回队员时为「'+prior(r.swap)+'」。三支固定参照队分别赢了 '+r.ref.join('、')+' 场，各打两次。</p>';
+  html+=note('单局只打几次，不能精确推断长期胜率。不同模型的预测差值也不能当作某项成长的实际收益。');
+  set('record',html);
+ }
+ function fill(){
+  const term=$('search').value.trim();
+  available=D.cases.filter(r=>r.key.slice(0,4).includes(term)&&[true,r.p[5]>=.5&&!r.results[0],r.p[5]<.5&&r.results[0],!r.results[0]&&r.results.at(-1),!r.results.at(-1)][category]);
+  if(!available.includes(D.cases[chosen]))chosen=D.cases.indexOf(available[0]);
+  set('sample',opts(available.map(r=>r.key.slice(0,4)+'　'+cap(r.a)+'　'+r.name),available.indexOf(D.cases[chosen])));
+  $('next').disabled=!available.length;show()
+ }
+ $('cat').onchange=()=>{category=+$('cat').value;fill()};$('search').oninput=fill;
+ $('sample').onchange=()=>{chosen=D.cases.indexOf(available[+$('sample').value]);show()};
+ $('next').onclick=()=>{if(available.length){$('sample').selectedIndex=($('sample').selectedIndex+1)%available.length;$('sample').onchange()}};
+ fill()
+}
+go(0)
+</script></body></html>

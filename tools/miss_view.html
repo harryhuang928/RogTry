@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RogTry · 31 场首领漏报复盘</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#1f3043;background:#f2f3ef;font:15px/1.65 "Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums}header{background:#142e39;color:#fff;border-top:5px solid #d4a460}
+.wrap{max-width:1210px;padding:0 34px;margin:auto}header .wrap{display:flex;align-items:center;justify-content:space-between;gap:32px;padding-block:28px}
+h1,h2,h3,p{margin:0}h1{font-size:31px;letter-spacing:1px;margin:6px 0}h2{font-size:22px}h3{font-size:17px;margin:26px 0 8px}p{color:#526473;margin:8px 0 14px}
+header small{letter-spacing:2px;color:#f4ca8f;font-weight:bold}header p{color:#ccdee4;margin:0}header strong{font-size:29px;display:block}header aside{display:flex;gap:28px;font-size:13px;white-space:nowrap;color:#cddde0}header strong{color:white}
+nav{background:white;border-bottom:1px solid #dadfdc}nav .wrap{display:flex;overflow:auto;gap:28px}
+button,select,input{font:inherit;color:inherit;background:white;border:1px solid #abbdbb;border-radius:7px;padding:6px 12px;max-width:100%}button,select{cursor:pointer}
+button:hover,select:hover{background:#ecf4f2}nav button{white-space:nowrap;border:none;border-radius:0;padding:15px 0 12px;border-bottom:3px solid transparent;color:#61727e;font-weight:bold}
+nav button.active{color:#006e61;border-color:#008271}section{background:white;margin:24px 0;padding:26px;border:1px solid #dce3df;border-radius:16px}
+.flex{display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}.tabs{display:flex;flex-wrap:wrap;gap:6px}.tabs button.active{background:#125e58;color:white;border-color:#125e58}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.stat{border-radius:10px;background:#f0f4f2;color:#466064;padding:14px 16px;min-width:0}.stat b{font-size:26px;line-height:1.42;color:#163b3b;display:block}.stat small{color:#4f696d;font-size:13px}
+.stat:first-child{background:#e1f2ec}.callout{background:#f8f4ea;border-left:4px solid #c99142;padding:12px 16px;margin:16px 0;border-radius:3px 8px 8px 3px;color:#504431}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}.grid>div{min-width:0}
+.scroll{overflow-x:auto;border:1px solid #e0e7e4;border-radius:9px;margin:10px 0}
+table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}td,th{text-align:right;padding:10px 13px;border-bottom:1px solid #e4ebe7}
+th{background:#f1f4f3;font-size:13px;color:#405a63}td:first-child,th:first-child{text-align:left}tr:last-child td{border:0}tr.pick td{background:#e8f6ef;color:#006c55;font-weight:bold}tbody tr:hover td{background:#f8f6ec}
+small,.small,details{font-size:13px;color:#5c6d79}.yes{color:#057667;font-weight:bold}.no{color:#af4727;font-weight:bold}
+summary{color:#125e58;cursor:pointer;font-weight:bold}details{margin:15px 0}details p:last-child{margin-bottom:0}
+.rail{display:inline-block;width:103px;height:8px;background:#e6ebe8;border-radius:8px;vertical-align:middle;margin-left:10px;overflow:hidden}.rail i{display:block;background:#268e7a;height:100%}.rail i.amber{background:#ce7946}
+.entries{display:flex;flex-wrap:wrap;gap:7px;align-items:center}.entries select{min-width:0}.card{padding:17px 19px;border:1px solid #dbe4e1;border-radius:9px;margin:12px 0}
+.card p{margin:4px 0}.card h3{margin:0 0 7px}.stamp{display:inline-block;padding:2px 8px;margin-right:6px;border-radius:5px;background:#edf1ef;font-size:13px}
+footer{color:#647580;font-size:13px;padding:0 2px 28px}input{width:143px}strong{font-weight:700}td button{font-size:13px;padding:1px 8px}
+@media(max-width:850px){.wrap{padding:0 14px}header .wrap{display:block;padding-block:18px}header aside{margin-top:15px;gap:20px}h1{font-size:clamp(17px,5.1vw,23px);letter-spacing:0}h2{font-size:20px}header strong{font-size:21px}.stats{grid-template-columns:1fr 1fr;gap:8px}.stat{padding:11px}.stat b{font-size:22px}section{padding:15px;margin:16px 0}.grid{display:block}nav .wrap{gap:0 8px;display:grid;grid-template-columns:repeat(3,1fr)}nav button{padding:8px 0;font-size:13px}body{font-size:14px}td,th{padding:8px 10px}}
+
+button[aria-pressed="true"]{background:#125e58;color:#fff;border-color:#125e58}
+h3{margin:18px 0 9px}h2{font-weight:700}.vs{display:grid;grid-template-columns:1fr 1fr;gap:14px}.vs .card:first-child{background:#fdf8f1}.vs .card:last-child{background:#f3f8f6}
+.vs .card{margin:4px 0}.card{overflow-wrap:anywhere}
+@media(max-width:850px){nav .wrap{grid-template-columns:1fr 1fr}.vs{display:block}.vs .card{margin-top:10px}}
+</style></head><body>
+<header><div class="wrap"><div><small>ROGTRY　/　首战预测　·　2026.12.30</small><h1>31 场首领战，风险低估在哪？</h1><p>仅用既有开局。没有新增试打，预测不读取本场战果。</p></div><aside><div><strong>240</strong>次开局</div><div><strong>650</strong>次首领首战</div><div><strong>43</strong>场首战失利</div></aside></div></header>
+<nav><div class="wrap" id="tabs"></div></nav>
+<main class="wrap"><section id="body"></section>
+<footer>编号 5000–5239　·　首战失利概率超过 50% 时发出预警。每关只用第一次挑战验证，重打仅用于查看后续结果。</footer></main>
+<script>
+'use strict';
+const D=/*DATA*/;
+
+const $=id=>document.getElementById(id), set=(id,t)=>$(id).innerHTML=t, n=x=>x.toLocaleString('zh-CN'), pct=x=>x==null?'—':(100*x).toFixed(1)+'%', num=(x,d=1)=>x==null?'—':x.toFixed(d), pp=x=>(x>0?'+':'')+num(100*x), cap=a=>'第'+'一二三'[a-1]+'幕';
+const strong=(x,win)=>'<span class="'+(win?'yes':'no')+'">'+x+'</span>';
+const table=(cols,rows,hot=-1)=>'<div class="scroll"><table><thead><tr>'+cols.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>'<tr class="'+(i===hot?'pick':'')+'">'+r.map(v=>'<td>'+(v??'—')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+const stats=rows=>'<div class="stats">'+rows.map(([h,v,t])=>'<div class="stat">'+h+'<b>'+v+'</b><small>'+t+'</small></div>').join('')+'</div>', note=s=>'<div class="callout">'+s+'</div>',detail=(t,s)=>'<details><summary>'+t+'</summary>'+s+'</details>';
+const bars=(x,amber=false)=>pct(x)+'<span class="rail"><i class="'+(amber?'amber':'')+'" style="width:'+100*x+'%"></i></span>';
+const opts=(a,i)=>a.map((v,j)=>'<option value="'+j+'" '+(i===j?'selected':'')+'>'+v+'</option>').join('');
+
+const data=D.sets['全部首领'],all=D.cases,focus=all.filter(r=>r.focus),labels=['漏报去了哪里','遗漏因素','逐场对照','验证与代价'];
+let page=0,section=0,limit=.5,mode=0,id=0,query='';
+const tables={prior:'原报告配置版',refit:'原结构重训',new:'新版纯配置',check_refit:'连续分组 · 原结构',check_new:'连续分组 · 新版'};
+const count=v=>v.loss+' / '+v.n+'　'+pct(v.loss/v.n);
+const verdict=r=>r.new<.5?strong('已预警',true):strong('仍漏报',false);
+const button=r=>'<button data-case="'+all.indexOf(r)+'">'+r.key.slice(0,4)+' · '+cap(r.a)+'</button>';
+const detailsList=rs=>table(['开局与章节','首领','通灵师','号令','原失利概率','新失利概率','新版判断','后来结果'],rs.map(r=>[button(r),r.name,r.info.med,r.order,pct(1-r.prior),bars(1-r.new,true),verdict(r),r.review.passed?'重打通过':'出局']));
+function summary(){
+ const s=data.table.new,c=data.changed;
+ return '<h2>原先漏掉的 31 场，有多少被找回？</h2><p>原报告的配置版识别了 43 场失利中的 12 场。这里逐一跟踪它漏掉的 31 场，编号 5163 在两幕各占一场。</p>'+
+ stats([['新识别的败局',c[0]+' / 31','新版仍漏掉原来的 '+c[2]+' 场'],['新漏掉的败局',c[1]+' / 12','原先正确预警的 '+c[3]+' 场仍被识别'],['全部失利中识别出',s.found+' / 43','共漏报 '+s.missed+' 场，另误报 '+s.false+' 场胜局'],['原漏报中后来过关',D.wonLater+' / 31','其余 '+(31-D.wonLater)+' 局在这里耗尽爱心']])+
+ note('原 31 场中有 '+D.promoted+' 场被上调了失利概率，只有 '+c[0]+' 场超过预警线。650 场首领战合计判错 '+s.errors+' 场，原报告为 '+data.table.prior.errors+' 场。概率变化和是否发出预警要分开看。')+
+ '<h3>哪些失利得到了预警？</h3>'+detailsList(focus.filter(r=>r.new<.5))+
+ '<h3>其余 26 场，模型认为它们多危险？</h3>'+table(['新版失利概率','首领战总数','预计失利场数','实际失利场数','原 31 场落在本组','其中后来过关'],D.bands.map(v=>[Math.round(v.lo*100)+'%–'+Math.round(v.hi*100)+'%',v.n,num(v.newExp),v.loss,v.miss,v.passed]))+
+ '<p>低于 10% 的 523 场实际输了 8 场，模型合计预计输 9.35 场。整体数量接近，仍然不一定能提前指出究竟是哪几场失利。表中区间含左端，不含右端。</p>'+
+ '<h3>哪个首领最容易被漏掉？</h3>'+table(['敌人','遭遇','首战失利','原漏报','新找回','原漏报中仍未识别'],Object.entries(D.bosses).map(([k,g])=>[k,g.n,g.loss,g.miss,g.found,g.miss-g.found]))+
+ '<p>第一幕 239 场首领首战全部获胜。这里仅列后两幕。查看单场时可对比同一首领的相似胜局。</p>'+
+ detail('为什么还有另一组 31 场？','<p>上次加入试打的版本在全部 6,487 场首战中也漏掉 31 场，其中首领 14 场，沿途 17 场。它和本次重点有 13 场重合。新版对另一组识别出 '+D.group_b[2]+' 场。这组只用于核对记录，旧试打数据未用作训练标签或特征。</p>')
+}
+function factors(){
+ return '<h2>哪些特征能解释成批的低估？</h2><p>比较第二、三幕实际遇到的 411 场首领战。每行都同时列出符合条件和其余队伍。此前掉心与控制将领的记录只用于回看，不进入新版预测。预计失利场数是逐场失利概率相加，允许出现小数。</p>'+
+ table(['战前条件','原漏报中出现','符合条件的失利','其余队伍的失利','原预计失利','新预计失利','实际失利'],D.features.slice(0,-1).map(({label,groups:[v,t]})=>[label,v.miss+' / 31',count(v),count(t),num(v.expected),num(v.newExp),v.loss]))+
+ note('烛黎在两类战斗中的表现不同。后两幕沿途 1,114 场只输 15 场，首领战 122 场输 24 场。模型现在单独估计通灵师在首领战中的差异。角色、装备、锻印与路线常一起变化，不能由此认定某个角色或锻印需要削弱。')+
+ '<h3>把同一个首领放在一起比较</h3>'+table(['首领','烛黎队失利','其他队失利','烛黎队原漏报'],D.strat.map(([k,[a,b]])=>[k,count(a),count(b),a.miss]))+
+ '<h3>单独去掉一组信息，预测会变差吗？</h3><p>前四行每次撤掉一个新增因素，重新训练。正数表示保留它时平均误差更低。最后一行单独检验加入此前实战的影响，正式版本不需要任何战果作为输入。</p>'+
+ table(['比较','首战预警命中','误报','平均误差','比较版本误差减新版','差值的 95% 范围'],D.impact.map((x,i)=>[(i===4?'增加':'去掉')+x.name,x.base.found,x.base.false,num(x.base.brier,5),num(x.delta,5),x.interval.map(v=>num(v,5)).join(' 至 ')]))+
+ '<p>范围跨过零表示这批数据不足以确认稳定的增益。31 场里有 29 场我方首回合没有击倒敌人，这是战后现象，不能用来预测这场首战。</p>'
+}
+function cases(){
+ return '<h2>同一首领，找一场相近的胜局对比</h2><p>按首战失利记录列出，匹配另一开局、同一幕、同一敌阵的胜局。编号和章节一起定位战斗。</p><div class="entries"><select id="mode" aria-label="选取漏报范围">'+opts(['原 31 场首领漏报','其中新识别的场次','其中仍然漏报的场次','原来识别、新版漏掉','另一组 31 场漏报','全部 43 场首领失利'],mode)+'</select><input id="search" placeholder="开局编号" aria-label="开局编号" type="search"><select id="duel" aria-label="选择失利场次"></select><button id="next">下一场</button></div><div id="record"></div>'
+}
+function card(r){
+ const x=r.info,v=r.review;
+ return '<div class="card"><h3>'+strong(r.win?'相似胜局':'首战失利',r.win)+'　'+r.key.slice(0,4)+' · '+cap(r.a)+'第 '+r.d+' 站</h3><b>'+r.name+'　'+r.order+'　'+r.pattern+'</b><p>'+(r.buffs.length?r.buffs.join('、'):'无额外增益')+'</p><p>'+x.med+(x.slot?'在 '+x.slot+' 格':'')+'　'+(x.leader?'敌将 '+x.leader+' 格，同路我方 '+x.aligned.length+' 人':'没有将领')+'</p><p>'+r.build+'</p><p>遗物　'+(r.relics||'无')+'</p><p><b>失利概率</b>　原 '+pct(1-r.prior)+'　新 '+pct(1-r.new)+'</p><small>战后记录　首回合大招 '+v.ult+' 次，击倒 '+v.knock+' 人。'+(r.win?'首战获胜。':'实际重打 '+v.retry+' 场，'+(v.passed?'最终过关。':'耗尽爱心。'))+'</small></div>'
+}
+function bind(){
+ let list=[];
+ function show(){
+  let r=all[id];if(!r||!list.includes(r)){set('record',note('没有匹配的场次。请更改编号或筛选范围。'));return}
+  let m=r.matched;
+  set('record','<div class="vs">'+card(r)+card(r.peer)+'</div>'+note('同一敌阵使用相同通灵师的其他开局，首战失利 '+(m.n?count(m):'没有可供比较的记录')+'。对照优先匹配通灵师、号令、增益、人员、位置与穿戴。两场可能同时存在多处差异。')+
+  '<h3>哪些信息改变了本场预测？</h3>'+table(['重新训练时拿掉的信息','拿掉后失利概率','加入后失利概率变化，百分点'],r.delta.map((v,i)=>[D.impact[i].name,pct(1-r.new-v),pp(v)]))+
+  '<p>正数表示加上这一组信息后，模型认为这场更危险。各行都是单独比较，不可相加，不能据此推断撤掉某件装备就会获胜。</p>')
+ }
+ function fill(){
+  list=all.filter(r=>[r.focus,r.focus&&r.new<.5,r.focus&&r.new>=.5,r.kind==='首领'&&r.prior<.5&&r.new>=.5,r.secondary,r.kind==='首领'][mode]&&r.key.slice(0,4).includes(query));
+  if(!list.includes(all[id]))id=all.indexOf(list[0]);
+  set('duel',opts(list.map(r=>r.key.slice(0,4)+' · '+cap(r.a)+' '+r.name),list.indexOf(all[id])));$('next').disabled=!list.length;show()
+ }
+ $('search').value=query;$('search').oninput=()=>{query=$('search').value.trim();fill()};
+ $('mode').onchange=()=>{mode=+$('mode').value;query='';$('search').value='';fill()};
+ $('duel').onchange=()=>{id=all.indexOf(list[+$('duel').value]);show()};
+ $('next').onclick=()=>{if(list.length){$('duel').selectedIndex=($('duel').selectedIndex+1)%list.length;$('duel').onchange()}};
+ fill()
+}
+function validation(){
+ const v=Object.values(D.sets)[section];
+ return '<div class="flex"><h2>多找出几场，需要承担多少误报？</h2><select aria-label="选择关卡分组" id="scope">'+opts(Object.keys(D.sets),section)+'</select></div><p>下表统一用失利概率超过 50% 判断。命中表示提前识别真实失利，误报表示发出预警但实际获胜。误差越小越好。</p>'+
+ table(['模型','实际失利','命中','漏报','误报','判错合计','平均平方误差','风险排序正确率'],Object.entries(v.table).map(([k,t])=>[tables[k],t.loss,t.found,t.missed,t.false,t.errors,num(t.brier,5),pct(t.auc)]),2)+
+ '<p>原报告配置版在训练时使用过当时的额外试打结果。原结构重训和新版只用实际首战胜负。连续分组改为按编号每 48 局一组，再做一次检验。</p>'+
+ note('同一批开局中，新版减去原结构重训的平均误差，95% 范围为 '+v.interval.map(x=>num(x,5)).join(' 至 ')+'。'+(v.interval[1]<0?'本批次误差有下降迹象。':v.interval[0]>0?'本批次误差有上升迹象。':'范围包含零，尚不能确认稳定改善。'))+
+ '<h3>如果只想筛选值得复查的战斗</h3><div class="entries">'+[.5,.3,.2,.1].map(x=>'<button aria-pressed="'+(x===limit)+'" data-cut="'+x+'">风险超过 '+pct(x).replace('.0%','%')+'</button>').join('')+'</div>'+
+ table(['方法','需复查','真实失利','包含原 31 场中的','同时圈入的胜局'],v.threshold.filter(r=>r[0]===limit).map(([_,k,c,h,f,w])=>[tables[k],c,h,f,w]),2)+
+ '<p>调整这里的筛选条件只改变复查名单，不改变模型或默认的胜负判断。沿途场次不属于原 31 场首领漏报。</p>'+
+ detail('概率误差和风险排序怎么读？','<p>预测失利概率为 20%，如果实际获胜，记 0.04，如果实际失败，记 0.64。对所有战斗取平均。风险排序将一胜一负配对，失利场预测风险更高则正确，同分记一半。</p>')+
+ detail('怎样隔离训练和验证？','<p>按开局编号分五组，同局三幕全程放在同一组。每轮 192 局训练、48 局验证，训练组内部再分组确定新增因素的权重限制。仅学习真实首战输赢。没有输入试打结果、本场回合数、实际击杀、过去的预测或战斗随机数。此前实战仅作实验。</p><p>差值范围按开局整组重抽 3,000 次。因素是在看过本批漏报后提出的，因此这是一轮探索性验证，尚未用独立新开局检验。</p>')
+}
+function go(i){
+ page=i;
+ set('tabs',labels.map((t,j)=>'<button data-page="'+j+'" class="'+(i===j?'active':'')+'">'+t+'</button>').join(''));
+ set('body',[summary,factors,cases,validation][page]());
+ if(i===2)bind();
+ if(i===3)$('scope').onchange=()=>{section=+$('scope').value;go(3)}
+}
+document.addEventListener('click',e=>{
+ const d=e.target.dataset;
+ if(d.page!=null)go(+d.page);
+ if(d.case!=null){id=+d.case;mode=0;query='';go(2);window.scrollTo(0,0)}
+ if(d.cut!=null){limit=+d.cut;go(3)}
+});
+go(0)
+</script></body></html>

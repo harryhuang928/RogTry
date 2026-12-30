@@ -27,13 +27,13 @@ static func create_act() -> ActDefinition:
 	act.battle_gold_per_row = 1
 	act.elite_gold_bonus = 15
 	act.boss_gold_bonus = 30
-	# Small chapter curve; the five roles and combinations carry the pressure.
-	act.enemy_hp_start = 1.20
-	act.enemy_hp_per_row = 0.012
-	act.enemy_attack_start = 1.0
-	act.enemy_attack_per_row = 0.008
+	# The larger formations already gain actions. Keep ordinary growth gradual.
+	act.enemy_hp_start = 1.26
+	act.enemy_hp_per_row = 0.016
+	act.enemy_attack_start = 1.025
+	act.enemy_attack_per_row = 0.010
 	act.elite_stat_multiplier = 1.08
-	act.boss_stat_multiplier = 1.15
+	act.boss_stat_multiplier = 1.19
 	var ordinary := ordinary_pool()
 	act.weak_encounters.assign(ordinary)
 	act.regular_encounters.assign(ordinary)

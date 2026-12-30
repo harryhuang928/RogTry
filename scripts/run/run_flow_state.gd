@@ -3,6 +3,7 @@ extends RefCounted
 ## Owns a single run. Inspecting nodes never consumes random numbers.
 
 const INITIAL_PLAYER_LAYOUT := {2: 0, 4: 1, 5: 3, 6: 4, 8: 2}
+const MAX_HEARTS := 3
 const STARTER_ROSTER := preload("res://data/characters/starter_roster.tres")
 const BASE_UNKNOWN_ODDS := {&"monster": 0.1, &"treasure": 0.02, &"shop": 0.03}
 const COMBAT_TYPES: Array[StringName] = [&"monster", &"elite", &"boss"]
@@ -16,6 +17,8 @@ var cleared_act_ids: Array[StringName] = []
 var map: ActMap
 var root_seed: String = ""
 var run_id: String = ""
+var hearts: int = MAX_HEARTS
+var battle_attempt: int = 1
 var phase: StringName = &"generating"
 var current_node_id: StringName = &""
 var visit_id: int = 0
@@ -198,8 +201,10 @@ func choose_event(option_id: StringName, source_run_id: String, source_visit_id:
 
 
 func battle_seed() -> int:
-	return RunRandom.create_rng(root_seed, act.id, &"battle", current_node_id).seed \
-		if act != null and current_node_id != &"" else 0
+	if act == null or current_node_id == &"": return 0
+	# A retry rerolls combat only. First attempts retain their original stream.
+	var stream := &"battle" if battle_attempt == 1 else StringName("battle_%d" % battle_attempt)
+	return RunRandom.create_rng(root_seed, act.id, stream, current_node_id).seed
 
 
 ## Run friendly entry effects on disposable fighters. No room callbacks, enemy
@@ -315,8 +320,17 @@ func complete_room(result: RoomResult) -> bool:
 	if result.outcome == &"error":
 		_fail(result.diagnostic if not result.diagnostic.is_empty() else "战斗内部错误。")
 		return true
-	if result.outcome in [&"defeat", &"draw"]:
-		phase = &"lost"
+	if result.costs_heart():
+		hearts -= 1
+		visit_history[-1][&"hearts_left"] = hearts
+		last_gold_reward = 0
+		if hearts == 0:
+			phase = &"lost"
+		else:
+			# Issue a fresh callback token without resolving the room or rolling its rewards again.
+			battle_attempt += 1
+			_record_visit(inspect_node(current_node_id))
+			phase = &"preparing_battle"
 		return true
 	completed_nodes.append(current_node_id)
 	visit_history[-1][&"completed"] = true
@@ -420,6 +434,7 @@ func summary_text() -> String:
 		total = 0
 		for definition in campaign_acts: total += definition.rows + 2
 	var heading := "已完成章节 %d／%d\n" % [cleared_act_ids.size(), campaign_acts.size()] if not campaign_acts.is_empty() else ""
+	heading += "剩余爱心 %d／%d\n" % [hearts, MAX_HEARTS]
 	return heading + "完成节点 %d／%d\n战斗胜利 %d 场（含精英 %d 场）\n旅途获得 %d 金币 · 剩余 %d 金币\n\n队伍：%s\n\n本局遗物：\n%s\n\n种子：%s" % [completed, total, battles, elites, earned, shop.gold if shop != null else 0, "、".join(team), RELICS.describe(relic_ids), root_seed]
 
 
@@ -488,6 +503,19 @@ static func updated_unknown_odds(previous: Dictionary, selected: StringName, sho
 	return updated
 
 
+func _record_visit(node: RunMapNode) -> void:
+	visit_id += 1
+	visit_history.append({
+		&"act_id": act.id,
+		&"visit_id": visit_id, &"node_id": node.id, &"map_type": node.map_type,
+		&"room_type": node.resolved_type, &"completed": false,
+		&"attempt": battle_attempt,
+		&"encounter_id": node.resolved_encounter.id if node.resolved_encounter != null else &"",
+		&"battle_buffs": node.resolved_encounter.battle_buffs.duplicate() if node.resolved_encounter != null else [],
+		&"event_id": node.resolved_event.id if node.resolved_event != null else &"",
+	})
+
+
 func _open_node(node: RunMapNode) -> bool:
 	phase = &"resolving"
 	var unknown_state: int = _unknown_rng.state
@@ -502,7 +530,7 @@ func _open_node(node: RunMapNode) -> bool:
 	last_relic_reward = &""
 	event_result_text = ""
 	_event_choices = null
-	visit_id += 1
+	battle_attempt = 1
 	node.resolved_type = resolved[&"type"]
 	node.resolved_encounter = resolved.get(&"encounter")
 	node.resolved_event = resolved.get(&"event")
@@ -511,14 +539,7 @@ func _open_node(node: RunMapNode) -> bool:
 	if node.map_type == &"unknown" and node.resolved_event != null:
 		_used_event_ids.append(node.resolved_event.id)
 		_last_event_id = node.resolved_event.id
-	visit_history.append({
-		&"act_id": act.id,
-		&"visit_id": visit_id, &"node_id": node.id, &"map_type": node.map_type,
-		&"room_type": node.resolved_type, &"completed": false,
-		&"encounter_id": node.resolved_encounter.id if node.resolved_encounter != null else &"",
-		&"battle_buffs": node.resolved_encounter.battle_buffs.duplicate() if node.resolved_encounter != null else [],
-		&"event_id": node.resolved_event.id if node.resolved_event != null else &"",
-	})
+	_record_visit(node)
 	phase = &"preparing_battle" if node.resolved_type in COMBAT_TYPES else &"in_room"
 	if node.resolved_event != null and node.resolved_event.choice_kind != &"":
 		_event_choices = EVENT_CHOICES.new()
@@ -756,6 +777,8 @@ func _fail(message: String) -> bool:
 
 
 func _reset() -> void:
+	hearts = MAX_HEARTS
+	battle_attempt = 1
 	workshop = null
 	campaign_acts.clear()
 	act_index = 0

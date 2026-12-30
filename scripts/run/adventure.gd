@@ -201,7 +201,7 @@ func _equipment_changed() -> void:
 
 func _open_battle() -> void:
 	battle_view = BATTLE_SCENE.instantiate() as Control
-	battle_view.configure_run(flow.current_encounter(), flow.player_layout, flow.battle_seed(), flow.make_result(&"completed"))
+	battle_view.configure_run(flow.current_encounter(), flow.player_layout, flow.battle_seed(), flow.make_result(&"completed"), flow.hearts)
 	if act.formation != null:
 		battle_view.formation = flow.active_formation()
 	if act.battle_rules != null:
@@ -234,6 +234,8 @@ func _on_battle_confirmed(result: RoomResult) -> void:
 	if not flow.complete_room(result):
 		return
 	_dispose_battle()
+	if flow.phase == &"preparing_battle":
+		_open_battle()
 	_sync()
 	var available := flow.get_available_nodes()
 	if not available.is_empty():
@@ -360,13 +362,13 @@ func _sync() -> void:
 	elif flow.phase == &"between_acts":
 		_room_title.text = act.display_name + " · 已通过"
 		_continue.text = "进入 · " + flow.campaign_acts[flow.act_index + 1].display_name
-		_room_text.text = "首领已击败。队伍、金币、装备、遗物与剩余牌库带入下一幕。\n\n" + flow.summary_text()
+		_room_text.text = "首领已击败。剩余爱心、队伍、金币、装备、遗物与牌库带入下一幕。\n\n" + flow.summary_text()
 	elif flow.phase == &"won":
 		_room_title.text = "三幕冒险通关" if not flow.campaign_acts.is_empty() else "本幕通关"
 		_room_text.text = "最终首领已击败，本次冒险结束。\n\n" + flow.summary_text()
 	elif flow.phase == &"lost":
 		_room_title.text = "本局结束"
-		_room_text.text = "战败或平局结束本次旅途，可重新开局。\n\n" + flow.summary_text()
+		_room_text.text = "三颗心已耗尽，本次冒险失败。\n\n" + flow.summary_text()
 	elif flow.phase == &"error":
 		_room_title.text = "流程诊断"
 		_room_text.text = flow.last_error + "\n\n种子：" + flow.root_seed

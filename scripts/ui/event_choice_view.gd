@@ -11,6 +11,7 @@ var _flow: RunFlowState
 var _source_run := ""
 var _source_visit := -1
 var _relics := preload("res://scripts/ui/relic_strip.gd").new()
+var _hearts := preload("res://scripts/ui/run_hearts.gd").new()
 const ILLUSTRATIONS := {
 	&"merchant_cache": 0, &"breach_supply": 0,
 	&"stranded_recruit": 1,
@@ -65,6 +66,7 @@ func _ready() -> void:
 	_gold.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_gold.add_theme_color_override("font_color", PAPER.JADE)
 	header.add_child(_gold)
+	header.add_child(_hearts)
 	PAPER.Journal.heading(_title,30)
 	PAPER.Journal.heading(_gold,21,PAPER.Journal.RUST)
 	_story = Label.new()
@@ -141,6 +143,7 @@ func refresh(focus_choice: bool = false) -> void:
 	_illustration.texture = PAPER.Journal.scene(tile, "encounters") if tile >= 0 else PAPER.Journal.scene(3)
 	_relics.sync(_flow.relic_ids,true,_flow)
 	_gold.text = "%d 金币" % _flow.shop.gold
+	_hearts.sync(_flow.hearts)
 	_story.text = event.description
 	for child in _items.get_children():
 		_items.remove_child(child)

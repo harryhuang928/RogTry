@@ -6,6 +6,7 @@ signal chosen
 const CATALOG := preload("res://scripts/relics/relic_catalog.gd")
 var _title: Label
 var _hint: Label
+var _hearts := preload("res://scripts/ui/run_hearts.gd").new()
 var _items: GridContainer
 var _body: VBoxContainer
 var _scroll: ScrollContainer
@@ -32,6 +33,15 @@ func _ready() -> void:
 	header.alignment = BoxContainer.ALIGNMENT_CENTER
 	_title.custom_minimum_size = Vector2(310,64)
 	PAPER.Journal.title(_title,30)
+	var corner := Control.new()
+	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(corner)
+	corner.add_child(_hearts)
+	_hearts.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_hearts.offset_left = -130
+	_hearts.offset_right = -28
+	_hearts.offset_top = 24
+	_hearts.offset_bottom = 58
 	_hint = PAPER.label(_body, "", 17, Color("ffe3a9"))
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_hint.custom_minimum_size.x = 300
@@ -99,6 +109,7 @@ func _offer(id: StringName, flow: RunFlowState, replacing: bool, held: bool) -> 
 func present(flow: RunFlowState) -> void:
 	if flow.phase != &"choosing_relic": return
 	var replacing := flow.act_index > 0
+	_hearts.sync(flow.hearts)
 	_fit()
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

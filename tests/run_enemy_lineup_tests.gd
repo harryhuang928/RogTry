@@ -18,6 +18,7 @@ func run() -> void:
 	var hp := {}
 	for c in roster.characters: hp[c.definition_id] = c.base_stats.max_hp
 	for act: ActDefinition in acts:
+		check_curve(act)
 		var map := ActMapGenerator.generate(act,"act-one-0")
 		check(map.errors.is_empty(),str(map.errors))
 		check(act.formation.ordered_slots.size() == 5 and not act.formation.is_open(1),"Player remains five")
@@ -57,6 +58,40 @@ func run() -> void:
 	for n in [3,4,5,6,7,8,9]: check(counts.has(n),"Missing enemy count "+str(n))
 	print("LINEUP_TESTS counts=",counts.keys()," failures=",failures)
 	quit(1 if failures else 0)
+
+func check_curve(act: ActDefinition) -> void:
+	var plain := act.duplicate(true) as ActDefinition
+	plain.post_treasure_hp_multiplier = 1.0
+	plain.post_treasure_attack_multiplier = 1.0
+	for kind: StringName in [&"monster", &"elite", &"boss"]:
+		var rows := [act.rows + 1] if kind == &"boss" else [act.treasure_row - 1, act.treasure_row + 1, act.rows]
+		for row: int in rows:
+			for template in act.encounter_pool(kind, row):
+				var live := act.scaled_encounter(template, row, kind)
+				var control := plain.scaled_encounter(template, row, kind)
+				var after := row > act.treasure_row
+				var hp_factor := act.post_treasure_hp_multiplier if after else 1.0
+				var attack_factor := act.post_treasure_attack_multiplier if after else 1.0
+				check(is_equal_approx(live.hp_multiplier, control.hp_multiplier * hp_factor), "Cache HP once")
+				check(is_equal_approx(live.attack_multiplier, control.attack_multiplier * attack_factor), "Cache attacks once")
+				check(live.enemy_slots == control.enemy_slots, "Chapter scaling never changes occupied slots")
+	if act.id == &"first_act":
+		var source := act.regular_encounters[0]
+		var opening := act.scaled_encounter(source, 5, &"monster")
+		var before := act.scaled_encounter(source, 8, &"monster")
+		var after := act.scaled_encounter(source, 10, &"monster")
+		var last := act.scaled_encounter(source, 15, &"monster")
+		check(is_equal_approx(opening.hp_multiplier, 0.66 * 1.11), "Opening HP preserved")
+		check(is_equal_approx(opening.attack_multiplier, 0.84 * 1.088), "Opening attack preserved")
+		check(after.hp_multiplier > before.hp_multiplier * 1.3 and after.attack_multiplier > before.attack_multiplier * 1.2,
+			"The first post-cache battle raises both threats")
+		check(last.hp_multiplier > after.hp_multiplier and last.attack_multiplier > after.attack_multiplier,
+			"Pressure keeps growing toward the boss")
+	plain.post_treasure_hp_multiplier = 0.0
+	check(not plain.validation_errors().is_empty(), "Reject invalid post-cache HP")
+	plain.post_treasure_hp_multiplier = 1.0
+	plain.post_treasure_attack_multiplier = INF
+	check(not plain.validation_errors().is_empty(), "Reject non-finite post-cache attack")
 
 func capture_frame(label: String) -> void:
 	if "--visual" not in OS.get_cmdline_user_args(): return

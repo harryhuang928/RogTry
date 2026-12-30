@@ -30,7 +30,7 @@ func _run() -> void:
 	var cases: Array[StringName] = [
 		&"test_unknown_boundaries", &"test_unknown_growth_and_shop_ban",
 		&"test_inspection_and_illegal_moves_are_readonly", &"test_placeholder_sequence",
-		&"test_battle_freeze_and_confirmation", &"test_loss_draw_and_error",
+		&"test_battle_freeze_and_confirmation", &"test_loss_draw_and_error", &"test_retry_unknown_and_boss",
 		&"test_unknown_single_commit", &"test_unknown_rollback",
 		&"test_event_deduplication_and_eligibility", &"test_unknown_depth_and_content_isolation",
 		&"test_restart_and_old_callback", &"test_real_start_and_invalid_config", &"test_result_layout_validation",
@@ -220,15 +220,50 @@ func test_loss_draw_and_error() -> bool:
 		var flow := _fixture([&"monster", &"boss"])
 		_continue_room(flow)
 		flow.enter_node(&"n1")
-		flow.begin_battle()
-		var result := flow.make_result(outcome, "diagnostic fixture" if outcome == &"error" else "")
-		check(flow.await_result(result) and flow.phase == &"awaiting_result", "Terminal battle result awaits confirmation")
-		check(flow.complete_room(result), "Terminal result accepted")
-		check(flow.phase == (&"error" if outcome == &"error" else &"lost"), "Error is distinguished from loss/draw")
-		check(flow.completed_nodes == [&"entry"] and flow.get_available_nodes().is_empty(), "Failed node does not complete")
-		check(not flow.complete_room(result) and not flow.enter_node(&"n2"), "Terminal state rejects replay")
-		if outcome == &"error":
-			check(flow.last_error == "diagnostic fixture", "Preserve actual error details")
+		check(flow.hearts == 3, "Three hearts at the start")
+		var previous: RoomResult
+		var rolls := []
+		for attempt in range(1, 4):
+			var roll := flow.battle_seed()
+			check(roll not in rolls and roll == flow.battle_seed(), "One stable combat seed per attempt")
+			rolls.append(roll)
+			check(flow.begin_battle(), "A retry can start")
+			if previous != null:
+				check(not flow.await_result(previous), "Late signal from a lost attempt cannot freeze the new one")
+			var result := flow.make_result(outcome, "diagnostic fixture" if outcome == &"error" else "")
+			check(flow.await_result(result) and flow.phase == &"awaiting_result", "Result awaits confirmation")
+			var forged := result.copy()
+			forged.outcome = &"victory"
+			check(not flow.complete_room(forged) and flow.hearts == 4 - attempt, "Preview and forged results cost nothing")
+			check(flow.complete_room(result) and not flow.complete_room(result), "Confirm once")
+			check(flow.completed_nodes == [&"entry"] and not flow.enter_node(&"n2"), "Failed node never advances")
+			if outcome == &"error":
+				check(flow.phase == &"error" and flow.hearts == 3 and flow.last_error == "diagnostic fixture", "Error preserves hearts and diagnostics")
+				break
+			check(flow.hearts == 3 - attempt and flow.get_pending_result() == null, "Only confirmed loss spends one heart")
+			check(flow.phase == (&"lost" if attempt == 3 else &"preparing_battle"), "Only last heart ends run")
+			previous = result
+		check(not flow.begin_battle() and not flow.can_reopen_shop(), "No retry or shop after terminal outcome")
+	return true
+
+
+func test_retry_unknown_and_boss() -> bool:
+	var flow := _fixture([&"unknown", &"boss"])
+	_continue_room(flow)
+	_force_next_roll(flow, 0.0, 0.1)
+	for id: StringName in [&"n1", &"n2"]:
+		check(flow.enter_node(id) and flow.begin_battle(), "Start revealed fight")
+		var enemy := flow.current_encounter()
+		var odds := flow.unknown_odds.duplicate()
+		var state := flow._unknown_rng.state
+		var token := flow.visit_id
+		check(flow.await_result(flow.make_result(&"defeat")) and flow.complete_room(flow.get_pending_result()), "Retry same enemy")
+		check(flow.current_node_id == id and flow.current_encounter() == enemy and flow.visit_id > token, "New result token, same encounter")
+		check(flow._unknown_rng.state == state and flow.unknown_odds == odds, "Retry never resolves a question again")
+		check(not flow.visit_history[-2].completed and flow.visit_history[-2].outcome == &"defeat", "Keep the failed attempt")
+		check(flow.begin_battle() and flow.await_result(flow.make_result(&"victory")) and flow.complete_room(flow.get_pending_result()), "Can win on retry")
+		check(flow.completed_nodes.count(id) == 1 and flow.hearts == (2 if id == &"n1" else 1), "Only one completion, victory never heals")
+	check(flow.phase == &"won" and flow.hearts == 1, "Boss victory with last heart wins")
 	return true
 
 

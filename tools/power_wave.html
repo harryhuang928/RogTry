@@ -1,0 +1,169 @@
+<div id="rt-power-wave" class="tabular-nums">
+<style>
+#rt-power-wave{--sea:var(--blue);--fire:var(--orange);--inkA:color-mix(in srgb,var(--sea) 72%,var(--foreground));--inkB:color-mix(in srgb,var(--fire) 72%,var(--foreground));color:var(--foreground);min-width:0}
+#rt-power-wave .wh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-right:70px}
+#rt-power-wave .topline{display:flex;gap:6px 18px;align-items:baseline;flex-wrap:wrap;margin:11px 0 4px}
+#rt-power-wave .railkey{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+#rt-power-wave .railkey i{display:inline-block;width:17px;height:3px;background:var(--sea);border-radius:3px}
+#rt-power-wave .railkey:nth-child(2) i{width:3px;height:14px;background:var(--fire)}
+#rt-power-wave .railkey:nth-child(3) i{width:11px;height:11px;background:color-mix(in srgb,var(--sea) 25%,transparent);border-radius:1px}
+#rt-power-wave .inkA{color:var(--inkA)}#rt-power-wave .inkB{color:var(--inkB)}
+#rt-power-wave .graph{width:100%;display:block;touch-action:pan-y}
+#rt-power-wave .read{display:flex;align-items:center;justify-content:space-between;gap:5px 12px;flex-wrap:wrap;margin-block:4px 2px}
+#rt-power-wave .act{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:0 6px 10px;text-align:center}
+#rt-power-wave .act span{color:var(--muted-foreground);padding-top:4px;border-top:3px solid var(--border)}
+#rt-power-wave .act span[data-current]{color:var(--foreground);font-weight:500;border-color:var(--sea)}
+#rt-power-wave .bottom{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:10px}
+#rt-power-wave .legend-text{color:var(--muted-foreground)}
+#rt-power-wave .playgroup{display:flex;gap:6px;align-items:center}
+#rt-power-wave .gap{display:grid;gap:4px}
+#rt-power-wave .num{font-size:1.14em;font-weight:500}
+#rt-power-wave .below{margin-top:10px;line-height:1.55}
+</style>
+<div class="wh"><h2>队伍战力与敌人难度</h2><span class="text-muted text-small">240 局 · 三幕</span></div>
+<div class="topline">
+<span class="railkey inkA"><i></i>队伍波峰 <span class="num" id="pw-mu"></span></span>
+<span class="railkey inkB"><i></i>敌人难度 <span class="num" id="pw-foe"></span></span>
+<span class="railkey text-small legend-text"><i></i>每 50 战力的队伍数</span>
+</div>
+<svg class="graph" id="pw-chart" role="img" aria-label="逐关队伍战力分布和敌人难度">
+<defs>
+<linearGradient id="rt-wave-mist" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="var(--sea)" stop-opacity=".23"/><stop offset="1" stop-color="var(--sea)" stop-opacity=".035"/>
+</linearGradient>
+</defs>
+<g id="pw-grid"></g><g id="pw-hist"></g>
+<path id="pw-fill" fill="url(#rt-wave-mist)"></path>
+<path id="pw-curve" fill="none" stroke="var(--sea)" stroke-linecap="round" stroke-width="2.8"></path>
+<g id="pw-peak"><circle r="8" fill="var(--sea)" opacity=".13"></circle><circle r="4.1" fill="var(--sea)"></circle></g>
+<g id="pw-mark"><line id="pw-vertical" y1="35" y2="260" stroke="var(--fire)" stroke-width="2.5"></line><path fill="var(--fire)" d="M-6 34 H6 L0 42 Z"></path></g>
+<g id="pw-axis"></g><g id="pw-tip" pointer-events="none"></g>
+</svg>
+<div class="gap">
+<div class="read"><label class="form-label" for="pw-step"><span id="pw-label"></span></label><span class="text-small legend-text" id="pw-pop"></span></div>
+<input id="pw-step" type="range" min="1" max="48" step="1" value="1" class="form-range" aria-label="沿三幕逐站查看">
+<div class="act text-small"><span>第一幕</span><span>第二幕</span><span>第三幕</span></div>
+</div>
+<div class="bottom">
+<div class="playgroup">
+<button type="button" class="btn" id="pw-back" aria-label="上一站"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+<button type="button" class="btn btn-primary" id="pw-play">播放</button>
+<button type="button" class="btn" id="pw-next" aria-label="下一站"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+</div>
+<span class="text-small" id="pw-fight"></span>
+</div>
+<div class="below text-small text-muted">蓝线为正态拟合，橙线为本站敌人战力中位数。未战斗的队伍沿用上次出战战力。</div>
+<span class="sr-only" aria-live="polite" id="pw-status"></span>
+</div>
+<script>
+(()=>{
+const root=document.getElementById('rt-power-wave'),el=k=>root.querySelector('#pw-'+k),D=/*FRAMES*/;
+const graph=el('chart'),range=el('step'),button=el('play'),num=x=>Math.round(x).toLocaleString('zh-CN'),label=d=>'第'+'一二三'[d.act-1]+'幕 · 第 '+d.step+' 站'+(d.step===16?'　首领':d.step===9?'　宝箱':'');
+const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let idx=0,running=false,frame=0,started=0,W=0,H=0,L=0,R=0,B=0,cursor=null,current=null;
+const clip=(v,a,b)=>Math.max(a,Math.min(b,v)),pos=x=>L+x/2200*(R-L),lerp=(a,b,t)=>a+(b-a)*t;
+const txt=(x,y,word,anchor='middle',size=12,fill='var(--muted-foreground)')=>'<text x="'+x+'" y="'+y+'" fill="'+fill+'" font-size="'+size+'" text-anchor="'+anchor+'">'+word+'</text>';
+const rect=(x,y,w,h,fill,op)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="1.6" fill="'+fill+'" opacity="'+op+'"/>';
+function level(d){return Math.max(...d.counts,d.n*50/(2.506628*d.sd))}
+const ceil=d=>Math.max(30,Math.ceil(level(d)/10)*10);
+function graphSize(){
+ W=Math.max(240,Math.round(graph.getBoundingClientRect().width));H=clip(Math.round(W*.475),257,350);L=W<440?31:39;R=W-16;B=H-43;
+ graph.setAttribute('width','100%');graph.setAttribute('height',H);graph.setAttribute('viewBox','0 0 '+W+' '+H);
+ const ticks=W<440?500:W<570?400:200;
+ let a=txt(2,13,'队伍数','start',12)+txt((L+R)/2,H-3,'相对战力','middle',12);
+ for(let i=0;i<=2200;i+=ticks)a+=txt(pos(i),B+19,String(i),'middle',W<440?11:12);
+ el('axis').innerHTML=a;
+ el('vertical').setAttribute('y2',B);
+ draw(idx,idx,0);
+}
+function draw(from,to,t){
+ const a=D[from],b=D[to],mu=lerp(a.mu,b.mu,t),sd=lerp(a.sd,b.sd,t),pop=lerp(a.n,b.n,t);
+ const top=51,height=B-top,limit=lerp(ceil(a),ceil(b),t);
+ const amp=pop*50/(sd*Math.sqrt(2*Math.PI)),y=q=>B-height*q/limit,peak=y(amp);
+ let grid='',hist='',path='';
+ const divisions=limit<=30?3:4;
+ for(let k=0;k<=divisions;k++){
+  const q=Math.round(k*limit/divisions);
+  grid+='<line x1="'+L+'" y1="'+y(q)+'" x2="'+R+'" y2="'+y(q)+'" stroke="var(--foreground)" opacity="'+(k?.095:.28)+'" '+(k?'stroke-dasharray="3 4"':'')+' />'+txt(L-7,y(q)+4,q,'end',11);
+ }
+ el('grid').innerHTML=grid;
+ const width=pos(50)-L;
+ for(let j=0;j<a.counts.length;j++){
+  const h=lerp(a.counts[j],b.counts[j],t);
+  if(h>0)hist+=rect(pos(j*50)+.7,y(h),Math.max(1,width-1.4),B-y(h),'var(--sea)',.23);
+ }
+ el('hist').innerHTML=hist;
+ for(let i=0;i<=440;i++){
+  const x=i*5,q=amp*Math.exp(-.5*((x-mu)/sd)**2);
+  path+=(i?' L':'M')+pos(x).toFixed(2)+' '+y(q).toFixed(2);
+ }
+ el('curve').setAttribute('d',path);el('fill').setAttribute('d',path+' L'+R+' '+B+' H'+L+' Z');
+ el('peak').setAttribute('transform','translate('+pos(mu)+','+peak+')');
+ const v=a.line==null?b.line:b.line==null?a.line:lerp(a.line,b.line,t);
+ el('mark').setAttribute('opacity',a.line==null?(b.line==null?0:t):b.line==null?1-t:1);
+ el('mark').setAttribute('transform','translate('+pos(v??0)+',0)');
+ el('mu').textContent=num(mu);el('foe').textContent=v===null?'—':num(v);
+ current={mu,peak,line:v,limit,top,height};tip();
+}
+function tip(){
+ if(!current)return;
+ const d=D[idx],u=current;
+ let h='';
+ if(cursor!==null&&!running){
+  const bin=clip(Math.floor((cursor-L)/(R-L)*44),0,43),left=pos(bin*50),count=d.counts[bin];
+  const text=bin*50+'–'+(bin+1)*50+'　'+count+' 队';
+  const mx=clip(cursor,L+56,R-56);
+  h=rect(left,32,pos(50)-L,B-32,'var(--foreground)',.07)+txt(mx,17,text,'middle',12,'var(--foreground)');
+  if(mx<L+95)h=rect(left,32,pos(50)-L,B-32,'var(--foreground)',.07)+txt(R,17,text,'end',12,'var(--foreground)');
+ }else{
+  let x=pos(u.mu),v=u.line===null?null:pos(u.line);
+  if(v!==null)h+=txt(clip(v,L+9,R-18),29,num(u.line),'middle',12,'var(--inkB)');
+  const py=v!==null&&Math.abs(v-x)<44&&x>86?15:29;
+  h+='<line x1="'+x+'" x2="'+x+'" y1="'+(py+6)+'" y2="'+(u.peak-7)+'" stroke="var(--sea)" stroke-dasharray="2 4" opacity=".6"/>';
+  h+=txt(x,py,num(u.mu),x<86?'start':'middle',13,'var(--inkA)');
+ }
+ el('tip').innerHTML=h;
+}
+function meta(i){
+ idx=i;const d=D[idx];range.value=i+1;range.setAttribute('aria-valuetext',label(d));
+ el('label').textContent=label(d);el('pop').textContent='到达 '+d.n+' 队 · 参战 '+d.cases+' 队';
+ el('fight').textContent=d.cases?'首战失利 '+d.failed+' / '+d.cases+' 队 · '+(100*d.failed/d.cases).toFixed(1)+'%':'本关无战斗';
+ root.querySelectorAll('.act span').forEach((x,j)=>x.toggleAttribute('data-current',j===d.act-1));
+ el('back').disabled=i===0;el('next').disabled=i===47;
+ graph.setAttribute('aria-label',label(d)+'，'+d.n+'支队伍，战力均值'+num(d.mu)+(d.line===null?'，无战斗':'，敌人战力中位数'+num(d.line)));
+ button.textContent=running?'暂停':i===47?'重播':'播放';
+}
+function save(){
+ const d=D[idx];el('status').textContent=graph.getAttribute('aria-label');
+ if(window.openai?.setWidgetState)window.openai.setWidgetState({modelContent:{act:d.act,station:d.step},privateContent:{index:idx}}).catch(()=>{});
+}
+function select(i,persist=true){
+ cancelAnimationFrame(frame);running=false;cursor=null;i=clip(i,0,47);meta(i);draw(i,i,0);if(persist)save();
+}
+function animate(now){
+ if(!running)return;
+ const f=clip((now-started)/870,0,47),a=Math.floor(f),b=Math.min(a+1,47);
+ if(a>=47){select(47);return}
+ const q=clip((f-a-.26)/.74,0,1),t=reduce?Number(q>=.5):q*q*(3-2*q),nearest=t<.5?a:b;
+ if(idx!==nearest)meta(nearest);
+ draw(a,b,t);frame=requestAnimationFrame(animate);
+}
+button.onclick=()=>{
+ if(running){select(idx);return}
+ if(idx===47)select(0,false);
+ cursor=null;running=true;meta(idx);started=performance.now()-idx*870;frame=requestAnimationFrame(animate)
+};
+range.oninput=()=>select(+range.value-1,false);range.onchange=save;
+el('back').onclick=()=>select(idx-1);el('next').onclick=()=>select(idx+1);
+graph.onpointermove=e=>{if(!running){cursor=e.clientX-graph.getBoundingClientRect().left;tip()}};
+graph.onpointerleave=()=>{cursor=null;tip()};
+function restore(s){
+ const i=s?.privateContent?.index;
+ if(Number.isInteger(i)&&i>=0&&i<48){select(i,false);return true}
+ return false;
+}
+window.addEventListener('openai:set_globals',e=>restore(e.detail?.globals?.widgetState));
+graphSize();if(!restore(window.openai?.widgetState))select(0,false);
+new ResizeObserver(graphSize).observe(root);
+})();
+</script>

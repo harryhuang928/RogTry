@@ -45,8 +45,12 @@ func run() -> void:
 		var rank: float = ACT.boss_stat_multiplier if kind == &"boss" else ACT.elite_stat_multiplier
 		var baseline := fingerprint(source)
 		var scaled: EncounterDefinition = ACT.scaled_encounter(source, row, kind)
-		check(is_equal_approx(scaled.hp_multiplier, (ACT.enemy_hp_start + (row - 1) * ACT.enemy_hp_per_row) * rank), "Exact chapter HP scale")
-		check(is_equal_approx(scaled.attack_multiplier, (ACT.enemy_attack_start + (row - 1) * ACT.enemy_attack_per_row) * rank), "Exact chapter attack scale")
+		var expected_hp := (ACT.enemy_hp_start + (row - 1) * ACT.enemy_hp_per_row) * rank
+		var expected_attack := (ACT.enemy_attack_start + (row - 1) * ACT.enemy_attack_per_row) * rank
+		expected_hp *= ACT.post_treasure_hp_multiplier * (1.29 if kind == &"elite" else 1.0)
+		expected_attack *= ACT.post_treasure_attack_multiplier * (1.20 if kind == &"elite" else 1.0)
+		check(is_equal_approx(scaled.hp_multiplier, expected_hp), "Exact chapter HP scale")
+		check(is_equal_approx(scaled.attack_multiplier, expected_attack), "Exact chapter attack scale")
 		check(fingerprint(ACT.scaled_encounter(scaled, row, kind)) == fingerprint(scaled), "Repeated wrapper does not compound")
 		check(scaled.get_meta(&"exam_threat") == source.get_meta(&"exam_threat"), "Threat survives chapter wrapper")
 		for seed_value in range(20261204, 20261209):

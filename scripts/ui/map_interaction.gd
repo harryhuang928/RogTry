@@ -14,6 +14,8 @@ var shop_button: Button
 var current_button: Button
 var recenter_button: Button
 var menu_button: Button
+var restart_button: Button
+var hearts := preload("res://scripts/ui/run_hearts.gd").new()
 var toast: Label
 var _camera_key := ""
 var _room_key := ""
@@ -40,6 +42,7 @@ func setup(controller: Control) -> void:
 	chapter.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	PAPER.Journal.heading(adventure.get_node("%ChapterLabel"),21)
 	PAPER.Journal.heading(adventure.get_node("%ProgressLabel"),17,PAPER.MUTED)
+	header.add_child(hearts)
 	menu_button = _button(header, "旅途菜单", show_menu)
 	var toolbar: HBoxContainer = adventure.get_node("MapLayout/Layout/Toolbar")
 	var map_header: HBoxContainer = adventure.get_node("%ProgressLabel").get_parent()
@@ -154,6 +157,9 @@ func setup(controller: Control) -> void:
 		route.add_theme_color_override(key, PAPER.JADE)
 	adventure._continue.reparent(actions_row)
 	adventure._continue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	restart_button = _button(actions_row, "重新开局", func() -> void: adventure.start_new_run())
+	restart_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	PAPER.Journal.action(restart_button,"ember",19)
 	menu_popup = _popup("JourneyMenu")
 	var menu := VBoxContainer.new()
 	menu.add_theme_constant_override("separation", 14)
@@ -270,6 +276,8 @@ func recenter() -> void:
 
 func refresh() -> void:
 	var flow: RunFlowState = adventure.flow
+	hearts.sync(flow.hearts)
+	restart_button.visible = flow.phase == &"lost"
 	var node := flow.inspect_node(adventure.selected_id)
 	var available := flow.get_available_nodes()
 	var title: String = RunMapView.NAMES.get(node.map_type, "未知房间") if node != null else ""

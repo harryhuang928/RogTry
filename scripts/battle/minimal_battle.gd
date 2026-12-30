@@ -34,6 +34,7 @@ var _last_actor: StringName = &""
 var _last_target: StringName = &""
 var _overtime_announced: bool = false
 var flow_mode: bool = false
+var run_hearts := -1
 var encounter: EncounterDefinition
 var _room_context: RoomResult
 var _frozen_result: RoomResult
@@ -50,8 +51,9 @@ const PAPER := preload("res://scripts/ui/paper_ui.gd")
 
 
 ## Called before entering the tree. Enemy definitions never use player roster indices.
-func configure_run(value: EncounterDefinition, layout: Dictionary, seed_value: int, context: RoomResult) -> void:
+func configure_run(value: EncounterDefinition, layout: Dictionary, seed_value: int, context: RoomResult, hearts_left: int = -1) -> void:
 	flow_mode = true
+	run_hearts = hearts_left
 	encounter = value
 	placements = layout.duplicate()
 	battle_seed = seed_value
@@ -148,7 +150,9 @@ func _ready() -> void:
 	add_child(formation_ui)
 	formation_ui.setup(self)
 	add_child(stage)
-	if flow_mode: stage.relic_strip.sync(_room_context.relic_ids)
+	if flow_mode:
+		stage.relic_strip.sync(_room_context.relic_ids)
+		stage.hearts = run_hearts
 	stage.completed.connect(_on_playback_complete)
 	stage.confirmed.connect(return_to_formation)
 	_preview()
@@ -469,10 +473,10 @@ func _finish_battle() -> void:
 	_timer.stop()
 	stage.playing = false
 	mode = &"result"
-	_status.text = "%s · %d 大回合 / %d 次出手 · %s" % [
+	_status.text = "%s · %d 大回合 / %d 次出手" % [
 		_result_text(), simulation.round_number, simulation.action_number,
-		"确认结果后继续" if flow_mode else "可以重新布阵",
 	]
+	if not flow_mode: _status.text += " · 可以重新布阵"
 	_log.append_text("\n" + _status.text + "\n")
 	print("BATTLE_RESULT: %s rounds=%d actions=%d seed=%d" % [
 		simulation.result, simulation.round_number, simulation.action_number, battle_seed,
@@ -509,7 +513,14 @@ func _freeze_result(outcome: StringName, diagnostic: String) -> void:
 	_frozen_result.equipment_snapshot = _room_context.equipment_snapshot.duplicate(true)
 	_frozen_result.relic_ids = _room_context.relic_ids.duplicate()
 	if simulation != null: _frozen_result.equipment_metrics = EquipmentInventory.battle_metrics(simulation, roster)
-	_return_button.text = "继续冒险" if outcome == &"victory" else "查看诊断" if outcome == &"error" else "结束本局"
+	if _frozen_result.costs_heart() and run_hearts > 0:
+		# Preview only. The run commits the loss once the player confirms this exact result.
+		stage.heart_lost = true
+		stage.hearts = run_hearts - 1
+		_return_button.text = "重整再战" if stage.hearts > 0 else "结束本局"
+		_log.append_text("失去 1 颗心，剩余 %d 颗。\n" % stage.hearts)
+	else:
+		_return_button.text = "继续冒险" if outcome == &"victory" else "查看诊断" if outcome == &"error" else "结束本局"
 	battle_finished.emit(_frozen_result)
 
 
