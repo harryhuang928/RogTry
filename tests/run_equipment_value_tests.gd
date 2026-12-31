@@ -98,7 +98,7 @@ func growth_evidence() -> bool:
 	return true
 
 func supply_and_exceptions() -> bool:
-	check(report.supply.quality_counts == {"普通":18,"稀有":16,"史诗":11},"Only 45 unrestricted items in analytical supply")
+	check(report.supply.quality_counts == {"散件":18,"成装":27},"Only 45 unrestricted items in analytical supply")
 	check(report.supply.searches.size() == 400,"Four searches x 100 fixed seeds")
 	for row: Dictionary in report.supply.searches:
 		check(row.refresh_spent == row.refreshes*(row.refreshes+1)/2,"Escalating refresh actually paid")

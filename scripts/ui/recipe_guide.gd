@@ -60,8 +60,8 @@ static func stock_text(item: Dictionary) -> String:
 
 ## Allocate the two recipe positions independently, including identical parts.
 ## A worn item's own card always starts with the specific item being inspected.
-static func locations(bag: EquipmentInventory, items: Dictionary, a: String, b: String, owner := -1) -> Dictionary:
-	var out := {"slots":[],"missing":0,"held":0,"short":"","hint":"","direct":""}
+static func locations(_bag: EquipmentInventory, items: Dictionary, a: String, b: String, owner := -1) -> Dictionary:
+	var out := {"slots":[],"missing":0,"held":0,"short":""}
 	var parts := [a,b]
 	var piles := {}
 	for i in 2:
@@ -83,20 +83,9 @@ static func locations(bag: EquipmentInventory, items: Dictionary, a: String, b: 
 			continue
 		out.held += 1
 		out.slots.append(wearer + "已穿")
-		out.short = "拖给" + wearer
-		out.direct = "把%s拖给%s" % [bag.catalog[parts[1-i]].display_name,wearer]
-		out.hint = "%s，或先卸下%s再合成。" % [out.direct,bag.catalog[id].display_name]
-	if out.missing:
-		out.short = "缺 %d 件" % out.missing
-		out.hint = ""
-		out.direct = ""
-	elif out.held == 2:
-		out.short = "卸下两件"
-		out.direct = "分别卸下两件即可合成"
-		out.hint = "两件散件都在队员身上，分别拖回装备栏，再回图谱合成。"
-	elif out.held == 0:
-		out.short = "可合成"
-		out.direct = "已有两件，图谱可直接合成"
+	if out.missing: out.short = "缺 %d 件" % out.missing
+	elif out.held: out.short = "已穿 %d 件" % out.held
+	else: out.short = "材料齐全"
 	return out
 
 static func _icon(id: String) -> String:
@@ -113,7 +102,7 @@ static func equipment_data(def: EquipmentDefinition, record: Dictionary = {}, ba
 	if not part and materials.is_empty():
 		data.body = def.describe(record).replace("[","[lb]")
 		return data
-	data.caption = def.quality + ("散件" if part else "成装")
+	data.caption = def.quality
 	if record.has("owner"): data.caption += "  ·  %s已穿戴" % owner_name(record.owner) if record.owner >= 0 else "  ·  备战栏"
 	var lines := PackedStringArray()
 	var bonus := morale(def)
@@ -130,7 +119,7 @@ static func equipment_data(def: EquipmentDefinition, record: Dictionary = {}, ba
 		var items := stock(bag)
 		if part:
 			lines.append("[font_size=14]%s[/font_size]" % stock_text(items[id]))
-			lines.append("[color=#27644d]可合成方向[/color]")
+			lines.append("[color=#27644d]合成配方[/color]")
 			for partner: String in Patterns.PARTS:
 				var result := EquipmentInventory.recipe(id,partner)
 				var loc := locations(bag,items,id,partner,record.get("owner",-1))
@@ -138,13 +127,6 @@ static func equipment_data(def: EquipmentDefinition, record: Dictionary = {}, ba
 				var action: String = loc.short if not loc.missing else ""
 				lines.append("+ %s  →  %s %s  [font_size=14][color=%s]%s[/color][/font_size]" % [
 					_icon(partner),_icon(result),bag.catalog[result].display_name,tint,action])
-				var names := holders(items[partner],items[partner].held.size())
-				if names and partner != id:
-					lines.append("[font_size=14]%s已穿%s[/font_size]" % [names,bag.catalog[partner].display_name])
-			if record.get("owner",-1) >= 0:
-				lines.append("[font_size=14]把另一件拖给持有人，或拖回装备栏。[/font_size]")
-			elif items.values().any(func(stack): return not stack.held.is_empty()):
-				lines.append("[font_size=14]可拖给持有人，或拖回装备栏再合成。[/font_size]")
 		else:
 			var a: String = materials[0]
 			var b: String = materials[1]

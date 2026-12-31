@@ -23,11 +23,10 @@ func _init() -> void:
 	mouse_filter = MOUSE_FILTER_PASS
 
 
-func sync(remaining: int, difficulty := 0) -> void:
+func sync(remaining: int, _difficulty := 0) -> void:
 	count = remaining
 	accessibility_name = "本局剩余 %d 颗心，共 %d 颗" % [count, CAP]
-	var detail := "首领战败失去 2 颗，其他战败或平局失去 1 颗。" if difficulty >= 90 else "战败或平局失去 1 颗。"
-	tooltip_text = accessibility_name + "\n" + detail + "\n有余心可重整再战，跨幕不恢复。失去全部爱心后本局结束。"
+	tooltip_text = accessibility_name + "\n战败或平局扣 1 颗心，关卡通过并照常发奖。\n跨幕不恢复，爱心耗尽时本局失败。"
 	queue_redraw()
 
 

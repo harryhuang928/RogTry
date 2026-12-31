@@ -39,16 +39,15 @@ static func describe_encounter(encounter: EncounterDefinition, rules: BattleRule
 	if party.is_empty(): return "敌阵配置无效，暂时无法查看。"
 	var current_rules := rules if rules != null else BattleRules.new()
 	var lines := PackedStringArray([
-		"[color=#e1bd78]%s[/color]" % escape(encounter.display_name), escape(encounter.description),
+		"[color=#e1bd78]%s[/color]" % escape(encounter.display_name),
 		"[color=#e1bd78]十字阵 · 已知技能与战前属性[/color]",
 		"面板已计入本层敌阵倍率和固定入场被动。基础气势 %d，大招门槛 %d。角色的气势加成和技能另有说明。" % [current_rules.initial_morale, current_rules.ultimate_threshold],
 	])
 	var units := BREAKDOWN.entry_units(party, current_rules.initial_morale)
 	var guard := BREAKDOWN.guard_for(encounter,units)
-	lines.insert(2,escape(BREAKDOWN.details(encounter,guard,after_cache)))
+	var details := BREAKDOWN.details(encounter,guard,after_cache)
+	if details: lines.insert(2,escape(details))
 	var mechanics := PackedStringArray()
-	if not encounter.battle_buffs.is_empty():
-		lines.insert(2, "\n[color=#e1bd78]本场特殊 BUFF · 仅当前战斗有效[/color]\n" + escape(preload("res://scripts/run/encounter_buff_catalog.gd").describe(encounter.battle_buffs)) + "\n")
 	for slot: int in party:
 		var recruit: RunUnit = party[slot]
 		for binding: SkillBinding in recruit.get_bindings():

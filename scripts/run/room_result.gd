@@ -18,6 +18,10 @@ var relic_ids: Array[StringName] = []
 func costs_heart() -> bool:
 	return outcome in [&"defeat", &"draw"]
 
+## Both the animated result and the accepted visit use this one rule.
+func hearts_after(remaining: int) -> int:
+	return maxi(0,remaining - int(costs_heart()))
+
 
 func copy() -> RoomResult:
 	var result := RoomResult.new()

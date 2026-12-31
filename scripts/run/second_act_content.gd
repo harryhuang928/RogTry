@@ -5,6 +5,7 @@ const CATALOG = preload("res://scripts/battle/enemy_skill_catalog.gd")
 static func create_act() -> ActDefinition:
 	var act := ActDefinition.new()
 	act.id = &"second_act"
+	act.rows = 11
 	act.display_name = "断誓关城 · 第二幕"
 	act.recruitment_act = true
 	act.recruitment_max_grade = 1
@@ -193,7 +194,7 @@ static func event_pool() -> Array[NeutralEventDefinition]:
 	return [
 		_event(&"crossroad_supplies", "关城补给站", "城门外的护送队留下一车物资。守站人允许你领取一份路费或带走一件装备，为穿越关城做准备。", 0, 0, 16),
 		_event(&"merchant_cache", "城墙暗市", "行商在墙根下摊开两件珍藏。他只交易其中一件，成交后便会撤离；也可以保留金币等待下一家商店。", 22, 34, 0),
-		_event(&"field_reforge", "守誓旧炉", "锻师正在拆解城卫旧甲。交出一件闲置普通装备并补差价，可以换走一件已展示的稀有装备；不换也可帮忙搬运材料领取报酬。", 10, 0, 8)
+		_event(&"field_reforge", "守誓旧炉", "锻师正在拆解城卫旧甲。交出一件闲置散件并补差价，可以换走一件已展示的成装；不换也可帮忙搬运材料领取报酬。", 10, 0, 8)
 	]
 
 static func _event(kind: StringName, label: String, text: String, price: int, premium: int, gold: int) -> NeutralEventDefinition:

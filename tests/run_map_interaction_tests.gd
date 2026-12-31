@@ -163,13 +163,17 @@ func run() -> void:
 	check(battle.mode == &"result", "Actual fixture battle finishes")
 	battle.return_to_formation()
 	await settle()
+	if ui.flow.phase == &"imprinting":
+		var target: Array = ui.flow.workshop.pending_targets.front()
+		ui.imprint_view.find_child("Imprint_%d_%s"%target,true,false).pressed.emit()
+		ui.imprint_view._confirm.pressed.emit()
 	if ui.flow.phase == &"shopping": ui.shop_view.leave_shop()
 	await settle()
 	check(ui._map_layout.visible and ui.battle_view == null, "Result returns through original flow to map")
 	check(ui._map_scroll.get_global_rect().encloses(view._buttons[ui.flow.current_node_id].get_global_rect()), "Return keeps current location visible")
 	await capture("returned-route")
 	var next_nodes: Array[StringName] = ui.flow.get_available_nodes()
-	check(not next_nodes.is_empty(), "Victory exposes the next branch")
+	check(not next_nodes.is_empty(), "Battle settlement exposes the next branch")
 	if not next_nodes.is_empty():
 		view._buttons[ui.flow.current_node_id].grab_focus()
 		ui.select_node(next_nodes[0])

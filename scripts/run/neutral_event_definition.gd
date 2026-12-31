@@ -5,7 +5,7 @@ const CHOICE_KINDS: Array[StringName] = [
 	&"crossroad_supplies", &"merchant_cache", &"stranded_recruit",
 	&"equipment_recovery", &"field_reforge", &"relic_exchange",
 	&"breach_supply", &"quartermaster_conversion", &"last_forge", &"relic_repurposing",
-	&"frontline_loadout", &"final_logistics", &"expedition_cache",
+	&"frontline_loadout", &"final_logistics", &"expedition_cache", &"journey",
 ]
 
 @export var id: StringName = &""

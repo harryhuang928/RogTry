@@ -81,6 +81,13 @@ func adventure() -> bool:
 			await capture(ui, "relic-reward")
 			observed_inventory = true
 		match ui.flow.phase:
+			&"imprinting":
+				var target: Array = ui.flow.workshop.pending_targets.front()
+				var button := ui.imprint_view.find_child("Imprint_%d_%s"%target,true,false) as Button
+				check(button != null and not button.disabled, "An eligible skill is offered")
+				button.pressed.emit()
+				ui.imprint_view._confirm.pressed.emit()
+				check(ui.flow.phase in [&"shopping",&"in_room"], "Return to the exact reward source")
 			&"between_acts":
 				await capture(ui, "act-%d-complete" % ui.flow.act_index)
 				var previous: int = ui.flow.act_index
@@ -133,6 +140,7 @@ func adventure() -> bool:
 					events.append({"act": ui.flow.act.id, "row": ui.flow.inspect_node(ui.flow.current_node_id).row,
 						"event": event.id, "option": option.id, "result": ui.flow.event_result_text})
 					await capture(ui, "route-event-result-%d" % events.size())
+				if ui.flow.phase == &"imprinting": continue
 				var is_treasure: bool = ui.flow.current_room_type() == &"treasure"
 				ui.continue_room()
 				if is_treasure: observed_reward = true

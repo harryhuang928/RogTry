@@ -48,7 +48,7 @@ func equip(inv: EquipmentInventory, id: String, owner: int = 1, slot: int = 0) -
 func catalog_and_stats() -> bool:
 	var inv := EquipmentInventory.new()
 	check(inv.catalog.size() == 54, "All 54 definitions loaded")
-	var counts := {"普通": 0, "稀有": 0, "史诗": 0}
+	var counts := {"散件":0,"成装":0}
 	var restricted := 0
 	var growth := 0
 	var quests := 0
@@ -59,7 +59,7 @@ func catalog_and_stats() -> bool:
 		restricted += int(not definition.shop_allowed)
 		growth += int(definition.kind == "growth")
 		quests += int(definition.kind == "quest")
-		check(definition.price == {"普通": 12, "稀有": 24, "史诗": 40}[definition.quality], "Catalog price " + id)
+		check(definition.price == {"散件": 12, "成装": 24}[definition.quality], "Catalog price " + id)
 		var original := definition.stats.duplicate(true)
 		var uid := equip(inv, id)
 		var recruit := RunUnit.create(ROSTER.characters[1], &"catalog")
@@ -78,7 +78,7 @@ func catalog_and_stats() -> bool:
 		check(inv.move(uid, -1, -1, owned(), inv.revision), "Unequip " + id)
 		inv.apply_to(recruit, 1)
 		check(recruit.get_stats().physical_attack == base.physical_attack and recruit.get_stats().max_hp == base.max_hp, "Removed stats without drift " + id)
-	check(counts == {"普通":18,"稀有":22,"史诗":14} and restricted == 9 and growth == 3 and quests == 3, "Catalog composition")
+	check(counts == {"散件":18,"成装":36} and restricted == 9 and growth == 3 and quests == 3, "Catalog composition")
 	return true
 
 func shop_transactions() -> bool:
@@ -306,10 +306,15 @@ func result_lifecycle() -> bool:
 		flow = battle_flow()
 		inv = flow.shop.equipment
 		uid = equip(inv, "G01")
+		var shield := equip(inv, "T03", 1, 1)
 		flow.begin_battle()
 		result = flow.make_result(outcome)
-		result.equipment_metrics = metrics(6)
-		check(flow.await_result(result) and flow.complete_room(result) and inv.instances[uid].layers == 0, "Nonvictory never commits: " + String(outcome))
+		result.equipment_metrics = metrics(6,0,0,0,0,3,true)
+		check(flow.await_result(result) and flow.complete_room(result), "Resolve " + String(outcome))
+		check(inv.instances[uid].layers == (0 if outcome == &"error" else 2), "Only completed battles bank actual equipment triggers")
+		check(inv.instances[shield].progress == 0, "A clear without a victory never counts as a surviving win")
+		var settled := inv.snapshot()
+		check(not flow.complete_room(result) and settled == inv.snapshot(), "Repeated callbacks grant no extra equipment progress")
 	return true
 
 func ui_and_battle() -> bool:

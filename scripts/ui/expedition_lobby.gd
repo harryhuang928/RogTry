@@ -176,17 +176,16 @@ func set_level(requested: int) -> void:
 		_rules.remove_child(child)
 		child.queue_free()
 	var tier := mini(floori(level / 10.0), RULE.STEPS.size())
-	if tier == 0:
-		_note("旅途规则", "三幕共用 3 颗心。战败或平局失去 1 颗，仍有爱心就能调整队伍，重新挑战。", P.JADE)
+	_note("旅途规则", "三幕共用 3 颗心。战败或平局扣 1 颗心，照常过关领奖。爱心耗尽则本局失败。", P.JADE)
 	if level >= 10:
 		var rank_text := "B、A、S" if level >= 65 else "B、A" if level >= 35 else "B"
-		_note("敌阵变化", "第一幕宝箱后可遇到 %s 阶敌人。首领战起留意敌方通灵师。" % rank_text, P.JADE)
+		_note("敌阵变化", "第一幕宝箱后可遇到 %s 阶敌人。第一幕首领起，每场敌阵都有通灵师。" % rank_text, P.JADE)
 	for i in range(tier - 1, -1, -1):
 		_note("%02d  ·  %s" % [(i+1)*10,RULE.STEPS[i][0]], RULE.STEPS[i][1], P.Journal.RUST if i == tier-1 else P.JADE)
 	if tier < RULE.STEPS.size():
 		_note("下一档  ·  %d 级  %s" % [(tier+1)*10,RULE.STEPS[tier][0]], RULE.STEPS[tier][1], P.MUTED)
 	else:
-		_note("难度上限  ·  100 级", "只提升敌方属性，沿用全部九档规则。", P.MUTED)
+		_note("难度上限  ·  100 级", "只提升敌方属性，沿用全部八档规则。", P.MUTED)
 	_rule_scroll.scroll_vertical = 0
 
 

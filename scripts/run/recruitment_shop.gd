@@ -104,7 +104,8 @@ func close_shop() -> void:
 
 
 func refresh_cost() -> int:
-	return int(rules.refresh_base_cost) + refresh_count * int(rules.refresh_cost_step) + (refresh_surcharge if refresh_count >= 1 else 0)
+	# Prices beyond the attainable gold range must never wrap into a credit.
+	return (int(rules.refresh_base_cost) + refresh_surcharge) << mini(refresh_count, 60)
 
 
 func refresh(expected_revision: int) -> bool:
@@ -314,7 +315,7 @@ func _draw_equipment() -> void:
 			next.append(equipment_offers[slot])
 			continue
 		var roll := _equipment_rng.randf() * total
-		var quality := "普通"
+		var quality := "散件"
 		for key: String in weights:
 			roll -= float(weights[key])
 			if roll < 0:

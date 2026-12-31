@@ -35,8 +35,7 @@ static func arrange(fight: EncounterDefinition, row: int, kind: StringName, seed
 			candidates.append(slot)
 	RunRandom.shuffle(candidates, rng)
 	var boss: Array = BOSSES.get(fight.id, [])
-	var include_medium := kind == &"boss" or (chapter >= 2 and (
-		kind == &"elite" or rng.randi_range(0, 2 if chapter == 2 else 1) == 0))
+	var include_medium := kind == &"boss" or chapter >= 2
 	if include_medium and medium == 0:
 		var preferred := int(boss[1]) if not boss.is_empty() else 0
 		if preferred in fight.enemy_slots:
@@ -48,6 +47,11 @@ static func arrange(fight: EncounterDefinition, row: int, kind: StringName, seed
 					medium = slot
 					break
 			if medium == 0 and not candidates.is_empty(): medium = candidates[0]
+		# Authored formations normally include escorts. A specialist-only party
+		# must still have one medium without displacing its commander.
+		if medium == 0:
+			for slot in fight.enemy_slots:
+				if slot != fight.boss_slot and slot > medium: medium = slot
 		if medium != 0:
 			var role: StringName = boss[2] if not boss.is_empty() else MEDIA[rng.randi_range(0, MEDIA.size()-1)]
 			_replace(fight, medium, role)

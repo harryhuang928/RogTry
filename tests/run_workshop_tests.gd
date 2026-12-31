@@ -69,8 +69,16 @@ func run() -> void:
 	await press("WorkshopConfirm")
 	check(bag.instances.size()==1 and flow.workshop.supplies==0,"claim once")
 	check(not action("claim",["C02"]),"exhausted supply")
-	flow.workshop.victory(&"monster",1)
-	check(flow.workshop.stamps==1 and flow.workshop.supplies==0,"first victory grants a mark, not a voucher")
+	flow.workshop.grant_mark(flow)
+	flow._pause_for_imprint()
+	ui._sync()
+	check(flow.phase == &"imprinting" and flow.workshop.supplies==0,"One mandatory reward")
+	var offered := flow.workshop.pending_mark
+	var target: Array = flow.workshop.pending_targets.front()
+	await press("Imprint_%d_%s"%target)
+	await capture("forge")
+	await press("ConfirmImprint")
+	check(flow.phase == &"shopping" and flow.shop.owned[index].imprints[target[1]] == offered,"Commit the offered mark")
 	# Isolate the second station voucher. Real drops are covered by opening_rewards.
 	flow.workshop.supplies += 1
 	ui.shop_view.sync()
@@ -88,11 +96,7 @@ func run() -> void:
 	check(bag.instances.size()==2,"preview only")
 	await press("WorkshopConfirm")
 	check(bag.instances.size()==1 and bag.instances.has(3) and bag.instances[3].definition=="E02","two parts one staff")
-	await press("Tab_forge")
-	await press("Pick_守望")
-	await capture("forge")
-	await press("WorkshopConfirm")
-	check(flow.shop.owned[index].get("imprints",{}).get("basic")=="守望","commit basic imprint")
+	check(ui.find_child("Tab_forge",true,false)==null,"No forge tab in shop")
 	check(flow.shop.owned==flow.player_promotions,"battle snapshot")
 	await press("WorkshopBack")
 	var count := ui.shop_view._team.find_child("ImprintCount",true,false) as Label
@@ -106,9 +110,9 @@ func run() -> void:
 	ui.confirm_enter()
 	await settle()
 	var recruit: RunUnit = ui.battle_view.preview_recruit(index)
-	check(recruit.imprints.get("basic")=="守望" and recruit.item_bindings.size()==1,"formation snapshot")
+	check(recruit.imprints.get(target[1])==offered and recruit.item_bindings.size()==1,"formation snapshot")
 	var info := preload("res://scripts/ui/skill_sheet.gd").full(recruit)
-	check("锻印·守望" in info and "成装·天穹杖" in info,"source names visible")
+	check("锻印·"+offered in info and "成装·天穹杖" in info,"source names visible")
 	var sim: BattleSimulation = ui.battle_view.simulation
 	check(sim.units[0].bindings.any(func(b): return "锻印" in String(b.binding_id)),"real combat unit receives imprint")
 	ui.start_new_run("event-cache")
@@ -134,7 +138,7 @@ func run() -> void:
 	flow.act = ACT.duplicate()
 	flow.act.events = [hunt_event]
 	flow.unknown_odds = {&"monster":0.0,&"treasure":0.0,&"shop":0.0}
-	check(flow._open_node(flow.map.get_node(&"r11_c3")),"open contract event")
+	check(flow._open_node(flow.map.get_node(&"r03_c3")),"open contract event")
 	ui.selected_id = flow.current_node_id
 	ui._sync()
 	await capture("contract")
@@ -179,10 +183,15 @@ func systems() -> bool:
 			check(PATTERNS.imprint(key,mark).validation_errors().is_empty(),"valid mark")
 	check(flow.reopen_shop(flow.run_id,flow.visit_id),"reopen")
 	var member: int = flow.shop.owned.keys()[0]
-	flow.workshop.stamps = 2
-	check(action("forge",[member,"ultimate","续战"]),"forge ultimate")
-	check(not action("forge",[member,"ultimate","守望"]) and flow.workshop.stamps==1,"reject overwrite")
-	check(not action("forge",[member,"basic","续战"]) and flow.workshop.stamps==1,"no duplicate mark on same character")
+	check(not action("forge",[member,"ultimate","续战"]),"No forging on demand")
+	for count in 3:
+		flow.workshop.grant_mark(flow)
+		flow._pause_for_imprint()
+		check(flow.workshop.replacing==(count==2),"Replacement only if no empty eligible slot remains")
+		var pick: Array = flow.workshop.pending_targets.front().duplicate()
+		pick.append(flow.workshop.pending_mark)
+		check(action("forge",pick) and not action("forge",pick),"Engrave exactly once")
+		check(flow.shop.owned[member].imprints.size()==mini(count+1,2),"No lost or extra slot")
 	check(flow.workshop.mark_error({1:{"imprints":{"basic":"守望"}},2:{"imprints":{"ultimate":"守望"}},3:{}},3,"basic","守望")!="","two of each per party")
 	var old := flow.run_id
 	check(flow.restart_run("other") and flow.workshop.stamps==0 and flow.workshop.supplies==1,"fresh campaign")

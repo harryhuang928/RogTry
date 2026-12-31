@@ -86,8 +86,7 @@ func present(node: RunMapNode, after_cache := false, rules: BattleRules = null) 
 	marks.present(node.encounter if known else null)
 	details.text = ""
 	scouting.visible = known
-	order_line.visible = known and not node.encounter.order.is_empty()
-	order_line.text = ORDERS.heading(node.encounter.order) if order_line.visible else ""
+	order_line.hide()
 	grid.visible = known
 	directions.visible = known
 	unknown.visible = not known
@@ -98,7 +97,8 @@ func present(node: RunMapNode, after_cache := false, rules: BattleRules = null) 
 	var party := node.encounter.create_party()
 	var units := INFO.entry_units(party,rules.initial_morale if rules != null else 50)
 	var guard := INFO.guard_for(node.encounter,units)
-	details.text = INFO.details(node.encounter,guard,after_cache) + "\n\n" + node.encounter.description
+	details.text = INFO.details(node.encounter,guard,after_cache)
+	details.visible = not details.text.is_empty()
 	details.scroll_to_line(0)
 	for slot: int in ORDER:
 		var cell := PanelContainer.new()

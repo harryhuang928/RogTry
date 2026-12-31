@@ -13,6 +13,7 @@ var echo_used := false
 var chime_used := false
 var build_uses: Dictionary = {}
 var control_actions: Dictionary = {}
+var ultimate_count := 0
 
 func setup(value: BattleSimulation, relic_ids: Array[StringName]) -> void:
 	_battle = weakref(value)
@@ -44,6 +45,29 @@ func apply_entry() -> void:
 		if &"soul_lantern" in ids and unit.profession == CharacterDefinition.Profession.SPIRIT_MEDIUM:
 			trigger(&"soul_lantern", unit, unit.gain_spirit_souls(2))
 			if unit.spirit_souls >= unit.spirit_threshold: unit.spirit_release_pending = true
+	var team := allies()
+	if not team.is_empty() and &"iron_leaf" in ids: _support(&"iron_leaf",team[0],"control_guard",1)
+	if &"spear_tip" in ids: _support(&"spear_tip",_partner(null),"damage_buff",0.25)
+
+func damage_factor(actor: BattleUnit, target: BattleUnit, extra: bool, ultimate: bool) -> float:
+	if ids.is_empty(): return 1.0
+	var factor := 1.0
+	if actor.team_id == BattleSimulation.ALLY:
+		if &"dawn_blade" in ids and not ultimate and battle.round_number==1: factor *= 1.18
+		if &"ink_bow" in ids and FormationDefinition.row_of(int(String(actor.slot_id))) != FormationDefinition.row_of(int(String(target.slot_id))): factor *= 1.15
+		if &"sun_coin" in ids and target.current_hp == target.get_stats().max_hp: factor *= 1.19
+		if &"glass_dart" in ids and (battle.effects.state(target).has("armor_down") or battle.effects.state(target).has("magic_down")): factor *= 1.17
+		if &"rift_fang" in ids and ultimate and 2*target.current_hp <= target.get_stats().max_hp: factor *= 1.27
+		if &"sky_spur" in ids and extra: factor *= 1.23
+		if &"lone_lily" in ids and allies().size()==1: factor *= 1.30
+		if &"soul_prism" in ids:
+			if actor.is_spirit_form: factor *= 1.25
+			if target.is_spirit_form: factor *= 1.15
+	elif target.team_id == BattleSimulation.ALLY:
+		if &"red_thread" in ids and 2*target.current_hp <= target.get_stats().max_hp: factor *= 0.88
+		if &"wave_guard" in ids and battle.round_number in [2,4]: factor *= 0.86
+		if &"lone_lily" in ids and allies().size()==1: factor *= 0.82
+	return factor
 
 func _partner(source: BattleUnit) -> BattleUnit:
 	var best: BattleUnit
@@ -78,6 +102,8 @@ func _support(id: StringName, unit: BattleUnit, kind: String, amount: float) -> 
 
 func begin_round() -> void:
 	var living := allies()
+	if battle.round_number == 3 and &"river_flask" in ids:
+		for unit in living: trigger(&"river_flask",unit,unit.heal(ceili(unit.get_stats().max_hp*0.08)),"生命")
 	if battle.round_number != 2 or living.is_empty(): return
 	var receiver := living[0]
 	for unit in living:
@@ -94,6 +120,11 @@ func begin_round() -> void:
 		if restored > 0: battle.effects.links.rescue(receiver,receiver,"急救药箱")
 
 func after_resolution(target: BattleUnit, resolution: Dictionary) -> void:
+	if target.team_id == BattleSimulation.ALLY and target.is_alive():
+		if resolution.outcome == &"BLOCK" and use_build(&"shell_bell",2):
+			trigger(&"shell_bell",target,target.gain_morale(12))
+		if resolution.get("damage",0)>0 and target.current_hp <= target.get_stats().max_hp*0.35 and use_build(&"snow_pear",1):
+			trigger(&"snow_pear",target,target.heal(ceili(target.get_stats().max_hp*0.20)),"生命")
 	if target.team_id == BattleSimulation.ALLY and target.is_alive() and resolution.outcome == &"BLOCK" and use_build(&"guard_clasp", 2):
 		_support(&"guard_clasp",_partner(target),"control_guard",1)
 		trigger(&"guard_clasp", target, target.heal(ceili(target.get_stats().max_hp * 0.05)))
@@ -103,10 +134,27 @@ func after_resolution(target: BattleUnit, resolution: Dictionary) -> void:
 	countered[target.entity_id] = true
 	trigger(&"counter_bastion", target, target.gain_morale(10))
 
-func after_action(actor: BattleUnit, is_extra: bool, root_action: int, resolutions: Array[Dictionary] = []) -> void:
+func after_action(actor: BattleUnit, is_extra: bool, root_action: int, resolutions: Array[Dictionary] = [], ultimate := false) -> void:
 	after_build_action(actor, is_extra, resolutions)
+	if actor.team_id == BattleSimulation.ALLY:
+		if is_extra and use_build(&"dove",1) and actor.is_alive():
+			trigger(&"dove",actor,actor.heal(ceili(actor.get_stats().max_hp*0.12)),"生命")
+		if ultimate:
+			ultimate_count += 1
+			if use_build(&"moon_veil",2): _support(&"moon_veil",_partner(actor),"control_guard",1)
+			if ultimate_count==3 and &"twin_kite" in ids and actor.is_alive() and not battle.encounter_buff_runtime.enemies().is_empty():
+				battle._grant_extra(actor,actor,&"twin_kite",root_action,false,&"relic")
+				trigger(&"twin_kite",actor,1,"额外出手")
+		if &"horn" in ids and resolutions.any(func(hit): return hit.get("killed",false)) and use_build(&"horn",1) and actor.is_alive():
+			trigger(&"horn",actor,actor.gain_morale(25))
+			grant_ward(&"horn",actor,battle.round_number)
 	if actor.team_id != BattleSimulation.ALLY or is_extra: return
 	normal_actions += 1
+	if &"star_chart" in ids and normal_actions in [4,8]:
+		var lowest: BattleUnit
+		for unit in allies():
+			if lowest==null or unit.current_morale < lowest.current_morale: lowest = unit
+		if lowest != null: trigger(&"star_chart",lowest,lowest.gain_morale(18))
 	if &"march_drum" in ids and actor.is_alive():
 		var used := int(drum_actions.get(actor.entity_id, 0))
 		if used < 3:
@@ -151,6 +199,8 @@ func after_build_action(actor: BattleUnit, is_extra: bool, resolutions: Array[Di
 		if critical and use_build(&"crit_sigil", 3):
 			trigger(&"crit_sigil", actor, actor.gain_morale(5))
 			_support(&"crit_sigil",_partner(actor),"damage_buff",0.2)
+		if damaged.size() >= 2 and use_build(&"reed_fan",1):
+			for member in allies(): trigger(&"reed_fan",member,member.gain_morale(9))
 		if damaged.size() >= 2 and use_build(&"cleave_mark", 2):
 			trigger(&"cleave_mark", actor, actor.gain_morale(8))
 			for id in damaged:
@@ -175,6 +225,9 @@ func after_build_action(actor: BattleUnit, is_extra: bool, resolutions: Array[Di
 	if receiver != null and use_build(&"ward_pact", 1): grant_ward(&"ward_pact", receiver, battle.round_number)
 
 func on_spirit(fighter: BattleUnit) -> void:
+	if fighter.team_id == BattleSimulation.ALLY and use_build(&"spirit_key",1):
+		for unit in allies():
+			if unit != fighter: grant_ward(&"spirit_key",unit,battle.round_number)
 	if &"spirit_chime" not in ids or chime_used or fighter.team_id != BattleSimulation.ALLY: return
 	chime_used = true
 	_support(&"spirit_chime",fighter,"damage_buff",0.3)

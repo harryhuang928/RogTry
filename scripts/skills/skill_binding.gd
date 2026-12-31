@@ -41,7 +41,13 @@ func validation_errors() -> PackedStringArray:
 		errors.append("Limit requires a positive count and a supported scope")
 	return errors
 
+func before_damage() -> bool:
+	if trigger not in [&"hit", &"after"] or effect.parameters.has("gear_id"): return false
+	return effect.kind in [&"stun", &"armor_down", &"magic_down", &"healing_block", &"ultimate_seal",
+		&"spirit_seal", &"ward", &"shared_ward", &"control_guard", &"taunt", &"damage_buff", &"break_buff", &"power_buff"]
+
 func trigger_label() -> String:
+	if before_damage(): return "出手前"
 	var trigger_names := {&"entry":"入场", &"pre_immunity":"本次攻击免疫判定前", &"after":"出手后", &"hit":"命中后", &"power":"本次攻击", &"damage":"造成伤害", &"defense":"受到伤害", &"block":"格挡后", &"control_blocked":"自身控制被保护抵消", &"control_applied":"自身眩晕落地后", &"immune":"自身受免疫保护", &"owned_immune":"自身授予的个人免疫被消耗", &"spirit":"通灵后", &"grant_completed":"所授予的出手完成后"}
 	return trigger_names.get(trigger, String(trigger))
 
@@ -57,7 +63,7 @@ func condition_labels() -> PackedStringArray:
 	if condition.has("self_taunt"): parts.append("自身处于嘲讽")
 	if condition.has("primary"): parts.append("仅主目标")
 	if condition.has("target_status"): parts.append("目标已有破甲" if condition.target_status == "armor_down" else "目标已有蚀魔")
-	if condition.has("target_controlled"): parts.append("目标已眩晕" if condition.target_controlled else "目标未眩晕")
+	if condition.has("target_controlled"): parts.append("目标处于【眩晕】" if condition.target_controlled else "目标未眩晕")
 	if condition.has("previous_success"): parts.append("确实新增免疫层后")
 	return parts
 

@@ -438,6 +438,10 @@ func current_opening(seed_text: String) -> Array:
 			"replay_equal":matched,"with_item":actual,"unequipped":without,
 			"marginal":marginal_hits(actual,without,"ally:%d" % holder_slot)})
 		if outcome != &"victory" or station == 2: break
+		if flow.phase == &"imprinting":
+			var choice: Array = flow.workshop.pending_targets.front().duplicate()
+			choice.append(flow.workshop.pending_mark)
+			if not flow.workshop_action("forge",choice,flow.run_id,flow.visit_id,flow.shop.revision,bag.revision): return rows
 		if drop.is_empty() or not flow.move_equipment(drop.instance,owner,0,bag.revision,flow.run_id): return rows
 	return rows
 

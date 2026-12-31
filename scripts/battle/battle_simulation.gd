@@ -244,9 +244,11 @@ func step() -> Dictionary:
 	var hp_lost := 0
 	var resolutions: Array[Dictionary] = []
 	var damage_deaths: Array[BattleUnit] = []
+	# Consume previous "next attack" charges before granting new ones.
+	if payload.deals_damage: effects.prepare_bonuses(actor)
+	effects.emit(&"after", actor, effects.current, true)
 	if payload.deals_damage:
 		effects.current.fallen = damage_deaths
-		effects.prepare_bonuses(actor)
 		var pierced := {}
 		var spearhead := field_order.leads_attack(actor)
 		for victim: BattleUnit in targets_list:
@@ -265,9 +267,7 @@ func step() -> Dictionary:
 		var immunities: Dictionary = effects.immunities(targets_list, hit_flags, actor, pierced) if shared_active else {}
 		for index: int in range(targets_list.size()):
 			var victim := targets_list[index]
-			var options := effects.options(actor, victim)
-			options["encounter_multiplier"] = encounter_buff_runtime.damage_multiplier(actor, victim)
-			var order_effect := field_order.adjust(actor,victim,payload,options)
+			var options := {}
 			if shared_active:
 				options.hit_passed = hit_flags[index]
 				options.hit_roll = hit_traces[index].hit_roll
@@ -281,6 +281,23 @@ func step() -> Dictionary:
 					effects.immune_event([victim], effects.state(victim).ward.pop_front(), false, actor, int(effects.current.get("immune_souls", 0)) < 6)
 					effects.current.immune_souls = int(effects.current.get("immune_souls", 0)) + 2
 					options.immune = true
+			# Check hit and protection exactly once before applying skill statuses.
+			if not options.has("hit_passed"):
+				var trace := {}
+				options.hit_passed = DamageResolver._roll(clampf(actor.get_stats().hit_rate - victim.get_stats().evasion_rate, 0, 1), _rng, trace, "hit")
+				options.hit_roll = trace.hit_roll
+			var hit_context := effects.current.duplicate()
+			hit_context.had_breach = effects.state(victim).has("armor_down") or effects.state(victim).has("magic_down")
+			hit_context.target = victim
+			hit_context.attacker = actor
+			if options.hit_passed and not options.get("immune", false):
+				effects.emit(&"hit", actor, hit_context, true)
+				if index == 0 and request.get("stun", false):
+					var key := "%s:granted_stun:%d" % [actor.entity_id, round_number]
+					if not effects.limits.has(key) and effects.stun(actor, victim, {"actual_only": true}, hit_context): effects.limits[key] = 1
+			options.merge(effects.options(actor, victim))
+			options["encounter_multiplier"] = encounter_buff_runtime.damage_multiplier(actor, victim, is_extra, ultimate, payload.damage_type) * relic_runtime.damage_factor(actor, victim, is_extra, ultimate)
+			var order_effect := field_order.adjust(actor,victim,payload,options)
 			var original_power := payload.base_power
 			if index > 0 and payload.secondary_multiplier >= 0: payload.base_power = payload.scaling_value * payload.secondary_multiplier
 			var resolved := DamageResolver.resolve(actor, victim, payload, rules, _rng, options)
@@ -296,6 +313,7 @@ func step() -> Dictionary:
 				for label: String in options.get("gear_effects",[]):
 					effects.presentation.append({"source":actor.entity_id,"target":victim.entity_id,
 						"kind":&"equipment","label":label,"hp":0,"morale":0})
+			encounter_buff_runtime.on_hit(victim, lost, int(request.get("root_action", action_number)))
 			relic_runtime.after_resolution(victim, resolved)
 			resolutions.append({"target": victim.entity_id, "target_name": victim.display_name, "resolution": resolved, "hp_lost": lost, "hp_after_hit": victim.current_hp, "killed": not victim.is_alive()})
 			if index == 0:
@@ -305,17 +323,9 @@ func step() -> Dictionary:
 				damage_deaths.append(victim)
 				effects.current.kills += 1
 			elif resolved.outcome not in [&"MISS", &"IMMUNE"]:
-				# Follow an earlier seal before on-hit effects can bind the same target again.
 				if lost > 0: effects.links.follow_control(actor,victim)
 				victim.gain_morale(rules.hit_received_morale)
-				var hit_context := effects.current.duplicate()
-				hit_context.had_breach = options.armor_down > 0 or options.magic_down > 0
-				hit_context.target = victim
-				hit_context.attacker = actor
 				effects.emit(&"hit", actor, hit_context)
-				if index == 0 and request.get("stun", false):
-					var key := "%s:granted_stun:%d" % [actor.entity_id, round_number]
-					if not effects.limits.has(key) and effects.stun(actor, victim, {"actual_only": true}, hit_context): effects.limits[key] = 1
 				if resolved.outcome == &"BLOCK": effects.emit(&"block", victim, hit_context)
 	if not ultimate:
 		actor.gain_morale(rules.basic_attack_morale)
@@ -369,8 +379,8 @@ func step() -> Dictionary:
 	event["extra_granted"] = false
 	event["extra_count"] = 0
 	var spirit_actions := _settle_spirits(actor, is_extra, deaths, int(event.root_action))
-	encounter_buff_runtime.after_action(actor, is_extra, int(event.root_action))
-	relic_runtime.after_action(actor, is_extra, int(event.root_action), resolutions)
+	encounter_buff_runtime.after_action(actor, is_extra, int(event.root_action), resolutions)
+	relic_runtime.after_action(actor, is_extra, int(event.root_action), resolutions, ultimate)
 	_current_team = next_team
 	if not _check_victory():
 		event["extra_count"] = effects.flush_extras(int(event.root_action))

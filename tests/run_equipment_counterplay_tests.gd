@@ -118,9 +118,9 @@ func conditional_contracts() -> bool:
 		check(options.panel_only == options.promote_A,"Panel-only really matches full promotion panels")
 		check(options.skill_only == options.hold_B,"Skill-only really retains B panels")
 	var weights: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/equipment/shop_rules.json"))
-	check(int(weights.quality_weights["普通"]) == 70 and int(weights.quality_weights["稀有"]) == 25 and int(weights.quality_weights["史诗"]) == 5,"Supply weights unchanged")
+	check(weights.quality_weights == {"散件":70.0,"成装":30.0},"Two equipment pools")
 	for definition: EquipmentDefinition in analysis.helper.catalog.values():
-		check(definition.price == {"普通":12,"稀有":24,"史诗":40}[definition.quality],"Current prices retained")
+		check(definition.price == {"散件":12,"成装":24}[definition.quality],"Current prices retained")
 	return true
 
 func natural_contracts() -> bool:

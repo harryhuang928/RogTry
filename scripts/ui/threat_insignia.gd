@@ -49,7 +49,8 @@ func _draw() -> void:
 		draw_set_transform(size * 0.5 + Vector2.UP * 2 * side, 0.0, Vector2.ONE * side)
 		_flag()
 	else:
-		var face := Color(COLOURS.get(symbol, "874738"))
+		var palette := ["874738", "74416a", "345d76", "246457", "943e34"]
+		var face := Color(COLOURS.get(symbol, palette[symbol.hash() % palette.size()]))
 		draw_circle(Vector2.ZERO, 22, INK, true, -1.0, true)
 		draw_circle(Vector2.ZERO, 20.6, GOLD, true, -1.0, true)
 		draw_circle(Vector2.ZERO, 18.4, face, true, -1.0, true)
@@ -88,6 +89,10 @@ func _flag() -> void:
 			_fill([0,-7,2,-2,6,0,2,2,0,7,-2,2,-6,0,-2,-2], GOLD)
 
 func _seal(face: Color) -> void:
+	if not COLOURS.has(symbol):
+		var seal := preload("res://scripts/ui/expedition_symbols.gd").icon(symbol)
+		draw_texture_rect(seal, Rect2(-14, -14, 28, 28), false)
+		return
 	match symbol:
 		"rebirth":
 			draw_arc(Vector2.ZERO, 10, -1.22, 3.6, 36, PAPER, 3.3, true)

@@ -171,7 +171,7 @@ func random_and_locks() -> bool:
 		second.refresh(second.revision)
 		check(first.offers == second.offers and first.offers[0] == card, "Read-only quotes and locks do not drift randomness")
 		check(first.stock == stock_before, "Refreshing never consumes stock")
-	check(first.gold == 40 and first.refresh_cost() == 5, "Test refresh prices are 1,2,3,4")
+	check(first.gold == 35 and first.refresh_cost() == 16, "Test refresh prices are 1,2,4,8")
 	for slot in range(1, 5): first.toggle_lock(slot, first.revision)
 	var before := snapshot(first)
 	check(not first.refresh(first.revision) and before == snapshot(first), "All locked does not charge")
@@ -294,7 +294,10 @@ func terminal_income() -> bool:
 		var gold := flow.shop.gold
 		flow.await_result(flow.make_result(outcome))
 		flow.complete_room(flow.get_pending_result())
-		check(flow.shop.gold == gold and not flow.shop.is_open, "No income or shop on " + String(outcome))
+		if outcome == &"error":
+			check(flow.shop.gold == gold and not flow.shop.is_open and flow.hearts==3, "Diagnostic cannot pay or cost a heart")
+		else:
+			check(flow.shop.gold == gold + 12 and flow.shop.is_open and flow.hearts==2, "Normal first battle payout on " + String(outcome))
 	return true
 
 

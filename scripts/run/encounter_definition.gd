@@ -21,10 +21,36 @@ extends Resource
 @export var enemy_grades: Dictionary = {}
 @export var enemy_routes: Dictionary = {}
 @export_storage var _original_lineup: Array[CharacterDefinition] = []
+@export_storage var wing_name: String = ""
+@export_storage var _original_slots: Array[int] = []
 
 
-## Configure the node's private copy, after scaling and order assignment.
-## Previews, retries and the combat simulator all consume the same snapshots.
+## Compare the visible team as a multiset, irrespective of level, stats or position.
+func group_key() -> String:
+	var members := PackedStringArray()
+	for unit in enemy_characters:
+		members.append(unit.display_name)
+	members.sort()
+	return "|".join(members)
+
+
+## A renamed group with the same skills is also a repeat.
+func skill_group_key() -> String:
+	var skills := PackedStringArray()
+	for unit in enemy_characters:
+		# Recruits share placeholder attacks. Their actual actions load from a
+		# profession build, which stays the same across marks and promotions.
+		if not unit.build_path.is_empty():
+			skills.append(unit.build_path)
+			continue
+		var basic := String(unit.basic_skill.skill_id) if unit.basic_skill else "-"
+		var ultimate := String(unit.ultimate_skill.skill_id) if unit.ultimate_skill else "-"
+		skills.append(basic + "/" + ultimate)
+	skills.sort()
+	return "|".join(skills)
+
+
+## Configure a private copy after scaling. Previews and simulation use the same party.
 func configure_challenge(level: int, chapter: int, row: int, kind: StringName, seed_text: String, node_id: StringName) -> void:
 	difficulty = clampi(level, 0, 100)
 	challenge_chapter = chapter
@@ -33,7 +59,10 @@ func configure_challenge(level: int, chapter: int, row: int, kind: StringName, s
 	rebirth_slot = 0
 	enemy_grades = {}
 	enemy_routes = {}
-	if _original_lineup.is_empty(): _original_lineup = enemy_characters.duplicate()
+	if _original_lineup.is_empty():
+		_original_lineup = enemy_characters.duplicate()
+		_original_slots = enemy_slots.duplicate()
+	if not _original_slots.is_empty(): enemy_slots = _original_slots.duplicate()
 	enemy_characters = _original_lineup.duplicate()
 	for slot in enemy_slots: enemy_grades[slot] = 0
 	if enemy_slots.is_empty(): return

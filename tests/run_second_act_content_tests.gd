@@ -19,7 +19,7 @@ func run() -> void:
 	var act: ActDefinition = CONTENT.create_act()
 	check(act.validation_errors().is_empty(), "Second act validates: " + str(act.validation_errors()))
 	check(act.weak_encounters.size() == 8 and act.regular_encounters.size() == 8 and act.elite_encounters.size() == 4 and act.boss_encounters.size() == 2, "Expanded chapter pools")
-	check(act.rows == 15 and act.columns == 7 and act.treasure_row == 9, "Retain map dimensions")
+	check(act.rows + 1 == 12 and act.columns == 7 and act.treasure_row == 9, "Twelve stops including the boss")
 	check(not act.teaching_encounters_enabled and not act.exam_encounters_enabled and not act.content_encounters_enabled, "No first-act pool leakage")
 	check(act.relics_enabled and act.encounter_buffs_enabled and not act.rest_enabled and not act.standalone_shops, "Chapter gameplay flags")
 	check(act.events.size() == 6 and act.events[0].choice_kind == &"crossroad_supplies", "Six events with unconditional fallback")
@@ -41,7 +41,7 @@ func run() -> void:
 		var source := all[index]
 		check(source.enemy_slots.size() == 5 and source.validation_errors().is_empty(), "Five valid enemy units " + String(source.id))
 		var kind: StringName = &"boss" if source in act.boss_encounters else &"elite" if source in act.elite_encounters else &"monster"
-		var scaled: EncounterDefinition = act.scaled_encounter(source, 16 if kind == &"boss" else 8, kind)
+		var scaled: EncounterDefinition = act.scaled_encounter(source, act.rows + 1 if kind == &"boss" else 8, kind)
 		check(scaled.description.contains(source.description), "Public counterplay survives scaling")
 		var result := simulate(act, scaled)
 		summaries.append(result)

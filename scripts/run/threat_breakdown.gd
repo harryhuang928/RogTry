@@ -48,8 +48,6 @@ static func ranks(fight: EncounterDefinition, slot: int, guard: int, revives := 
 static func challenge(fight: EncounterDefinition, guard: int, after_cache := false) -> PackedStringArray:
 	var lines := PackedStringArray()
 	if fight == null: return lines
-	if fight.boss_slot > 0 and fight.difficulty >= 90:
-		lines.append("首领战败 −2 心，平局 −1 心")
 	if fight.rebirth_slot > 0:
 		var count := 2 if &"rebirth" in fight.battle_buffs else 1
 		lines.append("敌%d · 复生 ×%d，每次恢复 30%% 生命%s" % [fight.rebirth_slot, count, "（全队与难度各 1 次）" if count == 2 else "（难度）"])
@@ -68,15 +66,6 @@ static func modifiers(fight: EncounterDefinition) -> PackedStringArray:
 		lines.append("难度 %d · 生命 +%d%%，双攻 %s" % [fight.difficulty, fight.difficulty, percent(fight.difficulty/250.0)])
 	if not is_equal_approx(fight.hp_multiplier,1.0) or not is_equal_approx(fight.attack_multiplier,1.0):
 		lines.append("敌阵基础 · 生命 ×%s，双攻 ×%s" % [String.num(fight.hp_multiplier,6), String.num(fight.attack_multiplier,6)])
-	if &"vitality" in fight.battle_buffs: lines.append("生命强化 · 敌军生命 +50%")
-	if &"initiative" in fight.battle_buffs: lines.append("先发制人 · 入场气势 +25，不超过上限")
-	if &"damage" in fight.battle_buffs: lines.append("伤害强化 · 敌军最终伤害 +50%")
-	if &"bastion" in fight.battle_buffs: lines.append("坚壁 · 前两回合敌军最终减伤 30%")
-	if &"last_stand" in fight.battle_buffs: lines.append("孤军奋战 · 仅余一敌时增伤 +30%")
-	if &"fervor" in fight.battle_buffs: lines.append("战意昂扬 · 普通行动后气势 +10")
-	if &"triage" in fight.battle_buffs: lines.append("战地救护 · 第 2、3 回合开始各回复 12% 生命")
-	if &"rebirth" in fight.battle_buffs: lines.append("复生 · 每名敌人可复生一次，恢复 30% 生命")
-	if &"impatience" in fight.battle_buffs: lines.append("忍无可忍 · 我方第 7 次出手后，随机一敌额外出手 1 次")
 	return lines
 
 static func totals(fight: EncounterDefinition) -> PackedStringArray:
@@ -102,19 +91,10 @@ static func totals(fight: EncounterDefinition) -> PackedStringArray:
 	return lines
 
 static func details(fight: EncounterDefinition, guard: int, after_cache := false) -> String:
-	if fight == null: return "本场无额外强化"
+	if fight == null: return ""
 	var lines := challenge(fight, guard, after_cache)
-	var buffs := modifiers(fight)
-	if not fight.order.is_empty():
-		var info := order_lines(fight.order)
-		lines.append(ORDER.heading(fight.order))
-		lines.append(info[0])
-		lines.append(info[1])
-		lines.append(info[2])
-		buffs.append_array(info.slice(3))
-	lines.append_array(buffs)
-	lines.append_array(totals(fight))
-	return "\n".join(lines) if not lines.is_empty() else "本场无额外强化"
+	lines.append_array(modifiers(fight))
+	return "\n".join(lines)
 
 static func entry_units(party: Dictionary, initial: int) -> Array[BattleUnit]:
 	# Apply only deterministic stat passives. Never step a battle in a map popup.

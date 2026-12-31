@@ -302,7 +302,7 @@ func _drag(_pos: Vector2, b: Button) -> Variant:
 	ghost.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ghost.custom_minimum_size = Vector2(46,46)
 	ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.set_drag_preview(ghost)
+	Paper.drag_centered(b,ghost)
 	return {"gear_source": get_instance_id(), "uid": uid, "version": version, "run": run, "visit":visit}
 
 func _valid(data: Variant) -> bool:

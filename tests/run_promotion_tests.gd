@@ -126,13 +126,33 @@ func test_rain() -> bool:
 	return true
 
 func test_control() -> bool:
+	for route: StringName in [&"",&"A",&"B"]:
+		var recruit := unit(9,route,0 if route == &"" else 1)
+		var duel := battle({2:recruit})
+		var shooter := duel.get_unit(&"ally",2)
+		var victim := duel.get_unit(&"enemy",2)
+		var strike := act(duel,shooter)
+		check(victim.is_controlled and is_equal_approx(strike.resolution.result_multiplier,1.20),"Stun immediately increases this hit once "+route)
+		var sheet := preload("res://scripts/ui/skill_sheet.gd").full(recruit)
+		check("出手前" in sheet and "眩晕" in sheet and "20%" in sheet,"Show stun timing and passive")
+	for denial in ["ward","control_guard","miss"]:
+		var def := ROSTER.characters[9].duplicate(true) as CharacterDefinition
+		def.base_stats = def.base_stats.copy()
+		if denial=="miss": def.base_stats.hit_rate = 0
+		var duel := battle({2:RunUnit.create(def,&"test_zhuli")})
+		var victim := duel.get_unit(&"enemy",2)
+		if denial!="miss": effect(duel,victim,victim,denial)
+		var strike := act(duel,duel.get_unit(&"ally",2))
+		check(not victim.is_controlled and events(duel,&"control_applied").is_empty(),"No stun on "+denial)
+		if denial=="control_guard": check(is_equal_approx(strike.resolution.result_multiplier,1.0),"No bonus on protected target")
+		else: check(strike.resolution.damage==0,"No damage on "+denial)
 	var sim := battle({2:unit(9,&"B",2)})
 	var caster := sim.get_unit(&"ally",2)
 	var enemy := sim.get_unit(&"enemy",2)
 	effect(sim,enemy,enemy,"control_guard")
 	act(sim,caster)
 	check(not enemy.is_controlled and caster.spirit_souls == 2, "Blocked stun still gives two souls")
-	check(enemy.current_morale == 50 and not enemy.is_healing_blocked, "Blocked control drains 25 after hit morale, no ban heal")
+	check(enemy.current_morale == 50 and not enemy.is_healing_blocked, "Blocked control drains 25 before hit morale, no ban heal")
 	act(sim,caster)
 	check(enemy.is_controlled and enemy.is_healing_blocked, "Protection did not consume actual stun quota")
 	check(caster.spirit_souls == 2, "Actual stun after blocked attempt gives no duplicate souls")
@@ -142,11 +162,11 @@ func test_control() -> bool:
 	check(not enemy.is_controlled and caster.spirit_souls == 2, "One actual stun per target per round")
 	var aoe := battle({2:unit(9,&"A",2)})
 	var medium := aoe.get_unit(&"ally",2)
-	check(medium.spirit_threshold == 7, "Control medium needs a fourth control or first-death soul after three controls")
+	check(medium.spirit_threshold == 6, "Three control awards fill the gauge")
 	medium.gain_spirit_souls(medium.spirit_threshold)
 	check(medium.trigger_spirit() and medium.spirit_souls == 0,"One transformation consumes its threshold")
 	var result := act(aoe,medium)
-	check(result.target_count == 3 and medium.spirit_souls == 6, "Spirit A2 controls three and gains six souls")
+	check(result.target_count == 3 and medium.spirit_souls == 0 and medium.spirit_transform_count == 2, "Three stuns fill and consume the six-soul threshold")
 	return true
 
 func test_immunity() -> bool:
@@ -201,7 +221,10 @@ func test_warlock() -> bool:
 	var actor := sim.get_unit(&"ally",2)
 	var first := act(sim,actor)
 	var second := act(sim,actor)
-	check(first.target_count == 5 and second.resolution.damage_after_defense > first.resolution.damage_after_defense, "Warlock A2 spreads erosion, never retroactively buffs first hit")
+	check(first.target_count == 5 and second.resolution.damage_after_defense == first.resolution.damage_after_defense, "Erosion benefits the first hit")
+	for hit in first.targets:
+		var victim := sim._find_entity(hit.target)
+		check(is_equal_approx(hit.resolution.defense,victim.get_stats().magic_defense*0.75),"Magic reduction applied on each current hit")
 	check(sim.effects.state(sim.get_unit(&"enemy",2)).magic_down.amount == .25, "Erosion replaces 10/15 with 25 percent")
 	var control := battle({2:unit(12,&"B",2)})
 	var c := control.get_unit(&"ally",2)
@@ -290,7 +313,10 @@ func test_swordsman_mage() -> bool:
 	var ev := sim.step()
 	check(ev.resolution.block_probability == 0, "Extra break bonus resolved")
 	var broad := battle({2:unit(1,&"B",2)})
-	check(act(broad,broad.get_unit(&"ally",2)).target_count == 3, "Sword B2 three targets")
+	var volley := act(broad,broad.get_unit(&"ally",2))
+	check(volley.target_count == 3, "Sword B2 three targets")
+	for hit in volley.targets:
+		check(is_equal_approx(hit.resolution.defense,broad._find_entity(hit.target).get_stats().physical_defense*0.75),"Armor break before each hit")
 	check(broad.effects.state(broad.get_unit(&"enemy",2)).armor_down.amount == .25, "Sword B2 applies 25 percent armor break")
 	var frost := battle({2:unit(2,&"B",2)})
 	check(act(frost,frost.get_unit(&"ally",2)).target_count == 2 and events(frost,&"control_applied").size() == 2, "Mage B2 two-target control")

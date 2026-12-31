@@ -4,11 +4,11 @@ extends RefCounted
 const STANDARD_ULTIMATE := 100
 const CHARGED_ULTIMATE := 150
 const MARKS := {
-	"裂甲": ["命中主目标后降低其物防 25%。若队友已施加蚀魔，自己回气 25，并移除目标 1 层控制保护。", "hit","recipient",{"kind":"armor_down","amount":0.25},{"primary":true}],
-	"蚀魔": ["命中主目标后降低其魔防 25%。若队友已施加破甲，自己回气 25，并移除目标 1 层控制保护。", "hit","recipient",{"kind":"magic_down","amount":0.25},{"primary":true}],
+	"裂甲": ["出手前降低命中主目标的物防 25%。若队友已施加蚀魔，自己回气 25，并移除目标 1 层控制保护。", "hit","recipient",{"kind":"armor_down","amount":0.25},{"primary":true}],
+	"蚀魔": ["出手前降低命中主目标的魔防 25%。若队友已施加破甲，自己回气 25，并移除目标 1 层控制保护。", "hit","recipient",{"kind":"magic_down","amount":0.25},{"primary":true}],
 	"接力": ["出手后让攻击最高的其他队友回气 25。该队友本回合随后开大时，自己在行动链末再动。","after","ally_attack",{"kind":"morale","amount":25},{}],
-	"守望": ["出手后给生命比例最低的友方 1 层攻击免疫。这层免疫被打掉时，受保护者回气 25。","after","ally_hp",{"kind":"ward","amount":1},{}],
-	"震荡": ["命中时尝试眩晕主目标。若命中前已有破甲或蚀魔且眩晕成功，正后格队友在行动链末再动。","hit","recipient",{"kind":"stun","amount":1},{"primary":true}],
+	"守望": ["出手前给生命比例最低的友方 1 层攻击免疫。这层免疫被打掉时，受保护者回气 25。","after","ally_hp",{"kind":"ward","amount":1},{}],
+	"震荡": ["出手前尝试眩晕命中的主目标。若命中前已有破甲或蚀魔且眩晕成功，正后格队友在行动链末再动。","hit","recipient",{"kind":"stun","amount":1},{"primary":true}],
 	"续战": ["出手后治疗生命比例最低两人各 12%。首名从半血及以下回到半血以上者获 1 层控制保护。通灵形态实际受疗另回气 25。","after","ally_hp",{"kind":"heal","amount":0,"hp":0.12},{}],
 	"传令": ["大招后让正后方相邻队友回气 50，立即获得额外出手机会。空格不递补。","after","self",{"kind":"imprint"},{}],
 	"蓄势": ["攻击大招改为攒满并消耗 150 气势，倍率增加 65 个百分点。气势不足时普攻蓄气。","power","self",{"kind":"power_bonus","amount":0.65},{}],

@@ -50,7 +50,7 @@ func to_round(sim: BattleSimulation, wanted: int) -> void:
 	check(sim.round_number == wanted, "requested round reached")
 
 func run() -> void:
-	check(CATALOG.opening_ids().size() == 3 and CATALOG.run_ids().size() == 11, "fourteen relics in two acquisition pools")
+	check(CATALOG.opening_ids().size() == 3 and CATALOG.run_ids().size() == 41, "forty-four relics in two acquisition pools")
 	var all_ids := CATALOG.opening_ids()
 	all_ids.append_array(CATALOG.run_ids())
 	for id in all_ids:
@@ -164,7 +164,7 @@ func test_rewards() -> bool:
 	for id in CATALOG.opening_ids():
 		check(CATALOG.quality_of(id) in [&"rare", &"epic"], "opening rewards remain high quality")
 	var common_pool := CATALOG.reward_pool(&"treasure", 1)
-	check(common_pool.size() == 4 and common_pool.all(func(id: StringName): return CATALOG.quality_of(id) == &"common"), "first-act treasure supplies four common relics")
+	check(common_pool.size() == 17 and common_pool.all(func(id: StringName): return CATALOG.quality_of(id) == &"common"), "first-act treasure supplies only common relics")
 	check(&"echo_hourglass" not in CATALOG.reward_pool(&"elite", 1) and &"echo_hourglass" in CATALOG.reward_pool(&"elite", 2), "run epic unlocks from second-act elite")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 123
@@ -174,7 +174,7 @@ func test_rewards() -> bool:
 	owned = CATALOG.reward_pool(&"elite", 3)
 	check(CATALOG.draw_reward(&"elite", 3, owned, rng) == &"", "exhausted elite pool grants no duplicate")
 	var common_exchanges := CATALOG.exchange_candidates(&"march_drum", [&"march_drum"])
-	check(common_exchanges.size() == 3 and common_exchanges.all(func(id: StringName): return CATALOG.quality_of(id) == &"common"), "common exchange cannot upgrade")
-	check(CATALOG.exchange_candidates(&"echo_hourglass", [&"echo_hourglass"]).size() == 10, "epic can exchange into all other run relics")
+	check(common_exchanges.size() == common_pool.size() - 1 and common_exchanges.all(func(id: StringName): return CATALOG.quality_of(id) == &"common"), "common exchange cannot upgrade")
+	check(CATALOG.exchange_candidates(&"echo_hourglass", [&"echo_hourglass"]).size() == CATALOG.RUN.size() - 1, "epic can exchange into all other run relics")
 	check(CATALOG.exchange_candidates(&"counter_bastion", [&"counter_bastion"]).is_empty(), "opening relic cannot be exchanged")
 	return true

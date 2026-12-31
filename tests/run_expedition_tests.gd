@@ -184,14 +184,17 @@ func transactions() -> bool:
 	var rewards := flow.workshop
 	check(flow.buy_character(0,shop.revision,flow.run_id),"first recruit")
 	var member: int = shop.owned.keys()[0]
-	rewards.victory(&"monster",1)
-	check(flow.workshop_action("forge",[member,"basic","守望"],flow.run_id,flow.visit_id,shop.revision,shop.equipment.revision),"initial mark")
+	rewards.grant_mark(flow)
+	flow._pause_for_imprint()
+	var initial: Array = rewards.pending_targets.front().duplicate()
+	initial.append(rewards.pending_mark)
+	check(flow.workshop_action("forge",initial,flow.run_id,flow.visit_id,shop.revision,shop.equipment.revision),"initial mark")
 	for card in shop.stock:
 		if card.index==member and card.grade==0:
 			shop.offers[0]=card
 			break
 	check(flow.buy_character(0,shop.revision,flow.run_id,&"A"),"promotion")
-	check(shop.owned[member].imprints.basic=="守望" and shop.owned==flow.player_promotions,"preserve mark through promotion")
+	check(shop.owned[member].imprints[initial[1]]==initial[2] and shop.owned==flow.player_promotions,"preserve mark through promotion")
 	var uid := shop.equipment.acquire("C03")
 	flow.relic_ids.append(&"guard_clasp")
 	for chapter in acts:
@@ -222,6 +225,10 @@ func transactions() -> bool:
 				shop.gold = 25
 				var boxes_before := rewards.supplies
 				check(not offers.commit(&"double",flow).is_empty() and shop.gold==0 and prior+1==rewards.stamps and rewards.supplies==boxes_before+1,"paid imprint and box")
+				flow._pause_for_imprint()
+				var pick: Array = rewards.pending_targets.front().duplicate()
+				pick.append(rewards.pending_mark)
+				check(flow.workshop_action("forge",pick,flow.run_id,flow.visit_id,shop.revision,shop.equipment.revision), "resolve before further offers")
 			if event.choice_kind==&"relic_repurposing":
 				var prior := rewards.stamps
 				var boxes_before := rewards.supplies

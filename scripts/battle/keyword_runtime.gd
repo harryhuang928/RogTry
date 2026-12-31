@@ -88,10 +88,10 @@ func targets(actor: BattleUnit, payload: AttackPayload) -> Array[BattleUnit]:
 	current.primary = result[0] if not result.is_empty() else null
 	return result
 
-func emit(trigger: StringName, owner: BattleUnit, context: Dictionary) -> void:
+func emit(trigger: StringName, owner: BattleUnit, context: Dictionary, early := false) -> void:
 	if owner == null or not owner.is_alive(): return
 	for binding: SkillBinding in owner.bindings:
-		if binding.trigger != trigger: continue
+		if binding.trigger != trigger or binding.before_damage() != early: continue
 		if trigger == &"entry" and context.has("hostile_phase"):
 			var hostile := binding.effect.kind in [&"stun", &"ultimate_seal", &"spirit_seal", &"drain", &"healing_block"]
 			if hostile != bool(context.hostile_phase): continue

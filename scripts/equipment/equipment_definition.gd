@@ -44,7 +44,7 @@ static func load_catalog() -> Dictionary:
 func validation_errors() -> PackedStringArray:
 	var errors := PackedStringArray()
 	if id == &"" or display_name.is_empty() or price <= 0: errors.append("Missing identity or price")
-	if quality not in ["普通", "稀有", "史诗"] or kind not in ["static", "growth", "quest"]: errors.append("Invalid category")
+	if quality not in ["散件", "成装"] or kind not in ["static", "growth", "quest"]: errors.append("Invalid category")
 	var dimensions := stats.duplicate()
 	for values: Dictionary in [stats, reward]:
 		for key: String in values:

@@ -7,9 +7,10 @@ const NO_ADJACENT: Array[StringName] = [&"elite", &"rest_site", &"shop", &"treas
 const COMBAT_TYPES: Array[StringName] = [&"monster", &"elite", &"boss"]
 
 
-static func generate(act: ActDefinition, seed_text: String, opening_rewards := false, difficulty := 0) -> ActMap:
+static func generate(act: ActDefinition, seed_text: String, opening_rewards := false, difficulty := 0, previous_groups: Dictionary = {}) -> ActMap:
 	var result := ActMap.new()
 	result.seed = seed_text
+	result.reserved_groups = previous_groups.duplicate()
 	result.generator_version = RunRandom.VERSION
 	if act == null:
 		result.errors.append("缺少章节配置。")
@@ -29,7 +30,8 @@ static func generate(act: ActDefinition, seed_text: String, opening_rewards := f
 	result.targets = {&"rest_site": rest_target, &"shop": act.shop_target, &"elite": act.elite_target, &"unknown": unknown_target}
 	# The authored campaign has fewer rooms across each row than the sandbox.
 	if _campaign_routes(act):
-		result.targets[&"unknown"] = clampi(unknown_target - 4, 7, 9)
+		# Shorter chapters keep room for ordinary fights alongside the four elite targets.
+		result.targets[&"unknown"] = roundi(clampi(unknown_target - 4, 7, 9) * act.rows / 15.0)
 		result.targets[&"elite"] = mini(act.elite_target, 4)
 	_build_topology(act, result, map_rng)
 	_assign_fixed(act, result, opening_rewards and act.id == &"first_act")
@@ -54,6 +56,15 @@ static func generate(act: ActDefinition, seed_text: String, opening_rewards := f
 	# Preserve the original paths, encounters and RNG stream on both sides of 40.
 	if difficulty >= 40 and _campaign_routes(act):
 		_add_pressure(act, result, bags)
+	# Prepare surviving encounters once, including pressure conversions. Hidden
+	# rooms use the same chapter rule when their encounter is revealed.
+	for node in sorted_nodes(result):
+		if node.encounter == null: continue
+		act.configure_lineup(node.encounter, node, difficulty, result.seed, node.map_type)
+		if _campaign_routes(act) and not preload("res://scripts/run/formation_deck.gd").assign(
+				node.encounter, act.id, node, result.seed, result.reserved_groups):
+			result.errors.append("无法为 %s 分配未出现的敌阵。" % node.id)
+			return result
 	_count_types(result)
 	for kind in SPECIAL_TYPES:
 		var missing: int = maxi(0, int(result.targets.get(kind, 0)) - int(result.actual_counts.get(kind, 0)))
@@ -115,25 +126,39 @@ static func _connect(parent: RunMapNode, child: RunMapNode) -> void:
 
 
 static func _campaign_routes(act: ActDefinition) -> bool:
-	return act.recruitment_act and act.rows == 15 and act.columns == 7 and act.treasure_row == 9
+	return act.recruitment_act and act.rows > act.treasure_row and act.columns == 7 and act.treasure_row == 9
 
 
-static func _campaign_topology(map: ActMap, rng: RandomNumberGenerator) -> void:
-	# Branch, travel, rejoin. One shared cache resets the route halfway through.
+static func _campaign_topology(act: ActDefinition, map: ActMap, rng: RandomNumberGenerator) -> void:
 	var wide := [1, 3, 5]
 	var narrow := [2, 4]
-	var lanes := [[3], wide, narrow, wide, wide, narrow, wide, wide, narrow,
-		[3], narrow, wide, narrow, wide, narrow, narrow, [3]]
-	for row in [4, 7, 14]:
-		if rng.randi_range(0, 1) == 0:
-			lanes[row] = narrow if row != 14 else wide
+	# Pairs of junctions span both wings without dead ends or crossing edges.
+	var route := RunRandom.create_rng(map.seed, act.id, &"branch_shapes")
+	var bridges := [[wide, narrow], [narrow, wide], [[1, 4], narrow], [[2, 5], narrow],
+			[[1, 2, 4, 5], narrow], [[1, 3, 4, 5], narrow], [[1, 2, 3, 5], narrow]]
+	var bridge: Array = bridges[route.randi_range(0, bridges.size() - 1)]
+	var approaches := [[1, 2, 3, 4, 5], [1, 2, 4, 5], [1, 3, 4, 5], [1, 2, 3, 5]]
+	var approach: Array = approaches[route.randi_range(0, approaches.size() - 1)]
+	var gates := [2, 3, 4] if 3 in approach or route.randi_range(0, 1) else narrow
+	var lanes := [[3], wide, narrow, wide, bridge[0], bridge[1], wide, approach, gates, [3]]
+	# Preserve the map-type stream's original single draw before assigning rooms.
+	var exit_side := 2 if rng.randi_range(0, 1) == 0 else 4
+	var approach_side := 2 if route.randi_range(0, 1) == 0 else 4
+	for row in range(act.treasure_row + 1, act.rows + 1):
+		if row == act.treasure_row + 1 and row + 1 >= act.rows and route.randi_range(0, 1) == 0:
+			lanes.append([2, 3] if exit_side == 2 else [3, 4])
+		else:
+			lanes.append(wide if row < act.rows and row % 2 == 1 else narrow)
+	lanes.append([3])
 	var previous: Array[RunMapNode] = []
 	for row in range(lanes.size()):
 		var current: Array[RunMapNode] = []
 		for col: int in lanes[row]:
-			var id := map.entry_id if row == 0 else (map.boss_id if row == 16 else &"")
+			var id := map.entry_id if row == 0 else (map.boss_id if row == act.rows + 1 else &"")
 			var next := _make_node(map, row, col, id)
 			for parent in previous:
+				if row == act.treasure_row - 1 and parent.column == 3 and col != 3: continue
+				if row == 7 and approach.size() == 5 and parent.column == 3 and col == approach_side: continue
 				if row == 1 or absi(parent.column - col) <= 1:
 					_connect(parent, next)
 			current.append(next)
@@ -142,7 +167,7 @@ static func _campaign_topology(map: ActMap, rng: RandomNumberGenerator) -> void:
 
 static func _build_topology(act: ActDefinition, map: ActMap, rng: RandomNumberGenerator) -> void:
 	if _campaign_routes(act):
-		_campaign_topology(map, rng)
+		_campaign_topology(act, map, rng)
 		return
 	var first_start := -1
 	for path_index in range(act.path_count):
@@ -234,12 +259,15 @@ static func _assign_types(act: ActDefinition, map: ActMap, rng: RandomNumberGene
 			queue.append(kind)
 	if _campaign_routes(act):
 		# Both paths into a fork can choose a detour or a fight.
-		for row in [3, 6, 11, 13]:
+		var forks := [3, 6]
+		for row in range(act.treasure_row + 2, act.rows, 2): forks.append(row)
+		for row in forks:
 			var detour := map.get_node(StringName("r%02d_c3" % row))
 			if &"unknown" in queue:
 				detour.map_type = &"unknown"
 				queue.erase(&"unknown")
-		for row in [6, 11, 13]:
+		for row in forks:
+			if row <= act.early_safe_rows: continue
 			var side := 1 if rng.randi_range(0, 1) == 0 else 5
 			var challenge := map.get_node(StringName("r%02d_c%d" % [row, side]))
 			if &"elite" in queue and _can_assign(act, map, challenge, &"elite"):
@@ -405,7 +433,7 @@ static func _bind_encounter(act: ActDefinition, map: ActMap, node: RunMapNode, b
 			guard.base_stats.physical_defense = 1000
 			guard.base_stats.magic_defense = 1000
 			assigned.enemy_characters[i] = guard
-		assigned.description = "补给战 · 获胜得 " + node.opening_reward_text() + "。本场守卫的生命和双防较低。每场满状态开战。"
+		assigned.description = "补给战 · 过关得 " + node.opening_reward_text() + "。本场守卫的生命和双防较低。每场满状态开战。"
 	if act.encounter_buffs_enabled and node.map_type in [&"elite", &"boss"]:
 		assigned = assigned.duplicate(true) as EncounterDefinition
 		assigned.battle_buffs = preload("res://scripts/run/encounter_buff_catalog.gd").roll(

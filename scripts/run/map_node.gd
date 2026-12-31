@@ -23,7 +23,7 @@ func opening_reward_text() -> String:
 
 func opening_items_text() -> String:
 	if opening_gold <= 0: return ""
-	var extra := "锻印 ×1" if row == 1 else "散件装备箱 ×1"
+	var extra := "随机锻印 ×1 · 立即刻印" if row == 1 else "散件装备箱 ×1"
 	return "随机散件 ×1  ·  %s" % extra
 
 

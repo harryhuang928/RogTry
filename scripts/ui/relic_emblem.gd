@@ -39,7 +39,7 @@ func _draw() -> void:
 	var center := size * 0.5
 	var index := (Catalog.OPENING + Catalog.RUN).find(relic)
 	if index < 0: return
-	var icon := Journal.treasure(index)
+	var icon: Texture2D = Journal.treasure(index) if index < 14 else preload("res://scripts/ui/expedition_symbols.gd").icon(String(relic))
 	if mini:
 		if shadow:
 			# Keep small silhouettes readable over the leaves on the cloth background.

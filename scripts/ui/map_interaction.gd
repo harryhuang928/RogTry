@@ -307,7 +307,7 @@ func refresh() -> void:
 	var available := flow.get_available_nodes()
 	var title: String = RunMapView.NAMES.get(node.map_type, "未知房间") if node != null else ""
 	if node != null and node.opening_gold > 0: title = "补给战"
-	preview_title.text = "选择下一站" if node == null else "幕首" if node.row == 0 else "第 %02d 层 · %s" % [node.row, title]
+	preview_title.text = "选择下一站" if node == null else "幕首" if node.row == 0 else "第 %02d 关 · %s" % [node.row, title]
 	preview_text.text = "点击金色节点前往。"
 	var payout := 0
 	if node != null:
@@ -319,7 +319,7 @@ func refresh() -> void:
 		elif flow.workshop != null and node.id not in flow.completed_nodes:
 			if node.map_type in RunFlowState.COMBAT_TYPES:
 				payout = flow.battle_gold(node, node.map_type)
-				if node.row == 1: preview_text.text += "  ·  锻印 ×1"
+				if node.row == 1: preview_text.text += "  ·  随机锻印 ×1 · 立即刻印"
 				if node.map_type == &"elite":
 					if flow.workshop.first_elite: preview_text.text += "  ·  随机散件 ×1"
 					if flow.workshop.bounty: preview_text.text += "  ·  悬赏装备箱 ×1"
@@ -339,13 +339,13 @@ func refresh() -> void:
 	map_title.text = "沿金色路径，选择下一站"
 	if flow.workshop != null:
 		var rewards := flow.workshop
-		map_title.text = "精英首胜 · 随机散件 ×1     第九站 · 遗物或成装" if rewards.first_elite else "本幕精英首胜奖励已领"
+		map_title.text = "首个精英关 · 随机散件 ×1     第九站 · 遗物或成装" if rewards.first_elite else "本幕首个精英关奖励已领"
 		if not available.is_empty() and flow.inspect_node(available[0]).opening_gold > 0:
 			map_title.text = "补给战  ·  " + flow.inspect_node(available[0]).opening_items_text()
-		if rewards.bounty:
-			map_title.text = "悬赏中 · 本幕击败精英，额外获得 1 个散件装备箱" if rewards.can_reach_elite(flow) else "悬赏已错过 · 本条路线没有精英"
-		if rewards.supplies + rewards.stamps > 0:
-			map_title.text += "      备战席 · 装备箱 %d   锻印 %d" % [rewards.supplies,rewards.stamps]
+		var contracts: String = rewards.contract_summary(flow)
+		if not contracts.is_empty(): map_title.text = contracts
+		if rewards.supplies > 0:
+			map_title.text += "      备战席 · 装备箱 %d" % rewards.supplies
 	shop_button.visible = flow.can_reopen_shop()
 	current_button.visible = adventure._room_panel.visible
 	var camera_key := "%s:%s:%s" % [flow.run_id, flow.act.id if flow.act != null else &"", flow.current_node_id]

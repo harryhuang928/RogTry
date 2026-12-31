@@ -176,6 +176,9 @@ func refresh(focus_choice: bool = false) -> void:
 	if event == null: return
 	_title.text = event.display_name
 	var tile: int = ILLUSTRATIONS.get(event.choice_kind, -1)
+	if event.choice_kind == &"journey":
+		const ART := [2, 1, 4, 0, 5, 4, 0, 3, 5, 0, 1, 0, 2, 5, 1, 4, 5, 2, 4, 4, 1, 3, 0, 5]
+		tile = ART[preload("res://scripts/run/route_events.gd").DATA.keys().find(event.id)]
 	_illustration.texture = PAPER.Journal.scene(tile, "encounters") if tile >= 0 else PAPER.Journal.scene(3)
 	_relics.sync(_flow.relic_ids,true,_flow)
 	_gold.text = str(_flow.shop.gold)
@@ -349,7 +352,7 @@ func _add_relic(row: HBoxContainer, id: StringName, action: String) -> void:
 
 func _relic_details(id: StringName, action: String) -> Dictionary:
 	return {"title": RELICS.name_of(id), "caption": action + "   ·   " + RELICS.quality_name(id),
-		"body": preload("res://scripts/ui/team_link_advice.gd").relic(_flow,id,RELICS.description_of(id)), "relic": id, "compact": true}
+		"body": RELICS.description_of(id), "relic": id, "compact": true}
 
 
 func _receipt(value: String, pixels: int, color: Color) -> RichTextLabel:

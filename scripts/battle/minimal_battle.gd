@@ -21,13 +21,13 @@ signal result_confirmed(result: RoomResult)
 
 const Opening := preload("res://scripts/ui/opening_forecast.gd")
 var simulation: BattleSimulation
-const THREAT_INFO := preload("res://scripts/run/threat_breakdown.gd")
 var mode: StringName = &"formation"
 var placements: Dictionary = {2: 0, 4: 1, 5: 3, 6: 4, 8: 2}
 var enemy_placements: Dictionary = {2: 0, 4: 0, 5: 0, 6: 0, 8: 0}
 var selected_character: int = 0
 var promotions: Dictionary = {}
 var available_roster: Array[int] = []
+var formation_memory: Dictionary = {}
 var _cells: Dictionary = {}
 var _roster_buttons: Array[Button] = []
 var _last_actor: StringName = &""
@@ -35,16 +35,11 @@ var _last_target: StringName = &""
 var _overtime_announced: bool = false
 var flow_mode: bool = false
 var run_hearts := -1
-var defeat_cost := 1
 var encounter: EncounterDefinition
 var _room_context: RoomResult
 var _frozen_result: RoomResult
 var _confirmed: bool = false
 var _equipment_definitions := EquipmentDefinition.load_catalog()
-var _buff_button: Button
-var _buff_dialog: ColorRect
-var _buff_close: Button
-var _buff_detail: RichTextLabel
 var formation_ui: Node
 const PAPER := preload("res://scripts/ui/paper_ui.gd")
 # Off-tree encounter previews never attach a stage. Allocate it only at scene startup.
@@ -97,53 +92,6 @@ func _ready() -> void:
 		strip.sync(_room_context.relic_ids)
 	_timer.one_shot = true
 	_timer.timeout.connect(_next_visual_action)
-	if encounter != null and (not encounter.battle_buffs.is_empty() or not encounter.order.is_empty()):
-		_buff_button = Button.new()
-		_buff_button.name = "EncounterBuffButton"
-		_buff_button.text = "强化详情"
-		_start_button.get_parent().add_child(_buff_button)
-		PAPER.Motion.button(_buff_button)
-		_buff_dialog = ColorRect.new()
-		_buff_dialog.color = Color("142924ac")
-		add_child(_buff_dialog)
-		_buff_dialog.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		var panel := PanelContainer.new()
-		panel.add_theme_stylebox_override("panel", PAPER.extra_style("reward_panel", 28))
-		_buff_dialog.add_child(panel)
-		panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-		panel.offset_left = -330
-		panel.offset_right = 330
-		panel.offset_top = -230
-		panel.offset_bottom = 230
-		var body := VBoxContainer.new()
-		body.add_theme_constant_override("separation", 12)
-		panel.add_child(body)
-		var title := Label.new()
-		title.text = "本场威胁 · 敌阵与强化效果"
-		PAPER.Journal.heading(title,24)
-		title.add_theme_color_override("font_color", PAPER.JADE)
-		body.add_child(title)
-		_buff_detail = RichTextLabel.new()
-		_buff_detail.custom_minimum_size = Vector2(560, 300)
-		_buff_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		_buff_detail.add_theme_font_size_override("normal_font_size", 18)
-		body.add_child(_buff_detail)
-		_buff_close = Button.new()
-		_buff_close.text = "关闭 · 返回战场"
-		_buff_close.custom_minimum_size.y = 42
-		_buff_close.size_flags_horizontal = Control.SIZE_SHRINK_END
-		body.add_child(_buff_close)
-		PAPER.Motion.button(_buff_close)
-		_buff_close.pressed.connect(func() -> void:
-			_buff_dialog.hide()
-			_buff_button.grab_focus())
-		_buff_dialog.hide()
-		_buff_button.pressed.connect(func() -> void:
-			_buff_detail.text = _encounter_threat_text()
-			_buff_detail.scroll_to_line(0)
-			_buff_dialog.show()
-			PAPER.Motion.enter(panel)
-			_buff_close.grab_focus())
 	%PromoteA.pressed.connect(promote_selected.bind(&"A"))
 	%PromoteB.pressed.connect(promote_selected.bind(&"B"))
 	%PromoteA.get_parent().visible = not flow_mode
@@ -162,13 +110,6 @@ func _ready() -> void:
 		if simulation.phase != &"running":
 			call_deferred(&"_report_error", simulation.last_error)
 	_start_button.grab_focus()
-
-
-func _unhandled_key_input(event: InputEvent) -> void:
-	if _buff_dialog != null and _buff_dialog.visible and event.is_action_pressed(&"ui_cancel"):
-		_buff_dialog.hide()
-		_buff_button.grab_focus()
-		get_viewport().set_input_as_handled()
 
 
 func _create_party(layout: Dictionary, team: StringName) -> Dictionary:
@@ -247,8 +188,6 @@ func _preview() -> void:
 	_phase_label.text = "01  布阵"
 	_log.clear()
 	_log.append_text("点击角色查看资料；从右侧拖入阵型上阵，阵内拖动换位。\n开战后自动结算，鼠标停留在角色上可查看生命和气势。")
-	if encounter != null and not encounter.battle_buffs.is_empty():
-		_log.append_text("\n\n本场 BUFF：" + preload("res://scripts/run/encounter_buff_catalog.gd").describe(encounter.battle_buffs))
 	_status.text = "左键开始观看 · 右键点「开始战斗」直接结算并保留记录" if formation_ui == null or not formation_ui.editing else "点击查看 · 拖动上阵 / 换位 · 拖回右侧下阵"
 	if placements.is_empty(): _status.text = "阵型为空 · 从右侧拖入至少一名角色后开战"
 	_refresh()
@@ -283,13 +222,16 @@ func placement_error(index: int, slot: int) -> String:
 func switch_formation(pattern: String) -> bool:
 	if mode != &"formation" or not FormationDefinition.PATTERNS.has(pattern): return false
 	if pattern == formation.display_name or get_viewport().gui_is_dragging(): return false
+	formation_memory[formation.display_name] = placements.duplicate()
 	formation = formation.with_pattern(pattern)
-	placements.clear()
+	placements = formation_memory.get(pattern, {}).duplicate()
+	for slot: int in placements.keys():
+		if flow_mode and placements[slot] not in available_roster: placements.erase(slot)
 	_last_actor = &""
 	_last_target = &""
 	formation_ui.reset_selection()
 	_preview()
-	_status.text = "已切换至%s · 全员下阵，穿戴装备保留" % pattern
+	_status.text = "已切换至%s" % pattern
 	return true
 
 
@@ -354,19 +296,12 @@ func start_battle() -> void:
 	_log.append_text("战斗开始 · 种子 %d · %s先手\n" % [battle_seed,
 		"我方" if simulation.first_team == &"ally" else "敌方"])
 	_status.text = "自动战斗中 · 布阵已锁定"
-	if encounter != null and not encounter.battle_buffs.is_empty():
-		_log.append_text("本场 BUFF：" + preload("res://scripts/run/encounter_buff_catalog.gd").names(encounter.battle_buffs) + "\n")
 	if flow_mode and not _room_context.relic_ids.is_empty():
 		_log.append_text("本局遗物：\n" + preload("res://scripts/relics/relic_catalog.gd").describe(_room_context.relic_ids) + "\n")
 	_refresh()
 	$Margin.hide()
 	simulation.effects.trace_enabled = true
 	var intro := "绿色与红色为双方生命，金色为气势"
-	if encounter != null and not encounter.battle_buffs.is_empty():
-		intro = "敌方强化  " + EncounterBuffCatalog.names(encounter.battle_buffs)
-	if encounter != null and not encounter.order.is_empty():
-		intro = preload("res://scripts/run/field_order.gd").brief(encounter.order)
-		_log.append_text(intro+"\n")
 	for entry: Dictionary in simulation.events:
 		if entry.type == &"difficulty_triggered": _log.append_text("  %s\n" % entry.message)
 	stage.begin(simulation,intro,encounter)
@@ -434,8 +369,6 @@ func _advance_battle(animate: bool = false) -> void:
 			_log.append_text("  %s · %s\n" % [update.actor_name,Opening.relic_text(update)])
 		elif update.type == &"relic_support":
 			_log.append_text("  %s · %s\n" % [Opening.caption(simulation,update.entity),update.label])
-		elif update.type == &"team_link":
-			_log.append_text("  " + preload("res://scripts/ui/opening_forecast.gd").link_text(simulation,update) + "\n")
 		elif update.type == &"equipment_morale":
 			_log.append_text("  %s · %s\n" % [Opening.caption(simulation,update.entity),Opening.gear_text(update)])
 		elif update.type == &"imprint_triggered":
@@ -448,7 +381,7 @@ func _advance_battle(animate: bool = false) -> void:
 			var outcome: String = update.get("blocked_reason","")
 			if outcome.is_empty():
 				var stat := "生命" if update.buff_id in [&"rebirth",&"triage"] else "额外出手" if update.buff_id == &"impatience" else "气势"
-				outcome = "%s +%d" % [stat,update.amount]
+				outcome = "%s %+d" % [update.get("stat",stat),update.amount]
 			_log.append_text("  【%s】%s · %s\n" % [EncounterBuffCatalog.DATA[update.buff_id][0],update.actor_name,outcome])
 		elif update.type == &"spirit_transformed":
 			_log.append_text("  通灵：%s · 第%d次 · 消耗%d魂，剩余%d魂 · %s恢复满血%s%s\n" % [
@@ -518,9 +451,9 @@ func _freeze_result(outcome: StringName, diagnostic: String) -> void:
 	if _frozen_result.costs_heart() and run_hearts > 0:
 		# Preview only. The run commits the loss once the player confirms this exact result.
 		stage.heart_lost = true
-		stage.hearts_spent = mini(run_hearts, defeat_cost if outcome == &"defeat" else 1)
-		stage.hearts = run_hearts - stage.hearts_spent
-		_return_button.text = "重整再战" if stage.hearts > 0 else "结束本局"
+		stage.hearts = _frozen_result.hearts_after(run_hearts)
+		stage.hearts_spent = run_hearts - stage.hearts
+		_return_button.text = "领取奖励" if stage.hearts > 0 else "结束本局"
 		_log.append_text("失去 %d 颗心，剩余 %d 颗。\n" % [stage.hearts_spent, stage.hearts])
 	else:
 		_return_button.text = "继续冒险" if outcome == &"victory" else "查看诊断" if outcome == &"error" else "结束本局"
@@ -546,25 +479,8 @@ func return_to_formation() -> void:
 	_preview()
 
 
-func _encounter_threat_text() -> String:
-	var guard := THREAT_INFO.guard_for(encounter,simulation.units)
-	var text := encounter.display_name + "\n" + encounter.description + "\n\n"
-	text += THREAT_INFO.details(encounter,guard)
-	if not encounter.battle_buffs.is_empty():
-		text += "\n\n本场特殊 BUFF · 仅当前战斗有效\n" + EncounterBuffCatalog.describe(encounter.battle_buffs)
-	return text
-
-
-func _encounter_buff_text() -> String:
-	if mode != &"formation" and simulation.effects != null: return simulation.encounter_buff_runtime.describe()
-	return (preload("res://scripts/run/field_order.gd").describe(encounter.order)+"\n"+EncounterBuffCatalog.describe(encounter.battle_buffs)).strip_edges()
-
-
 func _refresh() -> void:
 	var editable := mode == &"formation"
-	if _buff_button != null:
-		_buff_button.tooltip_text = _encounter_buff_text()
-		if _buff_dialog.visible: _buff_detail.text = _encounter_threat_text()
 	_start_button.disabled = not editable or placements.is_empty()
 	_return_button.disabled = mode != &"result"
 	if flow_mode and _confirmed:

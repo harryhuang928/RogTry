@@ -67,7 +67,7 @@ func privacy() -> bool:
 	check(INFO.encounter_for(hidden) == null and "帷幕" not in text and "大招" not in text, "Unrevealed room never exposes internal encounter")
 	hidden.resolved_type = &"monster"
 	check(INFO.encounter_for(hidden) == hidden.resolved_encounter, "Revealed combat returns exact resolved instance")
-	check("共享" in INFO.describe_node(flow, hidden.id), "Revealed combat shows actual skill")
+	check("共御" in INFO.describe_node(flow, hidden.id), "Revealed combat shows actual skill")
 	return true
 
 
@@ -274,6 +274,11 @@ func shop_and_route() -> bool:
 	check(battle._frozen_result.available_roster == shop.owned.keys() and battle._frozen_result.equipment_snapshot == shop.equipment.snapshot(), "Result includes pre-combat purchases")
 	battle.return_to_formation()
 	await settle()
+	if flow.phase == &"imprinting":
+		check(ui.imprint_view.visible and not ui.shop_view.visible and not flow.can_reopen_shop(),"Mark pauses the shop")
+		var target: Array = flow.workshop.pending_targets.front()
+		await click(ui.imprint_view.find_child("Imprint_%d_%s"%target,true,false))
+		await click(ui.imprint_view._confirm)
 	check(flow.phase == &"shopping" and flow.shop_reason == &"battle" and ui.shop_view.visible and shop.refresh_count == 0, "Victory automatically opens a new shop")
 	stored = shelves(flow)
 	await click(ui.shop_view._leave)

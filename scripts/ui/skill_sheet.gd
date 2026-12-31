@@ -82,7 +82,7 @@ static func _effect(effect: EffectKeyword, terms: Dictionary) -> String:
 		"extra":
 			var text := word + " " + count + " 次"
 			if p.has("damage_bonus"): text += "，本次增伤 " + number("%d%%" % roundi(float(p.damage_bonus)*100))
-			if p.get("stun",false): text += "，命中主目标附加" + _word("stun",terms) + "，每回合成功 1 次"
+			if p.get("stun",false): text += "，出手前对命中的主目标附加" + _word("stun",terms) + "，每回合成功 1 次"
 			if p.get("precision",false): text += "，普攻改为 100% 物攻，优先未受控的高气势目标"
 			return text
 		"cleanse":

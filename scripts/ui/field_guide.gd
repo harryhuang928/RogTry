@@ -26,6 +26,7 @@ var _active_key := ""
 var _anchor := Rect2()
 var _suppress: Control
 var _suppressed_key := ""
+var sale_button := Button.new()
 
 static func bind_to(node: Control, provider: Callable) -> void:
 	node.set_meta(KEY, provider)
@@ -102,6 +103,16 @@ func _ready() -> void:
 	heading = PAPER.label(names,"",22,PAPER.INK)
 	caption = PAPER.label(names,"",14,PAPER.JADE)
 	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sale_button.name = "SellCharacter"
+	sale_button.hide()
+	sale_button.custom_minimum_size = Vector2(108,40)
+	sale_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	PAPER.Journal.action(sale_button,"ember",16)
+	header.add_child(sale_button)
+	sale_button.pressed.connect(func():
+		var action: Callable = source.get_meta("sale_action",Callable()) if is_instance_valid(source) else Callable()
+		dismiss()
+		if action.is_valid(): action.call())
 	var line := ColorRect.new()
 	line.color = Color("b7b9a8")
 	line.custom_minimum_size.y = 1
@@ -135,6 +146,7 @@ func _explain(term: Variant) -> void:
 
 func dismiss() -> void:
 	card.hide()
+	sale_button.hide()
 	source = null
 	_waiting = null
 	_elapsed = 0
@@ -144,6 +156,12 @@ func dismiss() -> void:
 
 func _set_pinned(value: bool) -> void:
 	pinned = value
+	sale_button.visible = value and is_instance_valid(source) and source.has_meta("sale_action")
+	if sale_button.visible:
+		var quote: Dictionary = source.get_meta("sale_quote")
+		sale_button.disabled = not quote.allowed
+		sale_button.text = "出售  +%d" % quote.refund
+		sale_button.tooltip_text = "返还实付的 70%" if quote.allowed else "队伍至少保留一名角色"
 	var filter := Control.MOUSE_FILTER_STOP if value else Control.MOUSE_FILTER_IGNORE
 	card.mouse_filter = filter
 	body.mouse_filter = filter

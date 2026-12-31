@@ -215,7 +215,7 @@ func _draw() -> void:
 	var font := get_theme_default_font()
 	var height := maxf(size.y, custom_minimum_size.y)
 	var width := maxf(size.x, custom_minimum_size.x)
-	for row: int in range(1, _rows + 1):
+	for row: int in range(1, _rows + 2):
 		var x := 74.0 + row * (width - 148.0) / (_rows + 1)
 		draw_string(font, Vector2(x - 9, height - 10), "%02d" % row, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("705943"))
 	for id: StringName in _buttons:

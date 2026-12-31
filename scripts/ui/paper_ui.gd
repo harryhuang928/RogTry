@@ -187,6 +187,16 @@ static func equipment_badge(definition: EquipmentDefinition, pixels: int = 64) -
 			caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return panel
 
+static func drag_centered(source: Control, art: Control) -> void:
+	var anchor := Control.new()
+	anchor.name = "DragCenter"
+	anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	anchor.add_child(art)
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.reset_size()
+	art.position = -art.size * 0.5
+	source.set_drag_preview(anchor)
+
 static func portrait(parent: Node, id: StringName, height: float = 82.0) -> TextureRect:
 	var image := TextureRect.new()
 	image.name = "ProfessionPortrait"

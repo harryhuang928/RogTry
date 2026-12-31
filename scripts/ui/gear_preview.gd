@@ -38,23 +38,8 @@ func _ready() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	hide()
 
-func _delta(flow: RunFlowState, owner: int, plan: Dictionary) -> String:
-	var bag := flow.shop.equipment
-	var definition := RunFlowState.STARTER_ROSTER.characters[owner]
-	var unit := RecruitmentShop.make_recruit(definition,flow.shop.owned[owner],&"item_preview")
-	var cap := Patterns.ultimate_threshold(unit)
-	unit.entry_morale_bonus = bag.morale_bonus(owner)
-	var before := flow.preview_morale(owner,unit)
-	var total := bag.morale_bonus(owner,plan)
-	unit.entry_morale_bonus = total
-	var after := flow.preview_morale(owner,unit)
-	var label := "%s  %d → %d/%d" % [unit.display_name,before,after,cap]
-	label += "  满气" if after >= cap else "  差 %d" % (cap-after)
-	if total > EquipmentDefinition.MAX_ENTRY_BONUS: label += "  溢出 %d" % (total-EquipmentDefinition.MAX_ENTRY_BONUS)
-	return label
-
 func present(flow: RunFlowState, plan: Dictionary, point: Vector2, clicking: bool) -> void:
-	var key := "%s:%s:%s:%s:%s" % [flow.run_id,flow.shop.revision,flow.shop.equipment.revision,[plan,flow.player_layout,flow.relic_ids],clicking]
+	var key := "%s:%s:%s:%s:%s" % [flow.run_id,flow.shop.revision,flow.shop.equipment.revision,plan,clicking]
 	if key != _key:
 		_key = key
 		_render(flow,plan,clicking)
@@ -85,11 +70,4 @@ func _render(flow: RunFlowState, plan: Dictionary, clicking: bool) -> void:
 	var lines := PackedStringArray([destination])
 	if plan.replaced >= 0:
 		lines.append(bag.catalog[bag.instances[plan.replaced].definition].display_name + " 将回到备战栏")
-	var previous: int = bag.instances[plan.uid].owner
-	if previous >= 0 and previous != owner: lines.append(_delta(flow,previous,plan))
-	if owner >= 0: lines.append(_delta(flow,owner,plan))
-	if owner >= 0 or previous >= 0:
-		lines.append("含遗物 · 上阵时计入队友开局效果")
-	var support := preload("res://scripts/ui/team_link_advice.gd").wear(flow,def.id,owner)
-	if support: lines.append(support)
 	outcome.text = "\n".join(lines)

@@ -86,7 +86,7 @@ func conflict_for_move(uid: int, owner: int, slot: int, auto_combine: bool) -> S
 		if mate < 0: return ""
 		product = recipe(product,instances[mate].definition)
 		replaced = mate
-	if not catalog.has(product) or catalog[product].quality == "普通": return ""
+	if not catalog.has(product) or catalog[product].quality == "散件": return ""
 	for other: int in instances:
 		if other in [uid,replaced]: continue
 		var worn: Dictionary = instances[other]
@@ -159,7 +159,7 @@ static func recipe(a: String, b: String) -> String:
 func loose_parts() -> Array[int]:
 	var result: Array[int] = []
 	for uid: int in instances:
-		if instances[uid].definition in PATTERNS.PARTS and event_trade_valid(uid, "普通"):
+		if instances[uid].definition in PATTERNS.PARTS and event_trade_valid(uid, "散件"):
 			result.append(uid)
 	return result
 
@@ -228,6 +228,9 @@ func valid_metrics(metrics: Dictionary, layout: Dictionary) -> bool:
 	return true
 
 func commit_victory(token: String, metrics: Dictionary) -> bool:
+	return commit_battle(token, metrics, true)
+
+func commit_battle(token: String, metrics: Dictionary, won: bool) -> bool:
 	if _committed.has(token): return false
 	_committed[token] = true
 	for uid: int in instances:
@@ -244,7 +247,7 @@ func commit_victory(token: String, metrics: Dictionary) -> bool:
 			# Once the per-battle cap is reached, no excess triggers are banked.
 			record.progress = 0 if earned == 2 or int(record.layers) == 6 else total % threshold
 		elif id in ["T01", "T02", "T03"] and not record.completed:
-			var amount := int(row.kills) if id == "T01" else int(row.targets) if id == "T02" else int(int(row.taken) >= 3 and row.alive)
+			var amount := int(row.kills) if id == "T01" else int(row.targets) if id == "T02" else int(int(row.taken) >= 3 and row.alive and won)
 			var goal := 6 if id == "T01" else 12 if id == "T02" else 3
 			record.progress = mini(goal, int(record.progress) + amount)
 			record.completed = int(record.progress) >= goal

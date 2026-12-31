@@ -52,6 +52,22 @@ func play(flow: RunFlowState) -> BattleSimulation:
 		sim.step()
 	return sim
 
+func imprint(flow: RunFlowState) -> bool:
+	if flow.phase != &"imprinting": return false
+	var offer := flow.workshop.pending_mark
+	var choice: Array = flow.workshop.pending_targets.front().duplicate()
+	choice.append(offer)
+	var rev := flow.shop.revision
+	var bag := flow.shop.equipment.revision
+	check(not flow.close_shop(rev,flow.run_id) and not flow.refresh_shop(rev,flow.run_id),"Cannot skip or refresh the imprint")
+	check(not flow.workshop_action("forge",[choice[0],choice[1],"invalid"],flow.run_id,flow.visit_id,rev,bag),"Cannot select another mark")
+	check(not flow.workshop_action("forge",choice,flow.run_id,flow.visit_id-1,rev,bag),"Stale imprint callback rejected")
+	check(not flow.workshop_action("claim",["C07"],flow.run_id,flow.visit_id,rev,bag),"No inventory mutation during imprint")
+	check(flow.workshop_action("forge",choice,flow.run_id,flow.visit_id,rev,bag),"Apply the offer")
+	check(not flow.workshop_action("forge",choice,flow.run_id,flow.visit_id,rev,bag),"No duplicate")
+	check(flow.shop.owned[choice[0]].imprints[choice[1]]==offer and flow.workshop.stamps == 0,"Exact mark equipped immediately")
+	return true
+
 func first_fights(key: String, team_size: int, refresh: bool) -> Array:
 	var flow := campaign(key)
 	var shop := flow.shop
@@ -78,13 +94,14 @@ func first_fights(key: String, team_size: int, refresh: bool) -> Array:
 		var result := flow.make_result(&"victory")
 		result.equipment_metrics = EquipmentInventory.battle_metrics(sim, flow.STARTER_ROSTER)
 		check(flow.await_result(result) and flow.complete_room(result), "Settle victory")
+		check(imprint(flow)==(row==1),"Mandatory first fight imprint")
 		check(flow.phase == &"shopping" and shop.is_open and shop.gold == before + 26 + row, "Victory opens the existing shop and pays exactly once")
 		var drop: Dictionary = flow.visit_history[-1].part_drop
 		var bag := shop.equipment
 		var item: Dictionary = bag.instances[drop.instance]
 		check(item.definition == drop.definition and item.owner == -1 and item.slot == -1, "Drop is idle in inventory")
 		check(bag.catalog[drop.definition].display_name in flow.workshop.receipt, "Item is named in the receipt")
-		check(flow.workshop.supplies == row and flow.workshop.stamps == 1, "Deferred choice survives both fights")
+		check(flow.workshop.supplies == row and flow.workshop.stamps == 0, "Equipment boxes remain, no stored marks")
 		check(not flow.complete_room(result) and bag.instances.size() == row and shop.gold == before + 26 + row, "Stale confirmation cannot repeat loot")
 		items.append(drop.definition)
 		if not refresh: drops[drop.definition] = drops.get(drop.definition, 0) + 1
@@ -110,7 +127,7 @@ func equip_for_opening_ultimate(flow: RunFlowState) -> void:
 	var unit := RecruitmentShop.make_recruit(flow.STARTER_ROSTER.characters[owner], shop.owned[owner], &"opener")
 	bag.apply_to(unit, owner)
 	var fighter := BattleUnit.create_from_run(unit, &"ally:2", &"ally", &"2", -1, flow.act.battle_rules.initial_morale)
-	check(fighter.current_morale == 100 and fighter.ultimate_threshold == 100, "100 morale with no shop refresh")
+	check(fighter.current_morale == 100 and fighter.ultimate_threshold == (150 if unit.imprints.get("ultimate")=="蓄势" else 100), "100 morale with no shop refresh")
 
 func workshop(flow: RunFlowState, action: String, params: Array) -> void:
 	check(flow.workshop_action(action, params, flow.run_id, flow.visit_id, flow.shop.revision, flow.shop.equipment.revision), "Paid workshop action " + action)
@@ -130,34 +147,30 @@ func command_path() -> void:
 		var result := flow.make_result(&"victory")
 		result.equipment_metrics = EquipmentInventory.battle_metrics(sim, flow.STARTER_ROSTER)
 		check(flow.await_result(result) and flow.complete_room(result), "Earned supply settlement")
-	check(shop.gold == 60 and flow.workshop.supplies == 2 and flow.workshop.stamps == 1, "First two rewards")
+		if id==&"r01_c1": check(imprint(flow),"First earned imprint")
+	check(shop.gold == 60 and flow.workshop.supplies == 2 and flow.workshop.stamps == 0, "First two rewards")
 	check(flow.close_shop(shop.revision, flow.run_id) and flow.enter_node(&"r03_c3"), "Travel to third stop")
 	check(flow.current_event() != null and flow.current_event().id == &"field_reforge", "Natural field forge")
-	check(flow.choose_event(&"stamp", flow.run_id, flow.visit_id) and flow.complete_room(flow.make_result(&"completed")), "Second stamp")
-	check(flow.reopen_shop(flow.run_id, flow.visit_id) and flow.workshop.stamps == 2, "Open real workshop")
+	check(flow.choose_event(&"stamp",flow.run_id,flow.visit_id) and flow.phase==&"imprinting","Event grants a mandatory mark")
+	check(not flow.complete_room(flow.make_result(&"completed")) and imprint(flow),"Cannot leave event before engraving")
+	check(flow.phase==&"in_room" and flow.complete_room(flow.make_result(&"completed")),"Return to reward receipt")
+	check(flow.reopen_shop(flow.run_id, flow.visit_id) and flow.workshop.stamps == 0, "Open workshop without deferred marks")
 	for i in 2: workshop(flow, "claim", ["C07"])
 	var inputs := bag.loose_parts()
 	check(inputs.map(func(uid): return bag.instances[uid].definition) == ["C03","C07","C07","C07"], "Two natural and two selected inputs")
 	if inputs.size() != 4: return
 	var front: int = flow.player_layout[2]
 	var rear: int = flow.player_layout[5]
-	for pair in [[0,front,"R12","传令"],[2,rear,"E05","蓄势"]]:
+	for pair in [[0,front,"R12"],[2,rear,"E05"]]:
 		workshop(flow, "combine", inputs.slice(pair[0],pair[0]+2))
 		var product: int = bag.instances.keys()[-1]
 		check(bag.instances[product].definition == pair[2] and flow.move_equipment(product, pair[1], 0, bag.revision, flow.run_id), "Equip " + pair[2])
-		workshop(flow, "forge", [pair[1],"ultimate",pair[3]])
 	check(flow.workshop.stamps == 0 and bag.morale_bonus(front) == 50 and bag.morale_bonus(rear) == 50, "Two equipped characters and two imprints")
 	check(flow.close_shop(shop.revision, flow.run_id) and flow.enter_node(&"r04_c2") and flow.begin_battle(), "First possible combat after two stamps")
 	var battle := play(flow)
-	check(battle.events.any(func(e): return e.type == &"imprint_triggered" and e.phase == "command" and e.morale == 50 and e.target == &"ally:5"), "The command fills the missing 50 morale")
-	var attacks := battle.events.filter(func(e): return e.type in [&"attack",&"skill"] and e.team == &"ally")
-	check(attacks.size() >= 2, "Two actors had an opportunity")
-	if attacks.size() < 2: return
-	check(attacks[0].actor == &"ally:2" and attacks[0].actor_morale_before == 100 and attacks[0].ultimate, "Command from 100 morale")
-	check(attacks[1].actor == &"ally:5" and attacks[1].ultimate and attacks[1].morale_spent == 150 and attacks[1].extra_kind == &"imprint"
-		and attacks[0].root_action == attacks[1].root_action and not attacks[1].consumes_normal, "Charge consumes 150 on the command action")
-	print("COMMAND_PATH lineup=", flow.player_layout, " items=", bag.instances, " gold=", shop.gold, " result=", battle.result,
-		" actions=", attacks[0].action, "/", attacks[1].action, " morale=", attacks[0].actor_morale_before, "/", attacks[1].actor_morale_before)
+	var marks := 0
+	for member: Dictionary in shop.owned.values(): marks += member.get("imprints",{}).size()
+	check(marks == 2 and battle.units.any(func(u): return u.bindings.any(func(b):return b.effect.parameters.has("imprint"))),"Both awards delivered and live in combat")
 
 func next_node(flow: RunFlowState, hunt: bool) -> StringName:
 	var ids := flow.get_available_nodes()
@@ -169,6 +182,12 @@ func next_node(flow: RunFlowState, hunt: bool) -> StringName:
 func event_choice(flow: RunFlowState, hunt: bool) -> bool:
 	var choices := flow.event_choices().filter(func(option: Dictionary) -> bool: return option.enabled)
 	if choices.is_empty(): return true
+	# Compare identical battle payments without deliberately buying a win-only
+	# contract or claiming injury compensation on just one of the two routes.
+	if flow.current_event().choice_kind == &"journey":
+		for option in choices:
+			if "下一场战斗获胜" not in option.description and "损失的爱心" not in option.description:
+				return flow.choose_event(option.id, flow.run_id, flow.visit_id)
 	for id in ([&"hunt",&"supply",&"weapon",&"guard",&"keep",&"buckler"] if hunt else [&"gold",&"stamp"]):
 		for option in choices:
 			if option.id == id: return flow.choose_event(id, flow.run_id, flow.visit_id)
@@ -201,7 +220,7 @@ func event_supply_audit() -> void:
 				grants += 1
 	check(visited == 18 and grants == 11, "Audit all campaign event templates and every direct offer, including last-forge boots")
 
-func ledger(key: String, hunt: bool) -> Array:
+func ledger(key: String, hunt: bool, spend_hearts := false) -> Array:
 	var flow := campaign(key)
 	buy_team(flow, 1)
 	var shop := flow.shop
@@ -217,12 +236,15 @@ func ledger(key: String, hunt: bool) -> Array:
 				var stock_before := shop.equipment.instances.size() + flow.workshop.supplies
 				var before := flow.workshop.stamps
 				var gold := shop.gold
-				check(event_choice(flow, hunt) and flow.complete_room(flow.make_result(&"completed")), "Commit event")
+				var treasure_due := flow.treasure_gold()
+				check(event_choice(flow,hunt),"Commit event")
 				stamps[flow.act_index] += flow.workshop.stamps - before
+				if flow.phase==&"imprinting": check(imprint(flow),"Event engraving")
+				check(flow.complete_room(flow.make_result(&"completed")),"Leave a settled event")
 				spending += int(flow.visit_history[-1].get("event_choice",{}).get("gold_spent",0))
 				if flow.current_room_type() == &"treasure":
 					check(shop.equipment.instances.size() + flow.workshop.supplies == stock_before, "Treasure adds no extra parts")
-					check(shop.gold == gold + flow.act.treasure_gold, "Both kinds of treasure pay gold once")
+					check(shop.gold == gold + treasure_due, "Both kinds of treasure pay gold once")
 					check(flow.visit_history[-1].has("relic_reward") and flow.event_choices().is_empty(), "A fixed or hidden treasure pays only the chosen relic")
 			&"preparing_battle":
 				var node := flow.inspect_node(flow.current_node_id)
@@ -232,15 +254,21 @@ func ledger(key: String, hunt: bool) -> Array:
 				var expected := node.opening_gold > 0 or (elite and flow.workshop.first_elite)
 				var before := flow.workshop.stamps
 				var expected_choices := flow.workshop.supplies + int((node.opening_gold > 0 and node.row == 2) or (elite and flow.workshop.bounty))
+				if &"boss_voucher" in flow.relic_ids and flow.current_room_type() == &"boss": expected_choices += 1
+				if &"pilgrim" in flow.relic_ids and flow.workshop.pilgrim_steps == 3: expected_choices += 1
 				var gold := shop.gold + flow.battle_gold(node, flow.current_room_type())
 				if elite: elite_count += 1
 				check(flow.begin_battle(), "Ledger battle")
-				var result := flow.make_result(&"victory")
+				var loss := spend_hearts and (node.opening_gold > 0 and node.row == 1 or (elite and flow.hearts == 2))
+				var result := flow.make_result(&"defeat" if loss else &"victory")
 				check(flow.await_result(result) and flow.complete_room(result), "Ledger settlement")
+				check(not flow.complete_room(result) and flow.completed_nodes.count(node.id)==1, "Every stop pays once")
+				if loss: check(flow.hearts == (1 if elite else 2), "Opening and elite defeats cost one heart each")
 				check(flow.visit_history[-1].has(&"part_drop") == expected, "Only the designated fights drop parts")
-				check(shop.gold == gold and flow.workshop.supplies == expected_choices, "Battle preview and bounty match payment")
+				check(shop.gold == gold + int(flow.visit_history[-1].get(&"contract_gold", 0)) and flow.workshop.supplies == expected_choices, "Battle preview and bounty match payment")
 				check(flow.workshop.stamps == before + int(node.row == 1), "Each act's first fight adds exactly one imprint")
 				stamps[flow.act_index] += flow.workshop.stamps - before
+				if node.row == 1: check(imprint(flow),"Assigned before next shop")
 				check(("已入装备栏" in flow.workshop.receipt) == expected, "Receipt is cleared on ordinary victories")
 				if expected: parts += 1
 			&"between_acts":
@@ -249,8 +277,11 @@ func ledger(key: String, hunt: bool) -> Array:
 				check(flow.workshop.supplies == prior and flow.workshop.first_elite and not flow.workshop.bounty, "No repeated starting grant")
 			&"choosing_relic": check(flow.choose_opening_relic(&"war_banner", flow.run_id, flow.visit_id), "Keep relic")
 			&"won":
-				check(parts <= 5 and flow.workshop.stamps >= 3, "At most five automatic drops over three acts")
-				check(stamps.min() >= 1 and stamps[0]+stamps[1]+stamps[2] == flow.workshop.stamps, "Stamped choices carry across chapters")
+				check("已过关卡 36／36" in flow.summary_text(), "All 36 actual stops, excluding the three entries")
+				if spend_hearts: check(flow.hearts==1, "Two defeats on this route")
+				var assigned := flow.visit_history.filter(func(v): return v.has(&"imprint")).size()
+				check(parts <= 5 and assigned >= 3 and flow.workshop.stamps==0,"Three acts with no unspent mark")
+				check(stamps.min() >= 1 and stamps[0]+stamps[1]+stamps[2] == assigned, "One recorded assignment per grant")
 				return [shop.equipment.instances.size() + flow.workshop.supplies, parts, elite_count, shop.gold + spending, stamps]
 			_: break
 	check(false, "Ledger should finish " + key + ": " + String(flow.phase))
@@ -288,6 +319,11 @@ func show_scene() -> void:
 			battle._advance_battle()
 		check(battle.mode == &"result" and battle.simulation.result == &"ally", "Native opening victory")
 		battle.return_to_formation()
+		if flow.phase == &"imprinting":
+			await capture("opening-imprint")
+			var target: Array = flow.workshop.pending_targets.front()
+			ui.imprint_view.find_child("Imprint_%d_%s"%target,true,false).pressed.emit()
+			ui.imprint_view._confirm.pressed.emit()
 		await capture("opening-shop-%d" % row)
 		check(flow.phase == &"shopping" and "已入装备栏" in ui.shop_view._notice.text, "No claim prompt after settlement")
 	ui.queue_free()
@@ -312,6 +348,7 @@ func run() -> void:
 		print("OPENING hires=", n, " battles=", values.size(), " mean rounds=", float(values.reduce(func(a,b): return a+b,0))/maxi(1,values.size()), " max=",values.max(),
 			" first-round wins=", values.count(1), " mean actions=", float(turns.reduce(func(a,b): return a+b,0))/maxi(1,turns.size()), " max=",turns.max(), " drops=", drops)
 	print("R12 opening claims used [0,1,2]=", choices_used)
+	check(ledger("supply-0",true,true)==ledger("supply-0",true), "Defeat and victory give identical opening, elite and full-route rewards")
 	for hunt in [false, true]:
 		var samples := []
 		for i in 12:

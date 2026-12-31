@@ -106,16 +106,14 @@ func fixture(id: StringName) -> bool:
 		ui.queue_free()
 		await process_frame
 		return false
-	check(battle._buff_button != null, "Existing battle threat entry available")
-	if battle._buff_button == null: return false
-	battle._buff_button.pressed.emit()
+	var view = battle.formation_ui
+	view.show_enemy()
 	await process_frame
-	await process_frame
-	check(battle._buff_dialog.visible and battle._buff_detail.text.contains(source.description), "Battle dialog shows enemy mechanism and counterplay")
-	check(battle._buff_detail.text.contains(EncounterBuffCatalog.describe(enemy.battle_buffs)), "Battle dialog shows the same fixed buff")
-	check(bounds.encloses(battle._buff_close.get_global_rect()) and bounds.encloses(battle._buff_detail.get_global_rect()), "Scrollable battle detail and close fit viewport")
+	check(view.enemy_popup.visible and source.description not in view.enemy_body.text,"Enemy popup omits strategy")
+	for buff in enemy.battle_buffs:
+		check(view.enemy_marks.has_node("Buff_"+String(buff)), "Enemy popup exposes fixed buff icons")
 	await capture(ui, String(id) + "-battle")
-	battle._buff_close.pressed.emit()
+	view.enemy_popup.hide()
 	var owner: int = flow.player_layout.values()[0]
 	check(battle.place_character(owner, 8), "Formation can change before battle")
 	check(enemy.battle_buffs == before.buffs and battle.encounter == enemy, "Formation does not reroll enemy or buff")

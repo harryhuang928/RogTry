@@ -1,7 +1,13 @@
 extends RefCounted
 ## Run-owned inventory uses IDs; all mutable effects live in a battle runtime.
 const OPENING: Array[StringName] = [&"war_banner", &"counter_bastion", &"soul_lantern"]
-const RUN: Array[StringName] = [&"march_drum", &"reserve_ward", &"field_medicine", &"echo_hourglass", &"spirit_chime", &"crit_sigil", &"guard_clasp", &"cleave_mark", &"binding_seal", &"followthrough_badge", &"ward_pact"]
+const RUN: Array[StringName] = [&"march_drum", &"reserve_ward", &"field_medicine", &"echo_hourglass", &"spirit_chime", &"crit_sigil", &"guard_clasp", &"cleave_mark", &"binding_seal", &"followthrough_badge", &"ward_pact",
+	&"dawn_blade", &"ink_bow", &"sun_coin", &"red_thread", &"wave_guard",
+	&"glass_dart", &"rift_fang", &"sky_spur", &"lone_lily", &"soul_prism",
+	&"iron_leaf", &"river_flask", &"spear_tip", &"dove", &"shell_bell",
+	&"star_chart", &"reed_fan", &"snow_pear", &"moon_veil", &"horn",
+	&"spirit_key", &"twin_kite", &"road_pay", &"cache_map", &"old_purse",
+	&"hunter_permit", &"owl_ticket", &"promotion_pin", &"boss_voucher", &"pilgrim"]
 const DATA := {
 	&"crit_sigil": ["猎隙徽记", "我方暴击造成伤害后，出手者回 5 气势，攻击最高的其他队友下次出手增伤 20%。同一出手只触发一次，每战共 3 次。", &"common"],
 	&"guard_clasp": ["固守扣环", "成功格挡并存活后，回复自身 5% 最大生命，给攻击最高的其他队友 1 层控制保护。全队每战 2 次，禁疗仍消耗次数。", &"common"],
@@ -17,6 +23,36 @@ const DATA := {
 	&"field_medicine": ["急救药箱", "第 2 回合开始时，生命比例最低的队员回复 15% 最大生命，并获得 1 层控制保护。禁疗只阻止回复。", &"common"],
 	&"echo_hourglass": ["回响沙漏", "我方累计完成第8次普通行动后，若出手者仍存活且战斗未结束，则获得1次额外出手。每场仅一次，额外出手与受控跳过不计数。", &"epic"],
 	&"spirit_chime": ["唤灵风铃", "首次通灵前，通灵师首次受到其他队友有效治疗时获得 2 魂。首次成功通灵，全队各回 10 气势，通灵者下次出手增伤 30%。封灵时先存魂。", &"rare"],
+	&"dawn_blade": ["露刃", "首回合我方普攻伤害提高 18%。", &"common"],
+	&"ink_bow": ["远山弓", "我方对其他横排的目标增伤 15%。", &"common"],
+	&"sun_coin": ["白昼钱", "我方对满生命的目标增伤 19%。", &"common"],
+	&"red_thread": ["朱丝结", "我方生命不高于一半时，受到的伤害降低 12%。", &"common"],
+	&"wave_guard": ["潮纹盾", "第 2、4 回合我方受到的伤害降低 14%。", &"common"],
+	&"glass_dart": ["琉璃镖", "我方攻击有破甲或蚀魔的目标时，伤害提高 17%。", &"rare"],
+	&"rift_fang": ["残月牙", "我方大招对生命不高于一半的目标增伤 27%。", &"rare"],
+	&"sky_spur": ["疾风距", "我方额外出手增伤 23%。", &"rare"],
+	&"lone_lily": ["孤莲", "我方仅剩一人时，增伤 30%，受到的伤害降低 18%。", &"epic"],
+	&"soul_prism": ["灵光棱镜", "我方通灵形态增伤 25%，对敌方通灵形态额外增伤 15%。", &"epic"],
+	&"iron_leaf": ["铁叶", "开场我方最小阵位获得 1 层控制保护，持续至第 2 回合末。", &"common"],
+	&"river_flask": ["溪水瓶", "第 3 回合开始，我方全体存活者回复 8% 最大生命。", &"common"],
+	&"spear_tip": ["銮枪穗", "开场我方双攻最高者下次攻击增伤 25%。", &"common"],
+	&"dove": ["白鸽哨", "我方首次额外出手后，出手者回复 12% 最大生命。", &"common"],
+	&"shell_bell": ["潮贝铃", "我方前两次格挡并存活时，格挡者各获得 12 气势。", &"common"],
+	&"star_chart": ["巡星图", "我方第 4、8 次普通行动后，气势最低的存活队员获得 18 气势。", &"rare"],
+	&"reed_fan": ["芦羽扇", "我方首次以一次出手伤及至少两名敌人后，全体存活队员获得 9 气势。", &"rare"],
+	&"snow_pear": ["雪梨", "我方首名受伤后存活且生命不高于 35% 的队员，回复 20% 最大生命。每战一次。", &"rare"],
+	&"moon_veil": ["弦月纱", "我方前两次大招结算后，为施放者以外双攻最高的队友提供 1 层控制保护，至下回合末。", &"rare"],
+	&"horn": ["归队号角", "我方首次击倒敌人后，若出手者仍存活，自身获得 25 气势及 1 层当回合攻击免疫。", &"epic"],
+	&"spirit_key": ["回魂钥", "我方首次成功通灵时，其他存活队员各获得 1 层攻击免疫，当回合有效。", &"epic"],
+	&"twin_kite": ["双燕纸鸢", "我方第 3 次大招结算后，若施放者仍存活且敌方有人，施放者额外出手 1 次。每战一次。", &"epic"],
+	&"road_pay": ["驿路凭单", "每次通过普通战，额外获得 3 金币。问号揭晓的普通战也计入。", &"common"],
+	&"cache_map": ["藏匣图", "每次打开宝箱额外获得 9 金币，问号宝箱也有效。", &"common"],
+	&"old_purse": ["旧绒钱袋", "战斗过关时，每持有 25 金币额外获得 1 金币，每战最多 4 金币。", &"rare"],
+	&"hunter_permit": ["猎手执照", "通过精英关时额外获得 12 金币。", &"rare"],
+	&"owl_ticket": ["夜枭票", "同一家商店第 3 次付费刷新成功后返还 3 金币。再次打开同一家店不会重置。", &"common"],
+	&"promotion_pin": ["飞羽勋章", "每次在商店成功晋升角色后，返还 6 金币。", &"rare"],
+	&"boss_voucher": ["渡关文牒", "通过首领关时额外获得 1 个散件装备箱和 10 金币。", &"epic"],
+	&"pilgrim": ["远行木屐", "每通过 4 场战斗，获得 1 个散件装备箱。中途失去时进度清零。", &"epic"],
 }
 const QUALITIES: Array[StringName] = [&"common", &"rare", &"epic"]
 const QUALITY_NAMES := {&"common": "普通", &"rare": "稀有", &"epic": "史诗"}

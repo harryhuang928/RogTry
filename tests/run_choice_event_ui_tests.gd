@@ -64,7 +64,7 @@ func fixture(event: NeutralEventDefinition, option: StringName = &"") -> bool:
 	var catalog: Dictionary = ui.flow.shop.equipment.catalog
 	for id: String in catalog:
 		var definition: EquipmentDefinition = catalog[id]
-		if definition.kind == "static" and definition.shop_allowed and definition.quality == "普通":
+		if definition.kind == "static" and definition.shop_allowed and definition.quality == "散件":
 			ui.flow.shop.equipment.acquire(id)
 			ui.flow.shop.equipment.acquire(id)
 			break

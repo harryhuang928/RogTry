@@ -87,26 +87,18 @@ func add_preservation_fixture(flow: RunFlowState) -> void:
 	check(flow.shop.equipment_offers.is_empty() and not flow.lock_equipment_slot(0, flow.shop.revision, flow.run_id), "Campaign has no equipment sales or lockable gear offers")
 
 func boss_fixture(flow: RunFlowState) -> RoomResult:
-	# Bypasses the path and injects victory on the map's authored boss. Real-route
+	# Bypasses the path and injects a result on the map's authored boss. Real-route
 	# combat, purchases and UI are covered by the main-line campaign adventure test.
 	var boss := flow.map.get_node(flow.map.boss_id)
 	check(boss != null and boss.encounter != null, "Generated map has an authored boss")
 	if boss == null or boss.encounter == null: return null
 	check(flow._open_node(boss), "Open explicitly isolated generated boss fixture")
-	if flow.act_index < 2:
-		var enemy := flow.current_encounter()
-		var buffs := enemy.battle_buffs.duplicate()
-		var order := enemy.order.duplicate(true)
-		var wallet := flow.shop.gold
-		var before := persistent_state(flow)
-		check(flow.begin_battle() and flow.await_result(flow.make_result(&"defeat")), "Lose once in each of the first two chapters")
-		check(flow.complete_room(flow.get_pending_result()) and flow.phase == &"preparing_battle", "Boss must be fought again")
-		check(flow.current_encounter() == enemy and enemy.battle_buffs == buffs and enemy.order == order, "Keep boss, buffs and order")
-		check(flow.cleared_act_ids.size() == flow.act_index and flow.shop.gold == wallet and before == persistent_state(flow), "No boss reward or chapter progress on loss")
 	check(flow.begin_battle(), "Fixture enters battle phase")
-	var result := flow.make_result(&"victory")
-	check(flow.await_result(result), "Freeze injected boss victory")
-	check(flow.complete_room(result), "Commit injected boss victory")
+	var outcome: StringName = &"defeat" if flow.act_index < 2 else &"victory"
+	var result := flow.make_result(outcome)
+	check(flow.await_result(result) and flow.complete_room(result), "Settle boss once")
+	check(flow.visit_history[-1].outcome == outcome and flow.visit_history[-1].completed, "Clear without rewriting the outcome")
+	check(flow.cleared_act_ids.size() == flow.act_index + 1, "Defeats with hearts left also advance")
 	return result
 
 func campaign_transactions() -> bool:
@@ -132,6 +124,8 @@ func campaign_transactions() -> bool:
 		var gold_before := flow.shop.gold
 		var before_visit := flow.visit_id
 		var expected_reward := flow.act.battle_gold_base + flow.act.battle_gold_per_row * flow.map.get_node(flow.map.boss_id).row + flow.act.boss_gold_bonus
+		# This fixture carries every run relic, including the boss and savings bonuses.
+		expected_reward += 10 + mini(4, floori(gold_before / 25.0))
 		old_result = boss_fixture(flow)
 		if old_result == null: return false
 		check(flow.hearts == maxi(1, 2 - index), "Winning a chapter grants no extra hearts")

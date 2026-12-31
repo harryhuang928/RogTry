@@ -14,6 +14,9 @@ var _wallet: Label
 const CURRENCY := preload("res://scripts/ui/currency.gd")
 var _sale_dialog: ConfirmationDialog
 var _sale := {}
+var _sale_zone := PanelContainer.new()
+var _sale_caption: Label
+var _store_area: Control
 var _rules_label: Label
 var _cards: HBoxContainer
 var _equipment_cards: HBoxContainer
@@ -114,6 +117,25 @@ func _ready() -> void:
 	bag_scroll.add_child(_bag)
 	var store := _box(row,false,13)
 	store.get_parent().size_flags_horizontal = SIZE_EXPAND_FILL
+	_store_area = store.get_parent()
+	var drop_layer := Control.new()
+	drop_layer.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(drop_layer)
+	drop_layer.add_child(_sale_zone)
+	_sale_zone.name = "SaleDropZone"
+	_sale_zone.hide()
+	var background := StyleBoxFlat.new()
+	background.bg_color = Color("102f29e0")
+	background.border_color = GOLD
+	background.set_border_width_all(2)
+	background.set_corner_radius_all(14)
+	background.set_content_margin(SIDE_TOP,32)
+	_sale_zone.add_theme_stylebox_override("panel",background)
+	_sale_zone.set_drag_forwarding(Callable(),_can_sell_drop,_sell_drop)
+	_sale_caption = PAPER.label(_sale_zone,"",25,GOLD)
+	_sale_caption.mouse_filter = MOUSE_FILTER_IGNORE
+	_sale_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sale_caption.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	var top := HBoxContainer.new()
 	store.add_child(top)
 	PAPER.label(top,"职业招募",21,PAPER.JADE).size_flags_horizontal = SIZE_EXPAND_FILL
@@ -197,32 +219,36 @@ func _clear(parent: Node) -> void:
 		parent.remove_child(child)
 		child.queue_free()
 
-func _sale_button(box: Control, index: int) -> void:
+func _hero_drag(_pos: Vector2, index: int, button: Button) -> Variant:
+	if flow.phase != &"shopping" or not _market.visible or _overlay.visible or _sale_dialog.visible: return null
 	var quote := flow.shop.sale_quote(index)
-	if quote.is_empty(): return
-	var portrait := box.get_child(1) as Button
-	var sell := Button.new()
-	sell.name = "Sell_%d" % index
-	sell.icon = CURRENCY.ICON
-	sell.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sell.add_theme_constant_override("icon_max_width", 21)
-	sell.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	sell.disabled = not quote.allowed
-	sell.tooltip_text = "出售 · 返还 %d 金币（实付的 70%%）" % quote.refund if quote.allowed else "队伍至少保留一名角色"
-	sell.accessibility_name = "出售" + RunFlowState.STARTER_ROSTER.characters[index].display_name + "，" + sell.tooltip_text
-	for state in ["normal","pressed","hover","disabled"]:
-		var frame := StyleBoxFlat.new()
-		frame.bg_color = Color("a84527") if state in ["hover","pressed"] else Color("17362fee")
-		frame.set_corner_radius_all(13)
-		frame.set_content_margin_all(2)
-		sell.add_theme_stylebox_override(state, frame)
-	portrait.add_child(sell)
-	sell.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	sell.offset_left = 3
-	sell.offset_top = -29
-	sell.offset_right = 29
-	sell.offset_bottom = -3
-	sell.pressed.connect(_offer_sale.bind(index, flow.run_id, flow.visit_id, quote.shop_revision))
+	if quote.is_empty() or not quote.allowed: return null
+	gear.cancel_selection()
+	var art := TextureRect.new()
+	art.texture = PAPER.bust(RunFlowState.STARTER_ROSTER.characters[index].definition_id)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	art.custom_minimum_size = Vector2(84,84)
+	PAPER.drag_centered(button,art)
+	_sale_zone.global_position = _store_area.global_position
+	_sale_zone.size = _store_area.size
+	_sale_caption.text = "松开后确认出售  ·  %s    +%d 金币" % [RunFlowState.STARTER_ROSTER.characters[index].display_name,quote.refund]
+	_sale_zone.show()
+	return {"seller":get_instance_id(),"index":index,"run":flow.run_id,"visit":flow.visit_id,
+		"revision":quote.shop_revision,"bag":quote.bag_revision}
+
+func _can_sell_drop(_pos: Vector2, data: Variant) -> bool:
+	return data is Dictionary and data.get("seller") == get_instance_id() and _sale_zone.visible \
+		and flow.phase == &"shopping" and data.run == flow.run_id and data.visit == flow.visit_id \
+		and data.revision == flow.shop.revision and data.bag == flow.shop.equipment.revision
+
+func _sell_drop(pos: Vector2, data: Variant) -> void:
+	if not _can_sell_drop(pos,data): return
+	_sale_zone.hide()
+	_offer_sale(data.index,data.run,data.visit,data.revision)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAG_END: _sale_zone.hide()
 
 
 func _offer_sale(index: int, run_id: String, visit: int, revision: int) -> void:
@@ -312,7 +338,7 @@ func present(value: RunFlowState) -> void:
 	_close_panel()
 	_pending.clear()
 	_pending_run = ""
-	_notice.text = "幕首补给  +%d" % flow.last_gold_reward if flow.shop_reason == &"entry" else "战斗胜利  +%d" % flow.last_gold_reward if flow.shop_reason == &"battle" else "选择角色，或保留资金继续旅途。"
+	_notice.text = "幕首补给  +%d" % flow.last_gold_reward if flow.shop_reason == &"entry" else "过关奖励  +%d" % flow.last_gold_reward if flow.shop_reason == &"battle" else "选择角色，或保留资金继续旅途。"
 	if flow.shop_reason in [&"map", &"preparation"]:
 		_notice.text = "返回后保留当前商品和刷新费用。"
 	elif flow.last_relic_reward != &"":
@@ -351,7 +377,12 @@ func _team_status() -> void:
 	for box in _team.get_children():
 		var index: int = box.get_meta("party_owner", -1)
 		if index < 0: continue
-		_sale_button(box, index)
+		var face := box.get_child(1) as Button
+		var quote := flow.shop.sale_quote(index)
+		if not quote.is_empty():
+			face.set_meta("sale_action",_offer_sale.bind(index,flow.run_id,flow.visit_id,flow.shop.revision))
+			face.set_meta("sale_quote",quote)
+		face.set_drag_forwarding(_hero_drag.bind(index,face),gear.can_portrait.bind(index,face),gear.drop_portrait.bind(index,face))
 		if index in active: continue
 		var tag := box.get_child(-1) as Label
 		tag.text = "备战 · " + tag.text
@@ -365,7 +396,7 @@ func sync() -> void:
 	for i in range(shop.max_offer_grade + 1):
 		var key: String = RecruitmentShop.GRADES[i]
 		supply.append("%s  %d" % [key,shop.rules.prices[key]])
-	_rules_label.tooltip_text = "本幕直售    %s\n灰绿 C  ·  蓝紫 B  ·  玫红 A  ·  金色 S\n第二幕开放 B，第三幕开放 A，第三幕第九站后少量直售 S。\n同名同阶可晋升。点击队员头像左下角的金币出售。" % " / ".join(supply)
+	_rules_label.tooltip_text = "本幕直售    %s\n灰绿 C  ·  蓝紫 B  ·  玫红 A  ·  金色 S\n第二幕开放 B，第三幕开放 A，第三幕第九站后少量直售 S。\n同名同阶可晋升。点击队员查看资料并出售，或拖到商店出售。" % " / ".join(supply)
 	_rules_label.mouse_filter = MOUSE_FILTER_PASS
 	_rules_label.text = "悬停查看技能    ·    右键固定    ⓘ"
 	if flow.workshop != null:
@@ -472,7 +503,7 @@ func sync() -> void:
 		_buttons.append(buy)
 	_refresh.text = str(shop.refresh_cost())
 	_refresh.accessibility_name = "刷新商品，花费 %d 金币" % shop.refresh_cost()
-	_refresh.tooltip_text = "刷新未锁定的商品" + ("。本幕第 2 次起每次加收 1 金，费用已计入。" if shop.refresh_surcharge else "")
+	_refresh.tooltip_text = "刷新未锁定的商品。同次到店每成功刷新一次，下次费用翻倍。"
 	_refresh.disabled = shop.gold < shop.refresh_cost() or not shop.has_refresh_candidates() or (shop.owned.is_empty() and shop.gold - shop.refresh_cost() < 15)
 	_leave.disabled = not _pending.is_empty() or shop.owned.is_empty()
 	_sync_equipment()
@@ -482,15 +513,13 @@ func _sync_equipment() -> void:
 	var shop := flow.shop
 	if flow.workshop != null:
 		_shop_subtitle.text = "行军工坊   ·   右键或长按查配方   ·   拖回装备栏卸下   ·   双击箱子选散件"
-		_shop_subtitle.tooltip_text = "同一人穿两件散件可合成，成装不可拆。每人同款成装限一件。\n点击角色左下角金币可出售，返还实付的 70%。"
+		_shop_subtitle.tooltip_text = "同一人穿两件散件可合成，成装不可拆。每人同款成装限一件。\n点击角色资料右上角或拖到商店出售，返还实付的 70%。"
 		_shop_subtitle.mouse_filter = MOUSE_FILTER_PASS
 		_shop_subtitle.add_theme_font_size_override("font_size",17)
-		for pair in [["combine","合成图谱  ·  %d 件闲置" % shop.equipment.loose_parts().size()],["forge","技能锻造  × %d" % flow.workshop.stamps]]:
-			var b := _button(pair[1],_equipment_cards,_workshop.bind(pair[0]))
-			b.name = "Open_" + pair[0]
-			var ready_now: bool = (pair[0]=="combine" and shop.equipment.loose_parts().size()>=2) or (pair[0]=="forge" and flow.workshop.stamps>0)
-			PAPER.Journal.action(b,"ember" if ready_now else "jade",18)
-			b.custom_minimum_size.y = 52
+		var book := _button("合成图谱  ·  %d 件闲置" % shop.equipment.loose_parts().size(),_equipment_cards,_workshop.bind("combine"))
+		book.name = "Open_combine"
+		PAPER.Journal.action(book,"jade",18)
+		book.custom_minimum_size.y = 52
 		return
 	_shop_subtitle.text = "装备铺"
 	for slot in shop.equipment_offers.size():

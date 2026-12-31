@@ -43,10 +43,10 @@ static func is_eligible(event: NeutralEventDefinition, flow: RefCounted, row: in
 	if CHAPTER_OFFERS.handles(event.choice_kind): return CHAPTER_OFFERS.is_eligible(event, flow, row)
 	match event.choice_kind:
 		&"crossroad_supplies": return true
-		&"merchant_cache": return row >= 4 and (not equipment_pool(flow, "稀有").is_empty() or not equipment_pool(flow, "史诗").is_empty())
+		&"merchant_cache": return row >= 4 and not equipment_pool(flow, "成装").is_empty()
 		&"stranded_recruit": return not flow.shop.event_recruit_candidates().is_empty()
 		&"equipment_recovery": return not idle_items(flow).is_empty()
-		&"field_reforge": return not idle_items(flow, "普通").is_empty() and not equipment_pool(flow, "稀有").is_empty()
+		&"field_reforge": return not idle_items(flow, "散件").is_empty() and not equipment_pool(flow, "成装").is_empty()
 		&"relic_exchange": return not exchangeable_relics(flow).is_empty()
 	return false
 
@@ -61,10 +61,13 @@ func prepare(event: NeutralEventDefinition, flow: RefCounted) -> void:
 	match event.choice_kind:
 		&"crossroad_supplies":
 			add_gold(&"gold", "领取路费", event.fallback_gold)
-			add_equipment(&"equipment", "带走装备", draw(equipment_pool(flow, "普通"), rng, ""), 0, flow)
+			add_equipment(&"equipment", "带走装备", draw(equipment_pool(flow, "散件"), rng, ""), 0, flow)
 		&"merchant_cache":
-			add_equipment(&"rare", "买下稀有装备", draw(equipment_pool(flow, "稀有"), rng, ""), event.offer_price, flow)
-			add_equipment(&"epic", "买下史诗装备", draw(equipment_pool(flow, "史诗"), rng, ""), event.premium_price, flow)
+			var choices := equipment_pool(flow, "成装")
+			var first_item: String = draw(choices, rng, "")
+			choices.erase(first_item)
+			add_equipment(&"rare", "购买成装", first_item, event.offer_price, flow)
+			add_equipment(&"epic", "购买成装", draw(choices, rng, ""), event.offer_price, flow)
 			add_leave("留钱赶路")
 		&"stranded_recruit":
 			var card: Dictionary = draw(flow.shop.event_recruit_candidates(), rng, {})
@@ -84,8 +87,8 @@ func prepare(event: NeutralEventDefinition, flow: RefCounted) -> void:
 				proposals.append({"id": StringName("sell_%d" % uid), "title": "出售 %s #%d" % [definition.display_name, uid], "description": "失去此背包实例，获得%d金币。\n%s" % [gain, definition.describe()], "kind": &"sell", "cost": 0, "gain": gain, "uid": uid, "old_definition": String(definition.id)})
 			add_leave("原样保留")
 		&"field_reforge":
-			var uid: int = draw(idle_items(flow, "普通"), rng, -1)
-			var target: String = draw(equipment_pool(flow, "稀有"), rng, "")
+			var uid: int = draw(idle_items(flow, "散件"), rng, -1)
+			var target: String = draw(equipment_pool(flow, "成装"), rng, "")
 			var old_id := ""
 			var old_text := "缺少合适旧物"
 			if uid >= 0:
@@ -156,7 +159,7 @@ func unavailable_reason(proposal: Dictionary, flow: RefCounted) -> String:
 		&"relic":
 			if proposal.old_relic not in owned_relics(flow, true) or proposal.new_relic not in RELICS.exchange_candidates(proposal.old_relic, flow.relic_ids): return "展示的遗物已不符合交换条件。"
 	if proposal.kind in [&"sell", &"reforge"]:
-		var quality := String(proposal.get("old_quality", "普通" if proposal.kind == &"reforge" else ""))
+		var quality := String(proposal.get("old_quality", "散件" if proposal.kind == &"reforge" else ""))
 		if not flow.shop.equipment.event_trade_valid(int(proposal.uid), quality): return "展示的旧装备已不在背包，或已穿戴。"
 		if String(flow.shop.equipment.instances[int(proposal.uid)].definition) != String(proposal.old_definition): return "展示的旧装备已经变化。"
 	return ""
@@ -173,6 +176,9 @@ func commit(option_id: StringName, flow: RefCounted) -> Dictionary:
 		return {}
 	last_error = unavailable_reason(selected, flow)
 	if not last_error.is_empty(): return {}
+	if selected.has("draw"):
+		selected = selected.duplicate()
+		selected.gain = selected.draw
 	var cost := int(selected.get("cost", 0))
 	var gain := int(selected.get("gain", 0))
 	var result_text := String(selected.title) + "\n"
@@ -199,7 +205,7 @@ func commit(option_id: StringName, flow: RefCounted) -> Dictionary:
 				result_text += "支付%d金币，获得1件 %s，已放入背包。" % [cost, item_text(flow, String(selected.equipment))]
 		&"sell", &"reforge":
 			var replacement := String(selected.get("equipment", ""))
-			var quality := String(selected.get("old_quality", "普通" if selected.kind == &"reforge" else ""))
+			var quality := String(selected.get("old_quality", "散件" if selected.kind == &"reforge" else ""))
 			if flow.shop.equipment.event_trade(int(selected.uid), replacement, quality) < 0: return {}
 			flow.shop.gold += gain - cost
 			result_text += "已交出 %s #%d。\n" % [flow.shop.equipment.catalog[String(selected.old_definition)].display_name, int(selected.uid)]

@@ -7,6 +7,7 @@ const RULES = preload("res://data/battle/prototype_battle_rules.tres")
 static func create_act() -> ActDefinition:
 	var act := ActDefinition.new()
 	act.id = &"third_act"
+	act.rows = 10
 	act.display_name = "终焉灵枢 · 第三幕"
 	act.formation = FORMATION
 	act.battle_rules = RULES
@@ -41,7 +42,7 @@ static func create_act() -> ActDefinition:
 	act.boss_encounters.assign(boss_pool())
 	act.events.assign([
 		_event(&"crossroad_supplies", "灵枢前哨", "最后一座前哨将剩余物资交给你。路费能保留下一场的调整空间，眼前的装备则能立刻填补空位。", 0, 0, 12),
-		_event(&"field_reforge", "余烬熔炉", "熔炉还在燃烧。匠人愿意收下一件闲置普通装备和加工费，铸成已展示的稀有装备；也可领取少量补给离开。", 12, 0, 6),
+		_event(&"field_reforge", "余烬熔炉", "熔炉还在燃烧。匠人愿意收下一件闲置散件和加工费，铸成已展示的成装；也可领取少量补给离开。", 12, 0, 6),
 		_event(&"relic_exchange", "遗响祭台", "祭台回应着你携带的局内遗物。付出已展示的旧物与金币，可以换取另一件遗物；幕首遗物不参与置换。", 15, 0, 0),
 	])
 	act.events.append_array(preload("res://scripts/run/chapter_choice_events.gd").third_events())

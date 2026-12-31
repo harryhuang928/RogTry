@@ -70,7 +70,7 @@ func _quality_mark(button: Button, tint: Color) -> void:
 func _read(id: StringName) -> Dictionary:
 	var where := "幕首遗物" if id in CATALOG.OPENING else "局内遗物"
 	return {"title":CATALOG.name_of(id), "caption":CATALOG.quality_name(id) + "   ·   " + where,
-		"body":preload("res://scripts/ui/team_link_advice.gd").relic(team_flow,id,CATALOG.description_of(id)).replace("；","。"), "below":true, "relic":id, "compact":compact}
+		"body":CATALOG.description_of(id).replace("；","。"), "below":true, "relic":id, "compact":compact}
 
 func _begin(b: Button) -> void:
 	_duration = 0.0

@@ -135,7 +135,7 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 14
-text = "第 00 / 15 层"
+text = "幕首"
 
 [node name="OverviewButton" type="CheckButton" parent="MapLayout/Layout/Body/RoutePanel/Content/MapHeader"]
 unique_name_in_owner = true

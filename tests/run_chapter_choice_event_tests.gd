@@ -139,10 +139,10 @@ func stale_assets() -> bool:
 
 func eligibility() -> bool:
 	var catalog := EquipmentDefinition.load_catalog()
-	for id: String in OFFERS.RARE_ATTACK + OFFERS.EPIC_ATTACK:
+	for id: String in OFFERS.SUPPLY_ATTACK + OFFERS.FORGE_ATTACK:
 		var item: EquipmentDefinition = catalog[id]
 		check(float(item.stats.get("pa", 0)) > 0 or float(item.stats.get("ma", 0)) > 0, "Attack offer has actual attack stats: " + id)
-	for id: String in OFFERS.RARE_DEFENSE + OFFERS.EPIC_DEFENSE:
+	for id: String in OFFERS.SUPPLY_DEFENSE + OFFERS.FORGE_DEFENSE:
 		var item: EquipmentDefinition = catalog[id]
 		check(float(item.stats.get("hp", 0)) > 0, "Defense offer has actual survival stats: " + id)
 	for event in definitions():

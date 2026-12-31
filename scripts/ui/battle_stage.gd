@@ -242,9 +242,6 @@ func begin(sim: BattleSimulation, intro: String, fight: EncounterDefinition = nu
 	marks.update_status(buff_detail)
 	var entry_links := PackedStringArray()
 	for e in sim.events:
-		if e.type == &"team_link" and e.action == 0:
-			entry_links.append(Forecast.link_text(sim,e))
-			_note(e.target,e.badge)
 		if e.type == &"difficulty_triggered": entry_links.append(e.message)
 		if e.type == &"field_order": _note(e.entity,e.label)
 		if e.type == &"control_blocked": _note(e.target,"挡住"+KeywordRuntime.control_name(e))
@@ -254,7 +251,6 @@ func begin(sim: BattleSimulation, intro: String, fight: EncounterDefinition = nu
 		if after[id].status != "": _note(id,after[id].status.get_slice("\n",0))
 	history.append(title+"  "+summary)
 	for link in entry_links: history[-1] += "\n  › 入场  "+link
-	if buff_names != "": history.append(buff_detail)
 	if _encounter != null:
 		var rules := THREAT_INFO.challenge(_encounter,_guard_slot)
 		if _encounter.difficulty > 0:
@@ -283,7 +279,7 @@ func finish(sim: BattleSimulation, outcome: String, caption: String, log_text: S
 	title = "%s    ·    第 %d 回合    ·    共 %d 次出手" % [outcome,round_id,sim.action_number]
 	summary = "打开记录可回看每次出手及其效果"
 	if heart_lost:
-		summary = "可调整布阵、配装或到商店补强，再挑战同一关" if hearts > 0 else "三颗心已耗尽，本次冒险失败"
+		summary = "本关通过，正常领取奖励" if hearts > 0 else "本关奖励照常结算，爱心耗尽后本局结束"
 	if counts.ally + counts.enemy != sim.action_number:
 		history = PackedStringArray([log_text])
 		counts = {&"ally":0,&"enemy":0}
@@ -319,7 +315,7 @@ func _buff_text(e: Dictionary) -> String:
 	if not String(e.get("blocked_reason","")).is_empty():
 		return "%s · %s" % [EncounterBuffCatalog.DATA[e.buff_id][0],e.blocked_reason]
 	var stat := "生命" if e.buff_id in [&"rebirth",&"triage"] else "行动" if e.buff_id == &"impatience" else "气势"
-	return "%s · %s +%d" % [EncounterBuffCatalog.DATA[e.buff_id][0],stat,e.amount]
+	return "%s · %s %+d" % [EncounterBuffCatalog.DATA[e.buff_id][0],e.get("stat",stat),e.amount]
 
 func _relic_text(e: Dictionary) -> String:
 	return Forecast.relic_text(e)
@@ -401,11 +397,6 @@ func play(sim: BattleSimulation, action: Dictionary, events: Array) -> void:
 			&"unit_died": _note(e.entity,"阵亡")
 			&"extra_action_granted":
 				if e.extra_kind not in [&"imprint",&"delayed"]: _note(e.actor,"追加行动")
-			&"team_link":
-				var info := Forecast.link_text(sim,e)
-				links.append(info)
-				highlights.append("%s · %s" % [e.title,e.badge])
-				_logged(reported,e.target,e.badge)
 			&"equipment_morale":
 				var line := Forecast.gear_text(e)
 				details.append(_name_of(e.entity) + " " + line)

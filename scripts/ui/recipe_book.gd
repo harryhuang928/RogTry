@@ -7,7 +7,6 @@ const Guide := preload("res://scripts/ui/field_guide.gd")
 const Recipes := preload("res://scripts/ui/recipe_guide.gd")
 const Patterns := preload("res://scripts/skills/workshop_patterns.gd")
 const RUST := Paper.Journal.RUST
-var team_flow: RunFlowState
 var bag: EquipmentInventory
 var source_uid := -1
 var part := ""
@@ -222,7 +221,7 @@ func _filtered() -> void:
 		else:
 			var loc := Recipes.locations(bag,_items,part,partner)
 			_line(row,loc.short,14,Paper.MUTED if loc.missing else RUST).name = "Availability_" + id
-	_line(_left,"图谱只消耗闲置散件，已穿装备可拖回装备栏。",14,Paper.MUTED)
+	_line(_left,"图谱仅消耗备战栏中的散件。",14,Paper.MUTED)
 
 func _track(button: Button, id: String) -> void:
 	if not _cells.has(id): _cells[id] = []
@@ -280,7 +279,7 @@ func _show(id: String) -> void:
 	head.add_child(title)
 	title.size_flags_horizontal = SIZE_EXPAND_FILL
 	_line(title,result.display_name,25,Paper.JADE).name = "RecipeName"
-	_line(title,result.quality+"成装   ·   "+("已固定" if pinned else "右键或长按固定"),15,Paper.MUTED)
+	_line(title,result.quality+"   ·   "+("已固定" if pinned else "右键或长按固定"),15,Paper.MUTED)
 	var attrs := _line(_right,_stats(result),17,Paper.INK)
 	attrs.size_flags_horizontal = SIZE_EXPAND_FILL
 	attrs.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -317,20 +316,16 @@ func _show(id: String) -> void:
 		var attributes := _line(stack,text,14,Paper.MUTED)
 		attributes.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_line(row,loc.slots[i],15,Paper.JADE if loc.slots[i]=="备战栏" else RUST).name = "Source%d" % i
-	var help: String = loc.hint if loc.hint else "仅消耗备战栏散件，成装不可拆分。"
-	if not loc.hint and not _note:
-		var support := preload("res://scripts/ui/team_link_advice.gd").recipe(team_flow,id)
-		if support: help = "不可拆分  ·  " + support
-	if _note: help = _note + ("  " + loc.hint if loc.hint else "")
-	var status := _line(_right,help,15,RUST if loc.hint else Paper.MUTED)
-	status.name = "RecipeAdvice"
+	var help: String = _note if _note else "仅消耗备战栏散件，成装不可拆分。"
+	var status := _line(_right,help,15,Paper.MUTED)
+	status.name = "RecipeStatus"
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if read_only:
 		_line(_right,"配方预览    ·    不消耗背包中的装备",15,Paper.JADE)
 		return
 	var caption := "合成   ·   "+result.display_name
 	if loc.missing: caption = "材料不足"
-	elif loc.held: caption = "图谱合成需先卸下已穿材料"
+	elif loc.held: caption = "材料已穿戴"
 	var confirm := _button(_right,caption,requested.emit.bind(pair),"ember")
 	confirm.name = "WorkshopConfirm"
 	confirm.disabled = pair.size()!=2

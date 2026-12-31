@@ -116,26 +116,7 @@ func _ready() -> void:
 	morale_fill.bg_color = Color("799eae")
 	_morale.add_theme_stylebox_override("fill", morale_fill)
 
-var _opening: Label
-var _show_energy := false
-
 func present(slot: int, order: int, fighter: BattleUnit, editable: bool, selected: bool, highlighted: bool) -> void:
-	if _opening == null:
-		_opening = Paper.label(self,"",13,Paper.IVORY)
-		_opening.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_opening.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_opening.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_opening.add_theme_constant_override("outline_size",5)
-		_opening.add_theme_color_override("font_outline_color",Color("143631"))
-		_opening.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-		_opening.offset_right = 60
-		_opening.offset_top = 3
-		_opening.offset_bottom = 23
-	_opening.hide()
-	_show_energy = fighter != null and (fighter.team_id == &"ally" or fighter.current_morale >= fighter.ultimate_threshold)
-	if _show_energy:
-		_opening.text = "%d/%d" % [fighter.current_morale,fighter.ultimate_threshold]
-		_opening.add_theme_color_override("font_color",Color("ffe386") if fighter.current_morale >= fighter.ultimate_threshold else Paper.IVORY)
 	_slot = slot
 	_open = order > 0
 	queue_redraw()
@@ -182,7 +163,6 @@ func present(slot: int, order: int, fighter: BattleUnit, editable: bool, selecte
 func set_preparing(value: bool, editing: bool = false) -> void:
 	_paper_mode = value
 	_position_id.visible = value and _fighter_present
-	if _opening != null: _opening.visible = value and _show_energy and not editing
 	queue_redraw()
 	custom_minimum_size = Vector2(112, 126) if not value else Vector2(100, 110)
 	_slot_label.visible = not value or (_open and editing)
@@ -254,9 +234,6 @@ func mark_enemy(tags: String) -> void:
 	mark_order(condensed if " · " in tags else tags)
 	var pixels := _badge.get_theme_font("font").get_string_size(_badge.text,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
 	_badge.offset_left = -maxf(39,pixels+9)
-	# Tall units can also display full opening morale. Keep that number on
-	# the inspection card when multiple status ribbons share the top edge.
-	if _opening != null and pixels > 32: _opening.hide()
 
 
 func show_opponent() -> void:

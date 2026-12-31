@@ -131,20 +131,14 @@ func layouts() -> bool:
 		root.content_scale_size = size
 		await process_frame
 		await process_frame
-		check(battle._buff_button != null and battle._buff_button.name == &"EncounterBuffButton", "Prebattle exposes BUFF button")
-		check(root.get_visible_rect().encloses(battle._buff_button.get_global_rect()), "BUFF button fits viewport")
 		var before_events: Array = battle.simulation.events.duplicate(true)
-		await click(battle._buff_button)
-		await process_frame
-		check(battle._buff_dialog.visible and battle.mode == &"formation", "Mouse opens prebattle BUFF dialog without starting battle")
-		check(not battle._buff_detail.bbcode_enabled and battle._buff_detail.scroll_active, "BUFF text is literal and scrollable")
-		for id in boss.battle_buffs: check(CATALOG.DATA[id][0] in battle._buff_detail.text, "Dialog includes BUFF " + String(id))
-		check(battle._buff_detail.size.x >= 500 and battle._buff_detail.size.y >= 250, "Dialog provides readable detail area")
-		await capture("fixture-boss-buff-dialog-%dx%d" % [size.x, size.y])
-		await click(battle._buff_close)
-		await process_frame
-		await process_frame
-		check(not battle._buff_dialog.visible, "Mouse closes dialog")
+		var marks = battle.formation_ui.marks
+		check(battle.find_child("EncounterBuffButton",true,false)==null, "No redundant buff button")
+		for id in boss.battle_buffs:
+			var badge := marks.get_node("Buff_"+String(id)) as Button
+			check(badge.accessibility_name == CATALOG.DATA[id][0] and root.get_visible_rect().encloses(badge.get_global_rect()),"Icon identifies the effect on screen")
+			check(CATALOG.DATA[id][0] not in battle.formation_ui.effects.text,"No duplicate text")
+		await capture("fixture-boss-buff-icons-%dx%d" % [size.x,size.y])
 		check(battle.simulation.events == before_events and battle.simulation.action_number == 0, "BUFF inspection does not simulate actions")
 	battle.queue_free()
 	await process_frame
@@ -218,11 +212,8 @@ func normal_adventure() -> bool:
 				var battle = ui.battle_view
 				var kind: StringName = ui.flow.current_room_type()
 				var node_id: StringName = ui.flow.current_node_id
-				if battle._buff_button != null:
-					await click(battle._buff_button)
-					check(battle._buff_dialog.visible, "Actual encounter BUFF dialog opens")
+				if battle.formation_ui.marks.visible:
 					await capture("actual-prebattle-%s" % node_id)
-					await click(battle._buff_close)
 				var fight_start := Time.get_ticks_msec()
 				await click(battle._start_button)
 				check(battle.mode == &"battle" and battle.stage.visible, "Mouse starts visible battle playback")

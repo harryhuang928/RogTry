@@ -83,9 +83,9 @@ func run() -> void:
 		var button: Button = marks.get_child(0)
 		var description := inspect(button)
 		check(description.title == EncounterBuffCatalog.DATA[key][0] and not description.command,"Correct buff name "+String(key))
-		check(not description.terms.is_empty() and "应对" in description.body,"Linked terminology and counter "+String(key))
+		check("应对" not in description.body and description.body == description.preview,"Buff facts only "+String(key))
 		distinct[[button.get_node("Insignia").command,button.get_node("Insignia").symbol]] = true
-	check(distinct.size() == 14,"Five flags and nine seals including both triage keys")
+	check(distinct.size() == EncounterBuffCatalog.IDS.size()+5,"Five flags and thirty seals including both triage keys")
 	marks.present(fight)
 	await settle()
 	var drum: Button = marks.get_node("Order_drum")
@@ -117,7 +117,8 @@ func run() -> void:
 	var guard := INFO.guard_for(fight,units)
 	check(guard in [5,8],"Guard uses the strongest non-commander")
 	var facts := INFO.details(fight,guard)
-	for sample in ["首领战败 −2 心","平局 −1 心","复生 ×2","首轮攻击免疫","开箱后首战","额外出手","生命 +90%","双攻 +36%","210%","48.3%","59.5%"]:
+	check("首领战败" not in facts and "210%" not in facts and "震鼓" not in facts,"No duplicate command, combined forecast or extra heart penalty")
+	for sample in ["复生 ×2","首轮攻击免疫","开箱后首战","额外出手","生命 +90%","双攻 +36%"]:
 		check(sample in facts,"Public modifier "+sample)
 	var preview := PREVIEW.new()
 	root.add_child(preview)
@@ -166,7 +167,7 @@ func run() -> void:
 		if event.type != &"difficulty_triggered": continue
 		records += 1
 		check(event.message in history,"Each activation or skip reaches the journal: "+event.message)
-	check(records > 0 and "首领战败 −2 心" in history,"Journal includes difficulty rules and actual events")
+	check(records > 0 and "首领战败 −2 心" not in history,"Journal includes difficulty rules and actual events")
 	b.queue_free()
 	guide.queue_free()
 	await settle()

@@ -17,7 +17,7 @@ func check(value: bool, label: String) -> void:
 func run() -> void:
 	var act: ActDefinition = CONTENT.create_act()
 	check(act.validation_errors().is_empty(), "Third act validates: " + str(act.validation_errors()))
-	check(act.id == &"third_act" and act.rows == 15 and act.columns == 7 and act.treasure_row == 9, "Independent complete chapter")
+	check(act.id == &"third_act" and act.rows + 1 == 11 and act.columns == 7 and act.treasure_row == 9, "Independent complete chapter")
 	check(not act.teaching_encounters_enabled and not act.exam_encounters_enabled and not act.content_encounters_enabled,
 		"No first-act content leaks")
 	check(act.weak_encounters.size() == 8 and act.regular_encounters.size() == 8 and act.elite_encounters.size() == 4 and act.boss_encounters.size() == 2,
@@ -34,7 +34,7 @@ func run() -> void:
 		for character in source.enemy_characters:
 			check(character.definition_id != &"soldier" and character.base_stats.max_hp >= 34000, "No deleted character or first-act weak panel")
 		var kind: StringName = &"boss" if source in act.boss_encounters else &"elite" if source in act.elite_encounters else &"monster"
-		var scaled := act.scaled_encounter(source, 16 if kind == &"boss" else 10, kind)
+		var scaled := act.scaled_encounter(source, act.rows + 1 if kind == &"boss" else 10, kind)
 		check(scaled.description.contains(source.description), "Threat survives chapter scale")
 		summaries.append(simulate(act, scaled))
 	# Healing/seal/pierce belong to the original nexus, not every alternative boss.
@@ -43,7 +43,7 @@ func run() -> void:
 	check(boss_summary.enemy_healing > 0, "Final boss actually heals damage")
 	check(boss_summary.allied_damage > 0, "Final boss deals actual damage")
 	var nexus: EncounterDefinition = act.boss_encounters.filter(func(value: EncounterDefinition) -> bool: return value.id == &"third_final_nexus")[0]
-	var lower_growth := simulate(act, act.scaled_encounter(nexus, 16, &"boss"), true)
+	var lower_growth := simulate(act, act.scaled_encounter(nexus, act.rows + 1, &"boss"), true)
 	check(boss_summary.piercing_hits + lower_growth.piercing_hits > 0, "Final boss actually lands a piercing attack in the B/A fixtures")
 	lower_growth["fixture"] = "2A3B, same equipment and relics"
 	summaries.append(lower_growth)

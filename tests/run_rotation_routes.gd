@@ -158,6 +158,10 @@ func _campaign(label: String) -> bool:
 				_record_shop(cursor,grades)
 				cursor = flow.shop.transactions.size()
 				if not flow.advance_act(flow.run_id,flow.act.id): return false
+			&"imprinting":
+				var choice: Array = flow.workshop.pending_targets.front().duplicate()
+				choice.append(flow.workshop.pending_mark)
+				if not flow.workshop_action("forge",choice,flow.run_id,flow.visit_id,flow.shop.revision,flow.shop.equipment.revision): return false
 			&"shopping":
 				if policy == "blind" and not _buy_blind(): return false
 				if control_kit and not _prepare_control_kit(): return false
@@ -178,6 +182,7 @@ func _campaign(label: String) -> bool:
 				var event := flow.current_event()
 				if event and event.choice_kind != &"" and flow.event_result_text.is_empty():
 					if not _take_event(false): return false
+				if flow.phase == &"imprinting": continue
 				if not flow.complete_room(flow.make_result(&"completed")): return false
 			&"preparing_battle":
 				if not _battle(): return false

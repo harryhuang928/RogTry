@@ -13,6 +13,7 @@ var missing_counts: Dictionary = {}
 var seed: String = ""
 var generator_version: String = ""
 var pruned_nodes: int = 0
+var reserved_groups: Dictionary = {}
 
 
 func get_node(node_id: StringName) -> RunMapNode:

@@ -55,7 +55,7 @@ func run() -> void:
 		check(shop.gold == gold and shop.transactions.is_empty(), "Locking cannot purchase")
 		for i in 3:
 			var icon := view._equipment_cards.get_child(i).find_child("EquipmentBadge",true,false)
-			check(icon.get_meta(QUALITY.KEY) == i, "Gear badge matches definition")
+			check(icon.get_meta(QUALITY.KEY) == mini(i,1), "Gear badge matches definition")
 		view._inspect_owned(4)
 		await capture("quality-market-%d" % width)
 		ui.get_node("FieldGuide").dismiss()
@@ -83,7 +83,7 @@ func run() -> void:
 				check(cell.get_meta(QUALITY.KEY) == shop.owned[owner].grade, "Formation cell matches its owner")
 				check(battle._roster_buttons[owner].get_meta(QUALITY.KEY) == shop.owned[owner].grade, "Bench frame matches field")
 				if owner == 4:
-					for i in 3: check(cell._items[i].get_meta(QUALITY.KEY) == i, "Small equipment frames retain separate tiers")
+					for i in 3: check(cell._items[i].get_meta(QUALITY.KEY) == mini(i,1), "Small equipment frames distinguish parts from completed items")
 			var editor = battle.formation_ui
 			var owner_cell: Button = battle._cells[&"ally"][6]
 			await hover(owner_cell._items[0])

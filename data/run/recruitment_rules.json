@@ -5,7 +5,6 @@
   "offer_slots": 5,
   "opening_c_slots": 3,
   "refresh_base_cost": 1,
-  "refresh_cost_step": 1,
   "battle_gold_base": 10,
   "battle_gold_per_row": 2
 }

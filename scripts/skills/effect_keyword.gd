@@ -57,7 +57,7 @@ func label() -> String:
 	if kind == &"stun": value = "%d%%概率" % roundi(float(parameters.get("chance",1))*100)
 	if kind == &"extra":
 		if parameters.has("damage_bonus"): value += "，本次增伤%d%%" % roundi(float(parameters.damage_bonus)*100)
-		if parameters.get("stun",false): value += "，主目标命中附眩晕，每回合成功1次"
+		if parameters.get("stun",false): value += "，出手前对命中的主目标附加眩晕，每回合成功1次"
 		if parameters.get("precision",false): value += "，普攻改100%物攻/高气未控优先"
 	if kind in [&"power_bonus", &"power_buff"]: return "技能倍率增加%s%s" % [value, "（下一次攻击）" if kind == &"power_buff" else ""]
 	return "[%s(%s)]" % [names.get(kind, kind), value]

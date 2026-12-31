@@ -4,10 +4,10 @@ const RELICS := preload("res://scripts/relics/relic_catalog.gd")
 const KINDS: Array[StringName] = [&"breach_supply", &"quartermaster_conversion", &"last_forge", &"relic_repurposing", &"frontline_loadout", &"final_logistics"]
 const COMMON_DEFENSE: Array[String] = ["C03", "C04", "C05", "C06"]
 const LOADOUT_WEAPONS: Array[String] = ["R01", "R02"]
-const RARE_ATTACK: Array[String] = ["R01", "R02", "R07", "R08", "R09", "R10", "R17"]
-const RARE_DEFENSE: Array[String] = ["R03", "R04", "R05", "R06", "R12", "R13", "R14"]
-const EPIC_ATTACK: Array[String] = ["E01", "E02"]
-const EPIC_DEFENSE: Array[String] = ["E03", "E04", "E06"]
+const SUPPLY_ATTACK: Array[String] = ["R01", "R02", "R07", "R08", "R09", "R10", "R17"]
+const SUPPLY_DEFENSE: Array[String] = ["R03", "R04", "R05", "R06", "R12", "R13", "R14"]
+const FORGE_ATTACK: Array[String] = ["E01", "E02"]
+const FORGE_DEFENSE: Array[String] = ["E03", "E04", "E06"]
 
 static func handles(kind: StringName) -> bool:
 	return kind in KINDS
@@ -18,15 +18,15 @@ static func is_eligible(event: NeutralEventDefinition, flow: RefCounted, row: in
 		&"frontline_loadout":
 			return row >= 4 and not _pool(flow, LOADOUT_WEAPONS).is_empty() and _pool(flow, COMMON_DEFENSE).size() >= 2
 		&"final_logistics":
-			return row >= 4 and not _pool(flow, EPIC_DEFENSE).is_empty() and not _pool(flow, RARE_ATTACK).is_empty() and not _pool(flow, RARE_DEFENSE).is_empty()
+			return row >= 4 and not _pool(flow, FORGE_DEFENSE).is_empty() and not _pool(flow, SUPPLY_ATTACK).is_empty() and not _pool(flow, SUPPLY_DEFENSE).is_empty()
 		&"breach_supply":
-			return not _idle(flow, "普通").is_empty() and not _pool(flow, RARE_ATTACK).is_empty() and not _pool(flow, RARE_DEFENSE).is_empty()
+			return not _idle(flow, "散件").is_empty() and not _pool(flow, SUPPLY_ATTACK).is_empty() and not _pool(flow, SUPPLY_DEFENSE).is_empty()
 		&"quartermaster_conversion":
 			return not _convertible_items(flow).is_empty()
 		&"last_forge":
-			return not _idle(flow, "稀有").is_empty() and not _pool(flow, EPIC_ATTACK).is_empty() and not _pool(flow, EPIC_DEFENSE).is_empty()
+			return not _idle(flow, "成装").is_empty() and not _pool(flow, FORGE_ATTACK).is_empty() and not _pool(flow, FORGE_DEFENSE).is_empty()
 		&"relic_repurposing":
-			return not _exchangeable(flow).is_empty() and not _pool(flow, EPIC_DEFENSE).is_empty()
+			return not _exchangeable(flow).is_empty() and not _pool(flow, FORGE_DEFENSE).is_empty()
 	return false
 
 static func prepare(event: NeutralEventDefinition, flow: RefCounted, rng: RandomNumberGenerator) -> Array[Dictionary]:
@@ -36,39 +36,39 @@ static func prepare(event: NeutralEventDefinition, flow: RefCounted, rng: Random
 			var weapon := String(_draw(_pool(flow, LOADOUT_WEAPONS), rng, ""))
 			var first := String(_draw(_pool(flow, COMMON_DEFENSE), rng, ""))
 			var second := String(_draw(_pool(flow, COMMON_DEFENSE, first), rng, ""))
-			result.append(_purchase(&"focus", "集中补强：一件稀有武器", weapon, event.offer_price, flow))
-			result.append(_bundle([first, second], "分散防护：两件普通防具", event.premium_price, flow))
+			result.append(_purchase(&"focus", "集中补强：一件攻击成装", weapon, event.offer_price, flow))
+			result.append(_bundle([first, second], "分散防护：两件防护散件", event.premium_price, flow))
 		&"final_logistics":
-			var armor := String(_draw(_pool(flow, EPIC_DEFENSE), rng, ""))
-			var weapon := String(_draw(_pool(flow, RARE_ATTACK), rng, ""))
-			var protection := String(_draw(_pool(flow, RARE_DEFENSE), rng, ""))
-			result.append(_purchase(&"focus", "集中防护：一件史诗防具", armor, event.offer_price, flow))
-			result.append(_bundle([weapon, protection], "攻防兼备：两件稀有装备", event.premium_price, flow))
+			var armor := String(_draw(_pool(flow, FORGE_DEFENSE), rng, ""))
+			var weapon := String(_draw(_pool(flow, SUPPLY_ATTACK), rng, ""))
+			var protection := String(_draw(_pool(flow, SUPPLY_DEFENSE), rng, ""))
+			result.append(_purchase(&"focus", "集中防护：一件防护成装", armor, event.offer_price, flow))
+			result.append(_bundle([weapon, protection], "攻防兼备：两件成装", event.premium_price, flow))
 		&"breach_supply":
-			var weapon := String(_draw(_pool(flow, RARE_ATTACK), rng, ""))
-			var armor := String(_draw(_pool(flow, RARE_DEFENSE), rng, ""))
-			var uid := int(_draw(_idle(flow, "普通"), rng, -1))
+			var weapon := String(_draw(_pool(flow, SUPPLY_ATTACK), rng, ""))
+			var armor := String(_draw(_pool(flow, SUPPLY_DEFENSE), rng, ""))
+			var uid := int(_draw(_idle(flow, "散件"), rng, -1))
 			result.append(_purchase(&"buy_weapon", "保留旧物，购入攻击装备", weapon, event.offer_price, flow))
-			result.append(_reforge(&"trade_armor", "交出旧物，补足防护", uid, armor, "普通", event.premium_price, flow))
+			result.append(_reforge(&"trade_armor", "交出旧物，补足防护", uid, armor, "散件", event.premium_price, flow))
 		&"quartermaster_conversion":
 			var uid := int(_draw(_convertible_items(flow), rng, -1))
 			var old_id := _old_id(flow, uid)
-			var weapon := String(_draw(_pool(flow, RARE_ATTACK, old_id), rng, ""))
+			var weapon := String(_draw(_pool(flow, SUPPLY_ATTACK, old_id), rng, ""))
 			var old: EquipmentDefinition = flow.shop.equipment.catalog.get(old_id)
 			var gain := floori(float(old.price) / 2.0) if old != null else 0
-			result.append({"id": &"liquidate", "title": "将旧物变为招募资金", "description": "交出下列闲置装备，获得%d金币；不获得替代装备。\n%s\n实例 #%d" % [gain, _item(flow, old_id), uid], "kind": &"sell", "cost": 0, "gain": gain, "uid": uid, "old_definition": old_id, "old_quality": "稀有"})
-			result.append(_reforge(&"convert_weapon", "支付改装费，转向进攻", uid, weapon, "稀有", event.offer_price, flow))
+			result.append({"id": &"liquidate", "title": "将旧物变为招募资金", "description": "交出下列闲置装备，获得%d金币；不获得替代装备。\n%s\n实例 #%d" % [gain, _item(flow, old_id), uid], "kind": &"sell", "cost": 0, "gain": gain, "uid": uid, "old_definition": old_id, "old_quality": "成装"})
+			result.append(_reforge(&"convert_weapon", "支付改装费，转向进攻", uid, weapon, "成装", event.offer_price, flow))
 		&"last_forge":
-			var uid := int(_draw(_idle(flow, "稀有"), rng, -1))
-			var weapon := String(_draw(_pool(flow, EPIC_ATTACK), rng, ""))
-			var armor := String(_draw(_pool(flow, EPIC_DEFENSE), rng, ""))
-			result.append(_reforge(&"forge_weapon", "将这件旧物铸成武器", uid, weapon, "稀有", event.offer_price, flow))
-			result.append(_reforge(&"forge_armor", "将这件旧物铸成防具", uid, armor, "稀有", event.premium_price, flow))
+			var uid := int(_draw(_idle(flow, "成装"), rng, -1))
+			var weapon := String(_draw(_pool(flow, FORGE_ATTACK, _old_id(flow,uid)), rng, ""))
+			var armor := String(_draw(_pool(flow, FORGE_DEFENSE, _old_id(flow,uid)), rng, ""))
+			result.append(_reforge(&"forge_weapon", "将这件旧物铸成武器", uid, weapon, "成装", event.offer_price, flow))
+			result.append(_reforge(&"forge_armor", "将这件旧物铸成防具", uid, armor, "成装", event.premium_price, flow))
 		&"relic_repurposing":
 			var old_id := StringName(_draw(_exchangeable(flow), rng, &""))
 			var new_id := StringName(_draw(RELICS.exchange_candidates(old_id, flow.relic_ids), rng, &""))
 			result.append({"id": &"retune_relic", "title": "替换遗物，调整全队配合", "description": "支付%d金币并失去：\n%s\n\n获得同品级或更低品级遗物：\n%s\n新效果从下一场战斗生效。" % [event.offer_price, _relic(old_id), _relic(new_id)], "kind": &"relic", "cost": event.offer_price, "old_relic": old_id, "new_relic": new_id})
-			var armor := String(_draw(_pool(flow, EPIC_DEFENSE), rng, ""))
+			var armor := String(_draw(_pool(flow, FORGE_DEFENSE), rng, ""))
 			result.append(_purchase(&"retain_and_equip", "保留遗物，补强单人承伤", armor, event.premium_price, flow))
 	result.append({"id": &"leave", "title": "保留资源离开", "description": "不消耗金币或资产，无收益离开。", "kind": &"leave", "cost": 0})
 	return result
@@ -96,8 +96,8 @@ static func _idle(flow: RefCounted, quality: String) -> Array[int]:
 
 static func _convertible_items(flow: RefCounted) -> Array[int]:
 	var result: Array[int] = []
-	for uid in _idle(flow, "稀有"):
-		if not _pool(flow, RARE_ATTACK, _old_id(flow, uid)).is_empty(): result.append(uid)
+	for uid in _idle(flow, "成装"):
+		if not _pool(flow, SUPPLY_ATTACK, _old_id(flow, uid)).is_empty(): result.append(uid)
 	return result
 
 static func _exchangeable(flow: RefCounted) -> Array[StringName]:

@@ -106,7 +106,7 @@ func _inspect(key: String, command: bool) -> Dictionary:
 		title = data[0]
 		caption = "敌方词条  ·  仅本场生效"
 		preview = String(data[1]).replace("；下方属性已计入","，已计入面板")
-		full = preview + "\n\n" + SHEET.title("应对") + "    " + data[2]
+		full = preview
 	var terms := {}
 	var body := _linked(full,terms)
 	return {"title":title,"caption":caption,"preview":_linked(preview,terms),"body":body,"terms":terms,

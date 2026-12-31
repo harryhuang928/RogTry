@@ -76,9 +76,11 @@ func transaction_tests() -> void:
 	var before := f.shop.gold
 	var shop_version := f.shop.revision
 	var revision := bag.revision
+	f.formation_memory = {"十字阵":{2:target},"燕尾阵":{3:target,4:f.shop.owned.keys()[1]}}
 	check(not f.sell_character(target,shop_version,revision-1,f.run_id,f.visit_id), "reject stale gear")
 	check(f.sell_character(target,shop_version,revision,f.run_id,f.visit_id), "sell hero")
 	check(f.shop.gold == before+10 and bag.instances[uid].owner==-1 and not target in f.player_layout.values() and not f.player_promotions.has(target), "refund and unequip")
+	check(f.formation_memory["十字阵"].is_empty() and f.formation_memory["燕尾阵"].keys()==[4],"Sale removes the unit from every saved layout")
 	check(not f.sell_character(target,shop_version,revision,f.run_id,f.visit_id),"no double refund")
 	check(not f.sell_character(f.shop.owned.keys()[0],f.shop.revision,bag.revision,f.run_id,f.visit_id),"last hero retained")
 	var hero: int = f.shop.owned.keys()[0]
@@ -113,7 +115,10 @@ func maps() -> void:
 			var high := ActMapGenerator.generate(chapters[i],key,i==0,40)
 			check(low.is_valid() and high.is_valid() and low.nodes.size()==high.nodes.size(),"paired maps valid")
 			check(high.targets.elite == 5 and high.actual_counts.elite >= low.actual_counts.elite,"increased pressure")
+			check(high.get_node(high.boss_id).row == 13 - i, "Boss is the last numbered stop")
+			check(high.get_node(high.entry_id).row == 0 and high.fixed_counts.treasure == 1, "Entry excluded, fixed cache retained")
 			for n: RunMapNode in high.nodes.values():
+				if n.encounter != null: check_medium(n.encounter, int(i > 0 or n.map_type == &"boss"))
 				var prior := low.get_node(n.id)
 				check(n.children==prior.children and n.parents==prior.parents, "same route")
 				if n.map_type == prior.map_type: continue
@@ -122,17 +127,38 @@ func maps() -> void:
 	print("EXTRA_ELITES ",actual)
 	for n in actual: check(n>0,"added elites in every act")
 
+func check_medium(fight: EncounterDefinition, expected: int) -> void:
+	var count := 0
+	for hero in fight.enemy_characters:
+		if hero.profession == CharacterDefinition.Profession.SPIRIT_MEDIUM: count += 1
+	check(count == expected, "Spirit medium count for %s, chapter %d" % [fight.id, fight.challenge_chapter])
+
+func check_chapter_enemies(f: RunFlowState) -> void:
+	var saved_odds := f.unknown_odds
+	var saved_rng := f._unknown_rng.state
+	f.unknown_odds = {&"monster":1.0, &"treasure":0.0, &"shop":0.0}
+	for n: RunMapNode in f.map.nodes.values():
+		if n.encounter != null:
+			check_medium(n.encounter, int(f.act_index > 0 or n.map_type == &"boss"))
+		elif n.map_type == &"unknown":
+			var revealed := f._resolve_room(n)
+			check(revealed.get(&"type") == &"monster" and n.resolved_encounter == null, "Probe a hidden battle without publishing it")
+			if revealed.has(&"encounter"): check_medium(revealed.encounter, int(f.act_index > 0))
+	f.unknown_odds = saved_odds
+	f._unknown_rng.state = saved_rng
+
 func levels() -> void:
 	check(RULE.rank_name(37)=="A3-07" and RULE.rank_name(90)=="A8-10" and RULE.rank_name(100)=="A8-20","rank notation")
 	check(RULE.unlocked(10,10,3)==13 and RULE.unlocked(10,9,2)==11 and RULE.unlocked(75,9,2)==75 and RULE.unlocked(99,99,3)==100,"uncapped steps and no regression")
-	for level in [9,10,19,20,29,30,49,50,79,80,89,90,99,100]:
+	for level in [0,9,10,19,20,29,30,49,50,79,80,89,90,99,100]:
 		var f := RunFlowState.new()
 		check(f.start_campaign(acts(),"camp-audit",level), "campaign at %d" % level)
 		for i in 3:
+			check_chapter_enemies(f)
 			choose(f,3-i if level>=80 else 3)
 			if i==0: starter(f)
 			check(f.relic_ids.filter(func(id):return id in RunFlowState.RELICS.OPENING).size()==(i+1 if level>=80 else 1),"opener stacking")
-			var prices := [1,3,4] if level>=20 and i>0 else [1,2,3]
+			var prices := [2,4,8] if level>=20 and i>0 else [1,2,4]
 			for cost in prices:
 				check(f.shop.refresh_cost()==cost and f.refresh_shop(f.shop.revision,f.run_id),"refresh tariff")
 			leave(f)
@@ -145,7 +171,10 @@ func levels() -> void:
 				var buffs := n.encounter.battle_buffs
 				check(buffs.size()==count, "elite buff count")
 				if count==2 and buffs.size()==2:
-					check(buffs[1] == (&"triage" if buffs[0] in [&"damage",&"impatience"] else &"impatience"),"elite pair")
+					var replay := n.encounter.duplicate(true) as EncounterDefinition
+					replay.battle_buffs.resize(1)
+					RULE.add_elite_buff(replay, f.root_seed, n.id)
+					check(buffs[0] != buffs[1] and replay.battle_buffs == buffs, "two distinct repeatable elite buffs")
 			check(f._open_node(node_of(f,&"treasure")), "open treasure")
 			var offers := f.event_choices()
 			check(offers.size()==6 and offers==f.event_choices(), "both trays frozen")
@@ -179,9 +208,11 @@ func levels() -> void:
 			leave(f)
 			check(f._open_node(f.map.get_node(f.map.boss_id)) and not f.current_encounter().after_cache,"only one marked combat")
 			if i==2:
+				var before := f.shop.gold
 				settle(f,&"defeat")
-				check(f.hearts==(1 if level>=90 else 2) and f.phase==&"preparing_battle","boss cost")
-			settle(f,&"victory")
+				check(f.hearts==2 and f.phase==&"won" and f.shop.gold == before + f.last_gold_reward, "Final boss loss with hearts clears and pays")
+			else:
+				settle(f,&"victory")
 			if i<2:
 				leave(f)
 				check(f.advance_act(f.run_id,f.act.id),"advance")
@@ -209,8 +240,12 @@ func levels() -> void:
 			leave(f)
 			f.hearts = start
 			f._open_node(f.map.get_node(f.map.boss_id))
+			var before := f.shop.gold
+			var due := f.battle_gold(f.map.get_node(f.map.boss_id), &"boss")
 			settle(f,outcome)
-			check(f.hearts==maxi(0,start-(1 if outcome==&"draw" else 2)) and (f.phase==&"lost")== (f.hearts==0), "boss payment at %d" % start)
+			check(f.hearts==maxi(0,start-1) and (f.phase==&"lost")== (f.hearts==0), "boss payment at %d" % start)
+			check(f.shop.gold==before+due and f.map.boss_id in f.completed_nodes, "Even the fatal stop clears and pays once")
+			check(f.shop.is_open == (start > 1), "Terminal loss cannot lead to another shop")
 
 func ui_case() -> void:
 	var ui = UI.instantiate()
@@ -235,13 +270,17 @@ func ui_case() -> void:
 	shop.sync()
 	await shot("03-shop")
 	var first: int = f.shop.owned.keys()[0]
-	var sale = shop.find_child("Sell_%d"%first,true,false)
-	check(sale!=null and not sale.disabled, "sell action for owned hero")
+	check(shop.find_child("Sell_%d"%first,true,false)==null,"No sale on portrait")
+	shop._inspect_owned(first)
+	var sale = ui.get_tree().get_first_node_in_group("field_guides").sale_button
+	check(sale!=null and sale.is_visible_in_tree() and not sale.disabled, "sell action for owned hero")
+	await shot("03b-owned")
 	sale.pressed.emit()
 	await shot("04-sell")
 	shop._sale_dialog.canceled.emit()
 	shop._sale_dialog.hide()
 	check(f.shop.owned.size()==2 and f.shop.gold==20,"cancel sale")
+	shop._inspect_owned(first)
 	sale.pressed.emit()
 	shop._sale_dialog.get_ok_button().pressed.emit()
 	await frames()
@@ -252,6 +291,7 @@ func ui_case() -> void:
 	for window in shop.gear.find_children("*","Window",true,false):
 		if window.visible: window.hide()
 	shop.leave_shop()
+	ui.get_node("%OverviewButton").button_pressed = true
 	await shot("06-map")
 	var chest := node_of(f,&"treasure")
 	check(f._open_node(chest),"visit treasure")
@@ -277,26 +317,43 @@ func ui_case() -> void:
 	ui._sync()
 	await shot("09-boss")
 	var battle = ui.battle_view
-	check(battle.defeat_cost==2 and f.current_encounter().after_cache,"boss preview")
+	check(battle.run_hearts==3 and f.current_encounter().after_cache,"boss preview")
 	battle.start_battle()
 	battle.get_node("ActionTimer").stop()
 	for i in 1000:
 		if battle.mode!=&"battle": break
 		battle._advance_battle()
-	check(f.get_pending_result().outcome==&"defeat" and battle.stage.hearts==1, "actual defeat previews two hearts")
+	check(f.get_pending_result().outcome==&"defeat" and battle.stage.hearts==2 and battle.stage.hearts_spent==1 and f.hearts==3, "actual defeat previews one heart spent")
 	await shot("10-penalty")
+	var balance := f.shop.gold
 	battle.stage.exit_button.pressed.emit()
-	await shot("11-retry")
-	check(f.hearts==1 and f.current_encounter().after_cache,"retry one heart")
-	battle = ui.battle_view
-	battle.start_battle()
-	battle.get_node("ActionTimer").stop()
-	for i in 1000:
-		if battle.mode!=&"battle": break
-		battle._advance_battle()
-	battle.stage.exit_button.pressed.emit()
+	await shot("11-payout")
+	check(f.hearts==2 and f.phase==&"shopping" and f.shop.gold==balance+f.last_gold_reward and f.last_gold_reward>0, "Two hearts with full boss payout")
+	for chapter in [1,2]:
+		ui.shop_view.leave_shop()
+		check(f.phase==&"between_acts" and "首领关已通过" in ui._room_text.text, "Defeat still passes the boss gate")
+		ui.continue_room()
+		choose(f,3-chapter)
+		ui._sync()
+		ui.shop_view.leave_shop()
+		ui.get_node("%OverviewButton").button_pressed = true
+		await shot("map-act-%d" % (chapter+1))
+		check(f.act_index==chapter and f._open_node(f.map.get_node(f.map.boss_id)), "Next boss")
+		ui.selected_id = f.current_node_id
+		ui._open_battle()
+		ui._sync()
+		battle = ui.battle_view
+		battle.start_battle()
+		battle.get_node("ActionTimer").stop()
+		for step in 1000:
+			if battle.mode!=&"battle": break
+			battle._advance_battle()
+		check(f.get_pending_result().outcome==&"defeat", "Real defeat in a different chapter")
+		balance = f.shop.gold
+		battle.stage.exit_button.pressed.emit()
+		check(f.hearts == 2-chapter and f.shop.gold == balance+f.last_gold_reward, "One heart per distinct boss with payout")
 	await shot("12-loss")
-	check(f.phase==&"lost" and ui.progress.highest==100 and ui.settlement.highest==100,"no downgrade")
+	check(f.phase==&"lost" and not f.shop.is_open and ui.progress.best_clear==-1 and ui.progress.highest==100 and ui.settlement.highest==100,"no downgrade")
 	ui.map_ui.lobby_button.pressed.emit()
 	await frames()
 	ui.progress.highest = 10
@@ -327,7 +384,7 @@ func ui_case() -> void:
 	ui.queue_free()
 	await frames()
 
-func standard_retry() -> void:
+func standard_losses() -> void:
 	var ui = UI.instantiate()
 	root.size = Vector2i(1280,720)
 	root.content_scale_size = root.size
@@ -352,6 +409,14 @@ func standard_retry() -> void:
 		if f.phase==&"lost": break
 		if f.phase==&"shopping":
 			ui.shop_view.leave_shop()
+		elif f.phase==&"imprinting":
+			ui._sync()
+			var pick: Array = f.workshop.pending_targets.front()
+			var mark_button := ui.imprint_view.find_child("Imprint_%d_%s"%pick,true,false) as Button
+			check(mark_button != null and not mark_button.disabled,"Available random mark")
+			mark_button.pressed.emit()
+			await shot("reward-imprint")
+			ui.imprint_view._confirm.pressed.emit()
 		elif f.phase==&"choosing":
 			ui.select_node(f.get_available_nodes()[0])
 			ui.confirm_enter()
@@ -361,7 +426,7 @@ func standard_retry() -> void:
 					if offer.enabled:
 						check(f.choose_event(offer.id,f.run_id,f.visit_id),"Claim available event option")
 						break
-			ui.continue_room()
+			if f.phase == &"in_room": ui.continue_room()
 		elif f.phase==&"preparing_battle":
 			var battle = ui.battle_view
 			var node := f.current_node_id
@@ -380,9 +445,9 @@ func standard_retry() -> void:
 			battle.stage.exit_button.pressed.emit()
 			check(f.hearts==3-losses, "Exactly one heart per confirmed standard loss")
 			if result.costs_heart():
-				check(f.shop.gold==gold and f.current_node_id==node, "No payout or advancement on retry")
+				check(f.shop.gold==gold+f.last_gold_reward and f.last_gold_reward>0 and node in f.completed_nodes, "Clear and pay even when losing the last heart")
 				check(not f.complete_room(result), "Stale confirmation cannot cost a second heart")
-				if losses<3: check(f.phase==&"preparing_battle", "Still able to prepare")
+				if losses<3: check(f.phase in [&"shopping",&"imprinting"], "Proceed through normal rewards")
 		else:
 			break
 	check(losses==3 and f.hearts==0 and f.phase==&"lost", "Exhaust the actual run after three losses")
@@ -398,7 +463,7 @@ func run() -> void:
 		transaction_tests()
 		maps()
 		levels()
-	await standard_retry()
+	await standard_losses()
 	await ui_case()
 	print("JOURNEY_UPGRADE_TESTS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)

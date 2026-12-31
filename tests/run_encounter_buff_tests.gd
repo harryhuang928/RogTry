@@ -22,7 +22,7 @@ func check(condition: bool, message: String) -> void:
 		push_error("Encounter BUFF: " + message)
 
 func run() -> void:
-	var cases: Array[StringName] = [&"catalog_contract", &"map_binding", &"snapshot_and_vitality", &"initiative_and_reset", &"final_damage", &"bastion_rounds", &"rebirth_lifecycle", &"impatience_boundary", &"impatience_support_extra_miss", &"fervor_normal_only", &"triage_windows", &"all_triples"]
+	var cases: Array[StringName] = [&"catalog_contract", &"map_binding", &"snapshot_and_vitality", &"initiative_and_reset", &"final_damage", &"bastion_rounds", &"rebirth_lifecycle", &"impatience_boundary", &"impatience_support_extra_miss", &"fervor_normal_only", &"triage_windows", &"all_triples", &"expanded_interactions"]
 	for method in cases:
 		if call(method) != true:
 			failures += 1
@@ -82,7 +82,7 @@ func finish_bounded(sim: BattleSimulation) -> void:
 	check(sim.phase == &"finished" and sim.result in [&"ally", &"enemy", &"draw"], "battle terminates with legal outcome within 1000 opportunities")
 
 func catalog_contract() -> bool:
-	check(CATALOG.IDS.size() == 9, "nine authored BUFFs")
+	check(CATALOG.IDS.size() == 30, "thirty authored BUFFs")
 	var covered := {}
 	for seed_value in range(80):
 		for count in [1, 3]:
@@ -99,7 +99,7 @@ func catalog_contract() -> bool:
 				unique[id] = true
 				covered[id] = true
 			check(not CATALOG.describe(rolled).is_empty(), "selected effects have readable description")
-	check(covered.size() == 9, "seed sweep reaches all nine effects")
+	check(covered.size() == CATALOG.IDS.size(), "seed sweep reaches all effects")
 	var empty_rng := RandomNumberGenerator.new()
 	var previous := empty_rng.state
 	check(CATALOG.roll(0, empty_rng).is_empty() and empty_rng.state == previous, "empty selection consumes no randomness")
@@ -111,7 +111,7 @@ func map_binding() -> bool:
 	var disabled := ACT.duplicate(true) as ActDefinition
 	disabled.encounter_buffs_enabled = false
 	var covered := {}
-	for seed_index in range(12):
+	for seed_index in range(28):
 		var seed_text := "buff-contract-%d" % seed_index
 		var a := ActMapGenerator.generate(ACT, seed_text)
 		var b := ActMapGenerator.generate(ACT, seed_text)
@@ -134,7 +134,7 @@ func map_binding() -> bool:
 			var first := PUBLIC.describe_encounter(node.encounter, ACT.battle_rules)
 			check(first == PUBLIC.describe_encounter(node.encounter, ACT.battle_rules) and node.encounter.battle_buffs == saved, "repeated preview is read-only")
 			for id in ids: covered[id] = true
-	check(covered.size() == 9, "official nodes collectively cover pool")
+	check(covered.size() == CATALOG.IDS.size(), "official nodes collectively cover pool")
 	for pool in [ACT.elite_encounters, ACT.boss_encounters, ACT.regular_encounters]:
 		for e: EncounterDefinition in pool: check(e.battle_buffs.is_empty(), "authored reusable template never receives rolled effects")
 	return true
@@ -351,5 +351,40 @@ func all_triples() -> bool:
 				check(first.events == second.events and first.result == second.result, "three-BUFF battle replays byte-equivalent event values")
 				check(first.action_number < 500, "triple cannot create unbounded action chain")
 				combinations += 1
-	check(combinations == 84, "all C(9,3) distinct combinations exercised")
+	check(combinations == 84, "original C(9,3) distinct combinations exercised")
+	return true
+
+
+func expanded_interactions() -> bool:
+	const RELICS := preload("res://scripts/relics/relic_catalog.gd")
+	const ICONS := preload("res://scripts/ui/expedition_symbols.gd")
+	for id in ICONS.DESIGNS.keys() + ICONS.SEALS.keys():
+		var texture := ICONS.icon(id)
+		check(texture != null and texture.get_width() == 192, "Emblem for " + id)
+	for i in CATALOG.IDS.size():
+		var ids: Array[StringName] = [CATALOG.IDS[i], CATALOG.IDS[(i+7)%30], CATALOG.IDS[(i+13)%30]]
+		var relics: Array[StringName] = []
+		for j in 4: relics.append(RELICS.RUN[(i*4+j)%RELICS.RUN.size()])
+		var squads := {2:recruit(&"enemy",2), 8:recruit(&"enemy",8)}
+		for unit: RunUnit in squads.values(): unit.encounter_buffs = ids.duplicate()
+		var battle := BattleSimulation.new()
+		battle.rules = RULES.duplicate(true)
+		battle.formation = FORMATION
+		check(battle.start({2:recruit(&"ally",2), 4:recruit(&"ally",4)}, squads, i+465, relics), "Mixed encounter")
+		finish_bounded(battle)
+	var sim := begin([&"siphon", &"molt", &"surge"])
+	var effects = sim.encounter_buff_runtime
+	var actor: BattleUnit = sim.relic_runtime.allies()[0]
+	var foe: BattleUnit = effects.enemies()[0]
+	var cap := foe.get_stats().max_hp
+	foe.apply_damage(ceili(cap * 0.7))
+	var before := foe.current_hp
+	effects.on_hit(foe, 1, 1)
+	effects.on_hit(foe, 1, 2)
+	check(foe.current_hp == before + ceili(cap * 0.09) and triggers(sim, &"surge").size() == 1 and triggers(sim, &"molt").size() == 1,
+		"One cleanse and extra action per threshold %s" % [str([before, foe.current_hp, cap, triggers(sim, &"surge").size()])])
+	actor.gain_morale(100)
+	var balance := actor.current_morale
+	for i in 9: effects.after_action(actor, false, i, [{"hp_lost":12}, {"hp_lost":7}])
+	check(actor.current_morale == balance - 48 and effects.siphons == 6, "One drain per action, six maximum")
 	return true

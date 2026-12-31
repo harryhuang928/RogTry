@@ -4,6 +4,7 @@ extends Resource
 @export var id: StringName = &"prototype_act"
 @export var display_name: String = "试炼之路"
 @export var columns: int = 7
+## Number of route stops between the unnumbered entry and the final boss.
 @export var rows: int = 15
 @export var path_count: int = 7
 @export var treasure_row: int = 9
@@ -83,6 +84,20 @@ func scaled_encounter(source: EncounterDefinition, row: int, kind: StringName, s
 	if source.has_meta(&"content_threat"): result.description += "\n" + String(source.get_meta(&"content_threat"))
 	result.description += "\n敌方上阵 %d 人" % result.enemy_slots.size()
 	return result
+
+
+## Use the authored chapter even when loading a single act for a preview.
+func configure_lineup(fight: EncounterDefinition, node: RunMapNode, level: int, seed_text: String, kind: StringName) -> void:
+	if not recruitment_act: return
+	var chapter := [&"first_act", &"second_act", &"third_act"].find(id) + 1
+	if chapter > 0: fight.configure_challenge(level, chapter, node.row, kind, seed_text, node.id)
+
+
+func event_pool() -> Array[NeutralEventDefinition]:
+	var pool := events.duplicate()
+	if recruitment_act:
+		pool.append_array(preload("res://scripts/run/route_events.gd").for_act(id))
+	return pool
 
 
 func encounter_pool(kind: StringName, row: int) -> Array[EncounterDefinition]:
@@ -177,7 +192,7 @@ func validation_errors() -> Array[String]:
 	if events.is_empty():
 		errors.append("Act event pool cannot be empty")
 	var event_ids: Array[StringName] = []
-	for event in events:
+	for event in event_pool():
 		if event == null:
 			errors.append("Act event pool contains null")
 			continue

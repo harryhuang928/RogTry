@@ -88,12 +88,12 @@ func _boss_rosters() -> void:
 	var fought := 0
 	for depth in acts.size():
 		var act := acts[depth]
-		for authored in act.encounter_pool(&"boss", 16):
-			var fight := act.scaled_encounter(authored, 16, &"boss")
+		for authored in act.encounter_pool(&"boss", act.rows + 1):
+			var fight := act.scaled_encounter(authored, act.rows + 1, &"boss")
 			var core := fight.enemy_slots.find(expected[authored.id])
 			var signature := fight.enemy_characters[core].ultimate_skill.skill_id
 			for level in [0, 9, 10, 34, 35, 64, 65, 69, 70, 80, 100]:
-				fight.configure_challenge(level, depth+1, 16, &"boss", "roster", &"end")
+				fight.configure_challenge(level, depth+1, act.rows + 1, &"boss", "roster", &"end")
 				var party := fight.create_party()
 				check(not party.is_empty() and fight.boss_slot == expected[authored.id], "Authored boss identity")
 				if party.is_empty(): continue
@@ -121,13 +121,13 @@ func _boss_rosters() -> void:
 				check(sim.run_to_end() in [&"ally", &"enemy", &"draw"], "Boss finishes with a real combat result")
 				fought += 1
 		for kind: StringName in [&"monster", &"elite"]:
-			var ordinary := act.scaled_encounter(act.encounter_pool(kind, 11)[0], 11, kind)
-			ordinary.configure_challenge(70, depth+1, 11, kind, "stable", &"next")
+			var ordinary := act.scaled_encounter(act.encounter_pool(kind, 8)[0], 8, kind)
+			ordinary.configure_challenge(70, depth+1, 8, kind, "stable", &"next")
 			var slot := ordinary.rebirth_slot
 			check((slot in ordinary.enemy_slots) == (depth > 0), "Rebirth on all later battle types")
 			var roster_before := ordinary.create_party()
-			check(roster_before.values().filter(func(recruit): return recruit.profession == CharacterDefinition.Profession.SPIRIT_MEDIUM).size() <= int(depth > 0), "No early or duplicate enemy medium")
-			ordinary.configure_challenge(70, depth+1, 11, kind, "stable", &"next")
+			check(roster_before.values().filter(func(recruit): return recruit.profession == CharacterDefinition.Profession.SPIRIT_MEDIUM).size() == int(depth > 0), "One medium after the first boss, none before")
+			ordinary.configure_challenge(70, depth+1, 8, kind, "stable", &"next")
 			var repeated := ordinary.create_party()
 			check(slot == ordinary.rebirth_slot and not repeated.is_empty(), "Stable challenge draw")
 			for pos in roster_before:
@@ -230,8 +230,8 @@ func _player_preview() -> void:
 	var context := RoomResult.new()
 	context.player_promotions = {2:{"grade":3, "tier":2, "route":"B"}}
 	context.available_roster.assign([2])
-	var first := FIRST.scaled_encounter(FIRST.encounter_pool(&"boss",16)[0], 16, &"boss")
-	first.configure_challenge(0, 1, 16, &"boss", "test", &"boss")
+	var first := FIRST.scaled_encounter(FIRST.encounter_pool(&"boss",FIRST.rows + 1)[0], FIRST.rows + 1, &"boss")
+	first.configure_challenge(0, 1, FIRST.rows + 1, &"boss", "test", &"boss")
 	ui.configure_run(first, {2:2}, 42, context)
 	root.add_child(ui)
 	await process_frame

@@ -12,8 +12,8 @@ static var _styles: Dictionary = {}
 
 static func tier(quality: String) -> int:
 	match quality:
-		"普通", "common", "C": return 0
-		"稀有", "rare", "B": return 1
+		"散件", "普通", "common", "C": return 0
+		"成装", "稀有", "rare", "B": return 1
 		"史诗", "epic", "A": return 2
 		"S": return 3
 	return -1

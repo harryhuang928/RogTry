@@ -53,7 +53,7 @@ func open_event(flow: RunFlowState, kind: StringName, row: int = 6) -> bool:
 	return flow._open_node(node)
 
 func setup_assets(flow: RunFlowState) -> void:
-	flow.shop.equipment.acquire(EVENTS.equipment_pool(flow, "普通")[0])
+	flow.shop.equipment.acquire(EVENTS.equipment_pool(flow, "散件")[0])
 	flow.relic_ids.append(&"march_drum")
 
 func proposal(flow: RunFlowState, id: StringName) -> Dictionary:
@@ -159,7 +159,7 @@ func test_recruitment() -> bool:
 
 func test_equipment() -> bool:
 	var flow := fresh()
-	var id := EVENTS.equipment_pool(flow, "普通")[0]
+	var id := EVENTS.equipment_pool(flow, "散件")[0]
 	var uid := flow.shop.equipment.acquire(id)
 	check(open_event(flow, &"equipment_recovery"), "Recovery opens")
 	check(flow.move_equipment(uid, 0, 0, flow.shop.equipment.revision, flow.run_id), "Equip displayed item while event open")

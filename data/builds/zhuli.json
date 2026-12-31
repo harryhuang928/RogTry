@@ -94,19 +94,18 @@
         "skill": "basic",
         "form": "spirit"
       },
-      "insight": {
-        "trigger": "control_blocked",
+      "controlled_damage": {
+        "trigger": "damage",
         "target": {
-          "mode": "recipient",
+          "mode": "self",
           "count": 1
         },
         "effect": {
-          "kind": "drain",
-          "amount": 15
+          "kind": "damage_bonus",
+          "amount": 0.2
         },
-        "limit": {
-          "scope": "action",
-          "count": 1
+        "condition": {
+          "target_controlled": true
         }
       }
     }
@@ -150,18 +149,19 @@
   "B": [
     {
       "bindings": {
-        "controlled_damage": {
-          "trigger": "damage",
+        "insight": {
+          "trigger": "control_blocked",
           "target": {
-            "mode": "self",
+            "mode": "recipient",
             "count": 1
           },
           "effect": {
-            "kind": "damage_bonus",
-            "amount": 0.2
+            "kind": "drain",
+            "amount": 15
           },
-          "condition": {
-            "target_controlled": true
+          "limit": {
+            "scope": "action",
+            "count": 1
           }
         }
       },
@@ -170,9 +170,18 @@
     {
       "bindings": {
         "insight": {
+          "trigger": "control_blocked",
+          "target": {
+            "mode": "recipient",
+            "count": 1
+          },
           "effect": {
             "kind": "drain",
             "amount": 25
+          },
+          "limit": {
+            "scope": "action",
+            "count": 1
           }
         },
         "ban_heal": {

@@ -49,6 +49,7 @@ var relic_view: PanelContainer
 var _relic_button: HBoxContainer
 var _relic_notice_key := ""
 var event_view: PanelContainer
+var imprint_view := preload("res://scripts/ui/imprint_choice.gd").new()
 var map_ui: Node
 
 
@@ -90,6 +91,8 @@ func _ready() -> void:
 	map_ui = preload("res://scripts/ui/map_interaction.gd").new()
 	add_child(map_ui)
 	map_ui.setup(self)
+	add_child(imprint_view)
+	imprint_view.finished.connect(_sync)
 	_map_view.node_selected.connect(_activate_map_node)
 	_map_view.node_previewed.connect(select_node)
 	_map_view.formation_requested.connect(map_ui.show_formation)
@@ -264,7 +267,7 @@ func _equipment_changed() -> void:
 func _open_battle() -> void:
 	battle_view = BATTLE_SCENE.instantiate() as Control
 	battle_view.configure_run(flow.current_encounter(), flow.player_layout, flow.battle_seed(), flow.make_result(&"completed"), flow.hearts)
-	battle_view.defeat_cost = flow.boss_penalty()
+	battle_view.formation_memory = flow.formation_memory
 	if act.formation != null:
 		battle_view.formation = flow.active_formation()
 	if act.battle_rules != null:
@@ -297,8 +300,6 @@ func _on_battle_confirmed(result: RoomResult) -> void:
 	if not flow.complete_room(result):
 		return
 	_dispose_battle()
-	if flow.phase == &"preparing_battle":
-		_open_battle()
 	_sync()
 	var available := flow.get_available_nodes()
 	if not available.is_empty():
@@ -365,6 +366,15 @@ func _apply_map_focus() -> void:
 
 func _sync() -> void:
 	act = flow.act
+	if flow.phase == &"imprinting":
+		shop_view.hide()
+		event_view.hide()
+		_map_layout.hide()
+		%BattleHost.hide()
+		move_child(imprint_view, get_child_count()-1)
+		imprint_view.present(flow)
+		return
+	imprint_view.hide()
 	%ChapterLabel.text = act.display_name if act != null else "章节配置缺失"
 	if not flow.campaign_acts.is_empty():
 		%ChapterLabel.text += "   ·   " + CHALLENGE.label(flow.difficulty)
@@ -399,7 +409,7 @@ func _sync() -> void:
 	var current := flow.inspect_node(flow.current_node_id)
 	if current != null:
 		depth = clampi(current.row, 0, row_count)
-	%ProgressLabel.text = "第 %02d / %02d 层  ·  已完成 %d 个节点" % [depth, row_count, flow.completed_nodes.size()]
+	%ProgressLabel.text = "第 %02d / %02d 关" % [depth, row_count] if depth > 0 else "幕首  ·  共 %d 关" % row_count
 	_map_view.update_state(flow, selected_id)
 	_enter.disabled = selected_id not in flow.get_available_nodes()
 	_room_panel.visible = flow.phase in [&"in_room", &"between_acts", &"won", &"lost", &"error"]
@@ -431,13 +441,13 @@ func _sync() -> void:
 	elif flow.phase == &"between_acts":
 		_room_title.text = act.display_name + " · 已通过"
 		_continue.text = "进入 · " + flow.campaign_acts[flow.act_index + 1].display_name
-		_room_text.text = "首领已击败。剩余爱心、队伍、金币、装备、遗物与牌库带入下一幕。\n\n" + flow.summary_text()
+		_room_text.text = "首领关已通过。剩余爱心、队伍、金币、装备、遗物与牌库带入下一幕。\n\n" + flow.summary_text()
 	elif flow.phase in [&"won", &"lost"]:
 		if settlement.is_empty() and progress != null:
 			settlement = progress.settle(flow)
 		var won := flow.phase == &"won"
 		_room_title.text = ("三幕冒险通关" if not flow.campaign_acts.is_empty() else "本幕通关") if won else "本局结束"
-		var conclusion := "最终首领已击败。" if won else "三颗心已耗尽，本次冒险失败。"
+		var conclusion := "最终首领关已通过。" if won else "本关奖励已结算。三颗心已耗尽，本次冒险失败。"
 		if not settlement.is_empty():
 			var cap := int(settlement.highest)
 			if won:
@@ -464,9 +474,10 @@ func _sync() -> void:
 		%Diagnostics.tooltip_text = "\n".join(flow.diagnostics)
 		if act.recruitment_act: stats = "%s  |  每场满状态  |  数值为测试配置" % act.display_name
 	if flow.workshop != null:
-		stats = "悬赏中 · 击败精英额外获得 1 个散件装备箱" if flow.workshop.bounty else "精英首胜得随机散件  ·  宝藏可选遗物或成装"
-		if flow.workshop.supplies + flow.workshop.stamps > 0:
-			stats += "    工坊  ·  装备箱 %d   锻印 %d" % [flow.workshop.supplies,flow.workshop.stamps]
+		stats = flow.workshop.contract_summary(flow)
+		if stats.is_empty(): stats = "首次通过精英关得随机散件  ·  宝藏可选遗物或成装"
+		if flow.workshop.supplies > 0:
+			stats += "    备战席  ·  装备箱 %d" % flow.workshop.supplies
 	%Diagnostics.text = stats
 	if flow.phase == &"choosing_relic":
 		if not relic_view.visible: _open_relics()

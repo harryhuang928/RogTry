@@ -33,6 +33,7 @@
 [resource]
 script = ExtResource("1_act")
 id = &"first_act"
+rows = 12
 display_name = "试炼之路 · 第一幕"
 weak_encounters = Array[ExtResource("2_encounter")]([ExtResource("6_weak_sentries"), ExtResource("7_weak_flank"), ExtResource("8_weak_rearguard"), ExtResource("9_weak_pair"), ExtResource("10_weak_wings"), ExtResource("11_weak_line")])
 regular_encounters = Array[ExtResource("2_encounter")]([ExtResource("12_regular_center"), ExtResource("13_regular_front"), ExtResource("14_regular_rear"), ExtResource("15_regular_guard"), ExtResource("16_regular_ranger"), ExtResource("17_regular_mage")])

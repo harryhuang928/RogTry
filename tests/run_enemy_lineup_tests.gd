@@ -28,6 +28,8 @@ func run() -> void:
 			var n := enc.enemy_slots.size()
 			counts[n] = true
 			check(enc.create_party().size() == n,"All slots instantiated")
+			var media := enc.enemy_characters.filter(func(c): return c.profession == CharacterDefinition.Profession.SPIRIT_MEDIUM)
+			check(media.size() == int(act.id != &"first_act" or node.map_type == &"boss"), "One medium from first boss onward")
 			check(n <= 5 if act.id == &"first_act" else n >= 6,"Chapter size")
 		var boss: EncounterDefinition = map.get_node(map.boss_id).encounter
 		var ui = SCENE.instantiate()
@@ -80,7 +82,7 @@ func check_curve(act: ActDefinition) -> void:
 		var opening := act.scaled_encounter(source, 5, &"monster")
 		var before := act.scaled_encounter(source, 8, &"monster")
 		var after := act.scaled_encounter(source, 10, &"monster")
-		var last := act.scaled_encounter(source, 15, &"monster")
+		var last := act.scaled_encounter(source, act.rows, &"monster")
 		check(is_equal_approx(opening.hp_multiplier, 0.66 * 1.11), "Opening HP preserved")
 		check(is_equal_approx(opening.attack_multiplier, 0.84 * 1.088), "Opening attack preserved")
 		check(after.hp_multiplier > before.hp_multiplier * 1.3 and after.attack_multiplier > before.attack_multiplier * 1.2,

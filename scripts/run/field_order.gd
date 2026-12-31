@@ -2,12 +2,12 @@ extends RefCounted
 ## A public order belongs to the encounter. No player data or shop RNG is consulted.
 const TYPES := ["iron", "mirror", "drum", "triage", "ward"]
 const NAMES := {"iron":"铁甲", "mirror":"镜阵", "drum":"震鼓", "triage":"回春", "ward":"盾卫"}
-const COUNTERS := {
-	"iron":"敌军抗物伤 85% · 法攻或破甲",
-	"mirror":"敌军抗法伤 85% · 物攻或蚀魔",
-	"drum":"震鼓眩晕同路最前者 · 用控制保护",
-	"triage":"将领第 2、3 回合回血一半 · 可禁疗",
-	"ward":"将领前两回合各加两层免疫 · 用穿透",
+const EFFECTS := {
+	"iron":"敌军抗物伤 85%",
+	"mirror":"敌军抗法伤 85%",
+	"drum":"震鼓眩晕同路最前者",
+	"triage":"将领第 2、3 回合回血一半",
+	"ward":"将领前两回合各加两层免疫",
 }
 
 static func prepare_map(map: ActMap, act: ActDefinition) -> void:
@@ -46,7 +46,7 @@ static func heading(order: Dictionary) -> String:
 	return "%s %d 号 · %s令" % [lane_name(order.slot),order.slot,NAMES[order.kind]]
 
 static func brief(order: Dictionary) -> String:
-	return heading(order) + "　" + COUNTERS[order.kind]
+	return heading(order) + "　" + EFFECTS[order.kind]
 
 static func overview(order: Dictionary) -> String:
 	var text := "敌军增伤 %d%%，减伤 %d%%" % [order.attack,order.cover]
@@ -62,7 +62,7 @@ static func describe(order: Dictionary) -> String:
 	var guard: bool = order.get("guard",false)
 	var lines := PackedStringArray([
 		heading(order) + (" · 首轮免控×1" if guard else ""),
-		COUNTERS[order.kind],
+		EFFECTS[order.kind],
 		overview(order)
 	])
 	lines.append(suppression(order) + ("。后者持续到下回合结束。" if order.kind in ["ward","drum"] else "。"))
